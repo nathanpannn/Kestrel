@@ -1,8 +1,18 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.1.1
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.1.2
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.
-Shader compilation takes longer on first launch. No Steam login is required.
+No Steam login is required. DirectX shaders come with the game. The driver
+may still prepare graphics pipelines on the first launch.
+
+IF STARTUP STALLS
+Close the game with Alt+F4. Hold Shift while opening Kestrel.exe until the
+splash appears. This starts a 1280 x 720 window without ray tracing. A normal
+launch restores your usual graphics settings. The command-line equivalent
+is Kestrel.exe --safe-mode.
+If it still stalls, note the last stage shown and check logs/log.txt in
+the extracted folder. Include the last lines and your GPU model in a report.
+The browser edition is available at https://nathanpannn.github.io/Kestrel/.
 
 Use a recent 64-bit Windows 10 or 11 PC, an AVX2 processor, a DirectX 12
 graphics card and a current graphics driver. Ray tracing requires compatible

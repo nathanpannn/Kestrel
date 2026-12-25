@@ -2,13 +2,15 @@
 
 A driving simulator with three original cars and six circuits. Hold a steady line around Alpine Ring, link the sweeping bends of Red Mesa or chase the clock on three new Grand Prix courses.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.1/Kestrel-v1.1.1-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.1/Kestrel-v1.1.1-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.2/Kestrel-v1.1.2-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.2/Kestrel-v1.1.2-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
 
 ## Windows
 
-Download **Kestrel-v1.1.1-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The first launch compiles shaders and can take several minutes. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.1.2-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+
+**If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
 In the garage, use A / D to change cars, W / S to select a circuit and Enter to drive. The arrows and mouse also work.
 
@@ -27,7 +29,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.1/Kestrel-v1.1.1-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.2/Kestrel-v1.1.2-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All three cars and six circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 

@@ -41,6 +41,12 @@ Commercial use requires written permission and negotiated payment terms.
 #include "imgui/source/imgui_internal.h"
 SP_WARNINGS_OFF
 #include <SDL3/SDL_messagebox.h>
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <Windows.h>
+#endif
 SP_WARNINGS_ON
 #if defined(__EMSCRIPTEN__)
 #include <emscripten.h>
@@ -158,7 +164,16 @@ Editor::Editor(const vector<string>& args)
             break;
         }
     }
-    spartan::Engine::Initialize(args, world_path);
+    auto launch = args;
+    #ifdef _WIN32
+    // Safe start is per launch. A double-click with Shift held works even
+    // when the machine has never made it far enough to show the garage.
+    if (spartan::FileSystem::Exists("game.xml") &&
+        std::find(args.begin(), args.end(), "--bake-shaders") == args.end() &&
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000))
+        launch.emplace_back("--safe-mode");
+    #endif
+    spartan::Engine::Initialize(launch, world_path);
     spartan::world_systems::Initialize();
     spartan::RegisterCarMcpCommands();
     spartan::mcp_diagnostics::Register();

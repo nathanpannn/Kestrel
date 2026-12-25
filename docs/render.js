@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget} from './budget.js?v=1.1.1';
+import {FrameBudget} from './budget.js?v=1.1.2';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -80,7 +80,7 @@ const [grain,normals]=noiseMaps();
 // The atlas is shared across all venues and loaded only when needed.
 let foliage,loading;
 async function canopyTexture(){
- const res=await fetch('./assets/foliage.bin?v=1.1.1');
+ const res=await fetch('./assets/foliage.bin?v=1.1.2');
  if(!res.ok)throw Error('Missing foliage');
  const data=await inflate(res);
  if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
@@ -154,7 +154,7 @@ async function inflate(res){
  return buf;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=1.1.1');
+ const res=await fetch('./assets/'+id+'.bin?v=1.1.2');
  if(!res.ok)throw Error('Missing '+id);
  const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);

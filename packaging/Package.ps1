@@ -38,13 +38,39 @@ $draw.Clear([System.Drawing.Color]::FromArgb(9,14,21))
 $draw.TextRenderingHint='AntiAliasGridFit'
 $draw.DrawString('///', [System.Drawing.Font]::new('Arial',[single]61,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::OrangeRed,95,209)
 $draw.DrawString('K E S T R E L', [System.Drawing.Font]::new('Arial',[single]56,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::White,183,214)
-$draw.DrawString('M O T O R S P O R T     /     1.1.1', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
+$draw.DrawString('M O T O R S P O R T     /     1.1.2', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
 $draw.DrawString('Spartan Engine     |     NVIDIA® DLSS     ·     NVIDIA® NGX     ·     NVIDIA® Real-Time Denoisers', [System.Drawing.Font]::new('Arial',[single]15),[System.Drawing.Brushes]::LightGray,107,480)
 $card.Save("$target/data/textures/loading.bmp",[System.Drawing.Imaging.ImageFormat]::Bmp)
 $draw.Dispose()
 $card.Dispose()
 if(!$StageOnly){
-    $zip=Join-Path $Destination 'Kestrel-v1.1.1-Windows-x64.zip'
-    [IO.Compression.ZipFile]::CreateFromDirectory($target,$zip,[IO.Compression.CompressionLevel]::Optimal,$true)
+    $zip=Join-Path $Destination 'Kestrel-v1.1.2-Windows-x64.zip'
+    # Keep the distribution independent of the build machine's GPU. Only
+    # include compiler-keyed DXIL, never PSO/driver caches, settings or logs.
+    $payload = @(Get-ChildItem -LiteralPath $target -File -Recurse)
+    $cache = Join-Path $target 'cache/shaders/dxc'
+    foreach ($mode in @('normal','safe')) {
+        $arguments = @('--bake-shaders', '--no-steam')
+        if ($mode -eq 'safe') { $arguments += '--safe-mode' }
+        $process = Start-Process -FilePath "$target/Kestrel.exe" -WorkingDirectory $target -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
+        $log = Join-Path $target 'logs/log.txt'
+        if ($process.ExitCode -ne 0 -or !(Test-Path $log) -or
+            !(Select-String -Path $log -SimpleMatch 'Shader bake finished' -Quiet) -or
+            (Select-String -Path $log -Pattern '^Error:' -Quiet)) {
+            throw "Shader bake failed in $mode mode. Check $log."
+        }
+        $bytecode = @(Get-ChildItem -LiteralPath $cache -Filter '*.bin' -File)
+        if (!$bytecode.Count) { throw "The shader bake produced no DXIL." }
+        Write-Host "$mode mode complete. $($bytecode.Count) compiled shaders available."
+    }
+    $archive = [IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($f in ($payload + $bytecode)) {
+            $entry = 'Kestrel/' + [IO.Path]::GetRelativePath($target,$f.FullName).Replace('\','/')
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$f.FullName,$entry,[IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally {
+        $archive.Dispose()
+    }
     Get-FileHash -Algorithm SHA256 -LiteralPath $zip
 }

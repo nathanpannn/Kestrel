@@ -1,4 +1,4 @@
-import {cars,bakeRoute,reset,step} from './drive.js?v=1.1.1';
+import {cars,bakeRoute,reset,step} from './drive.js?v=1.1.2';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -57,6 +57,20 @@ function mapView(track){
  const points=track.path.map(pt=>track.xy(pt).map(v=>v.toFixed(1)).join(',')).join(' ');
  return '<polygon fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="5" points="'+points+'"/>';
 }
+let startupTimer;
+function loading(label){
+ clearInterval(startupTimer);
+ const start=performance.now(),button=$('go');
+ button.disabled=true;
+ button.textContent=label;
+ startupTimer=setInterval(()=>{
+   const seconds=Math.floor((performance.now()-start)/1000);
+   button.textContent=label+'  '+seconds+'s';
+ },1000);
+}
+function stopLoading(){
+ clearInterval(startupTimer);
+}
 async function load(){
  ready=false;
  const car=cars[model],track=tracks[course];
@@ -65,7 +79,7 @@ async function load(){
  $('name').textContent=car.name;
  $('class').textContent=car.body.toUpperCase();
  $('torque').textContent=car.torque+' Nm';$('mass').textContent=car.mass+' kg';
- $('go').disabled=true;$('go').textContent='LOADING '+track.name.toUpperCase()+'…';
+ loading('LOADING '+track.name.toUpperCase());
  for(const [i,t] of tracks.entries()){
    t.button.classList.toggle('selected',i===course);
    t.button.setAttribute('aria-pressed',i===course);
@@ -73,7 +87,7 @@ async function load(){
  try{
    if(!await render.select(track,car.id))return;
    state=reset();render.draw(state,0,true,0);
-   ready=true;$('go').textContent='DRIVE';$('go').disabled=false;
+   stopLoading();ready=true;$('go').textContent='DRIVE';$('go').disabled=false;
  }catch(e){fail(e)}
 }
 function choose(m,t){
@@ -198,10 +212,15 @@ function frame(now){
  }
  requestAnimationFrame(frame);
 }
+$('retry').onclick=()=>location.reload();
 function fail(error){
+ stopLoading();
+ ready=false;
  console.error(error);
  $('error').hidden=false;
- $('error').textContent='Kestrel could not load. Check your connection and reload in a recent version of Safari or Chrome with WebGL 2 enabled.';
+ $('errorText').textContent=location.hostname==='appassets.androidplatform.net'
+   ? 'Kestrel could not open the garage. Try again or update Android System WebView.'
+   : 'Kestrel could not load. Check your connection and use a browser with WebGL 2 enabled.';
 }
 // Browsers that disallow orientation lock keep the game paused until
 // the phone turns sideways. Desktop windows can still be freely resized.
@@ -231,10 +250,13 @@ $('wide').onclick=async()=>{
 };
 orientation();
 async function init(){
- render=await import('./render.js?v=1.1.1');
+ loading('STARTING GRAPHICS');
+ render=await import('./render.js?v=1.1.2');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
+ $('quality').disabled=false;
+ loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.1.1')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.1.2')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){

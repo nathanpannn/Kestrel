@@ -96,6 +96,12 @@ def verify_output(folder, version, aapt):
         require(ET.fromstring(w.read('Kestrel/game.xml')).get('version') == version,
                 'The packaged Windows version is stale.')
         require('Kestrel/Kestrel.exe' in w.namelist(), 'Missing Windows game')
+        shaders = [n for n in w.namelist() if n.startswith('Kestrel/cache/shaders/dxc/') and n.endswith('.bin')]
+        require(shaders and all(w.getinfo(n).file_size for n in shaders),
+                'Missing or empty precompiled DirectX shaders')
+        require(not any(n.startswith(('Kestrel/logs/', 'Kestrel/cache/')) and n not in shaders
+                        for n in w.namelist() if not n.endswith('/')),
+                'Windows package includes run logs or a machine-specific cache')
         for f in site.rglob('*'):
             if not f.is_file():
                 continue
