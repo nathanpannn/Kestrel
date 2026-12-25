@@ -1,4 +1,5 @@
 // Run from the repository root to bake the complete Kestrel scene.
+import {bakeFoliage} from './art/atlas.mjs';
 import {bakeCourses} from './art/courses.mjs';
 import './art/coupe.mjs';
 import fs from 'node:fs';
@@ -50,4 +51,5 @@ for(const [j,[s,lane]] of [[165,0],[293,0],[426,1],[930,0],[1630,1]].entries()){
 }
 const crash=68/400;
 traffic+=entity('impact_wall',xyz(400-400*Math.cos(crash),-5,400*Math.sin(crash)),'4.8 2 .8',physics(true)+render('red')+box('stripe',0,0,-.51,1,.2,.03,'stripe'),770120,yaw(crash));
+bakeFoliage();
 bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,ground:box,label});

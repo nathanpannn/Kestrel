@@ -17,7 +17,7 @@ function reduced(batch,vehicle){
  const {idx,v,mat}=batch;
  const kind=mat[0],far=mat[6];
  if(idx.length<360)return [];
- if(kind==='trees'||kind==='brush'){
+ if(kind==='trees'||kind==='brush'||kind==='canopy'){
    // Keep the broad boughs and skip small leaf tips at distance.
    const keep=[];
    for(let i=0;i<idx.length;i+=3){
@@ -25,7 +25,7 @@ function reduced(batch,vehicle){
      const u=v[b]-v[a],w=v[b+1]-v[a+1],q=v[b+2]-v[a+2];
      const x=v[c]-v[a],y=v[c+1]-v[a+1],z=v[c+2]-v[a+2];
      const area4=(w*z-q*y)**2+(q*x-u*z)**2+(u*y-w*x)**2;
-     if(area4>(kind==='trees'?.044:.055))keep.push(idx[i],idx[i+1],idx[i+2]);
+     if(kind==='canopy' ? area4>13 || batch.uv[idx[i]*2+1]>=128 : area4>(kind==='trees'?.044:.055))keep.push(idx[i],idx[i+1],idx[i+2]);
    }
    return keep.length>0&&keep.length<idx.length*.85?keep:[];
  }
@@ -40,13 +40,16 @@ function reduced(batch,vehicle){
  return lod.length&&lod.length<idx.length*.88?lod:[];
 }
 const byte=x=>Math.max(0,Math.min(255,Math.round(x)));
+const leaves=fs.readFileSync(path.join(base,'resources/kestrel/meshes/foliage.rgba'));
+if(leaves.length!==5592404)throw Error('Incomplete foliage mip chain');
+fs.writeFileSync(out+'foliage.bin',gzipSync(leaves));
 const models=['berlinetta','meridian','vela','forged','touring'];
 const tracks=['mesa','harbour','alpine','verde','sakura','marina'];
 for(const id of [...models,...tracks]){
  const landscape=tracks.includes(id), bins=new Map(),batches=[];
  const raw=fs.readFileSync(path.join(base,'resources/kestrel/meshes/'+id+'.ksm'));
  const make=(key,mat)=>{
-    const b={mat,idx:[],v:[],map:new Map(),min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
+    const b={mat,idx:[],v:[],uv:[],map:new Map(),min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
     bins.set(key,b);batches.push(b);return b;
  };
  let group=0;
@@ -55,12 +58,12 @@ for(const id of [...models,...tracks]){
    const [r,g,b,rough=.5,metal=0,emit=0,style=0]=mat;
    const color=[r,g,b].map(x=>byte(Math.sqrt(x)*255));
    const moving=!landscape && id!=='touring';
-   const kind=moving?name:name.startsWith('spruce')?'trees':name.startsWith('juniper')||name==='wild grass'?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
+   const kind=moving?name:style&512?'canopy':name.startsWith('spruce')||name.startsWith('bark')?'trees':name.startsWith('juniper')||name==='wild grass'?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
    const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura'].includes(id));
    const keyBase=(far?'far:':'')+kind+':';
    const tiled=landscape && kind!=='road' && kind!=='water';
    const info=[kind,moving?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving?style:0,far?1:0];
-   const tile=far?880:kind==='trees'?56:kind==='brush'?62:kind==='floor'?410:id==='alpine'?80:105;
+   const tile=far?880:kind==='canopy'?68:kind==='trees'?68:kind==='brush'?62:kind==='floor'?410:id==='alpine'?80:105;
    for(let i=0;i<indices.length;i+=3){
      const k=indices[i]*8;
      // Office windows are 16 cm deep boxes against a solid facade. The
@@ -88,6 +91,7 @@ for(const id of [...models,...tracks]){
            bucket.min[axis]=Math.min(bucket.min[axis],t);
            bucket.max[axis]=Math.max(bucket.max[axis],t);
          }
+         if(kind==='canopy')bucket.uv.push(byte(vertices[offset+6]*255),byte(vertices[offset+7]*255));
          bucket.v.push(vertices[offset+3],vertices[offset+4],-vertices[offset+5],...color);
        }
        bucket.idx.push(n);
@@ -138,14 +142,16 @@ for(const id of [...models,...tracks]){
   const span=b.max.map((x,i)=>Math.max(.00001,x-b.min[i]));
   const lod=reduced(b,!landscape&&id!=='touring');
   header.push([...b.mat,nv,ni,...b.min,...span,lod.length]);
-  const data=Buffer.alloc(nv*12+(ni+lod.length)*2);
+  const indexStart=nv*12+b.uv.length;
+  const data=Buffer.alloc(indexStart+(ni+lod.length)*2);
+  data.set(b.uv,nv*12);
   for(let i=0;i<nv;i++)for(let j=0;j<3;j++){
     data.writeUInt16LE(Math.round((b.v[i*9+j]-b.min[j])/span[j]*65535),i*12+j*2);
     data.writeInt8(Math.max(-127,Math.min(127,Math.round(b.v[i*9+3+j]*127))),i*12+6+j);
     data[i*12+9+j]=b.v[i*9+6+j];
   }
-  for(let i=0;i<ni;i++)data.writeUInt16LE(b.idx[i],nv*12+2*i);
-  for(let i=0;i<lod.length;i++)data.writeUInt16LE(lod[i],nv*12+(ni+i)*2);
+  for(let i=0;i<ni;i++)data.writeUInt16LE(b.idx[i],indexStart+2*i);
+  for(let i=0;i<lod.length;i++)data.writeUInt16LE(lod[i],indexStart+(ni+i)*2);
   blobs.push(data);
  }
  const h=Buffer.from(JSON.stringify(header)),prefix=Buffer.alloc(4);prefix.writeUInt32LE(h.length);

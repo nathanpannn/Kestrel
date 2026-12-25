@@ -1,4 +1,4 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.1.0
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.1.1
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.

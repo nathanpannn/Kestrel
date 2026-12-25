@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget} from './budget.js?v=110';
+import {FrameBudget} from './budget.js?v=111';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -17,23 +17,24 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.normalBias=.024;sun.shadow.bias=-.00019;
 scene.add(sun,sun.target,ambient);
 const skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
- uniforms:{direction:{value:V()},upper:{value:new T.Color()},horizon:{value:new T.Color()}},
+ uniforms:{direction:{value:V()},upper:{value:new T.Color()},horizon:{value:new T.Color()},day:{value:1}},
  vertexShader:`varying vec3 ray;
  void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec3 ray;
  uniform vec3 direction, upper,horizon;
+ uniform float day;
  float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  float n(vec2 p){vec2 f=fract(p),u=f*f*(3.-2.*f);p=floor(p);
  return mix(mix(hash(p),hash(p+vec2(1,0)),u.x),mix(hash(p+vec2(0,1)),hash(p+1.),u.x),u.y);}
  void main(){
  vec3 d=normalize(ray);
  float solar=max(0.,dot(d,direction));
- vec3 glow=vec3(1.,.65,.36);
+ vec3 glow=mix(vec3(.39,.51,.89),vec3(1.,.65,.36),day);
  vec3 c=mix(horizon,upper,pow(smoothstep(-.06,.8,d.y),.42));
  vec2 q=d.xz/max(.035,d.y+.1)*2.2;
  float f=n(q)*.53+n(q*2.08)*.26+n(q*4.23)*.14+n(q*8.4)*.07;
- c=mix(c,vec3(1.,.89,.84)*(.76+f*.48),smoothstep(.535,.78,f)*smoothstep(0.,.24,d.y)*.68);
- c+=glow*(pow(solar,10.)*.54+pow(solar,145.)*2.95+pow(solar,1200.)*4.8+smoothstep(.99979,.99991,solar)*12.);
+ c=mix(c,mix(vec3(.047,.054,.092),vec3(1.,.89,.84),day)*(.76+f*.48),smoothstep(.535,.78,f)*smoothstep(0.,.24,d.y)*.68);
+ c+=glow*(.027+.973*day)*(pow(solar,10.)*.54+pow(solar,145.)*2.95+pow(solar,1200.)*4.8+smoothstep(.99979,.99991,solar)*12.);
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -44,13 +45,14 @@ const lighting={
  alpine:[0x4674b2,0xffead3,0xffe0ae,0xc6cbd0,.00138,3.5,1.69,.58,.42,-.89],
  verde:[0x356ea5,0xffedcc,0xffe7c2,0xc9d0b4,.0016,3.66,1.82,-.52,.73,-.67],
  sakura:[0x6c81bf,0xffc4aa,0xffd2bb,0xe7bdc2,.0018,3.11,1.71,.84,.37,-.75],
- marina:[0x101834,0x563b71,0xc3d2ff,0x45385c,.0023,1.09,1.39,.4,.29,-.87],
+ marina:[0x050d24,0x45325d,0xc3d2ff,0x403458,.0023,.83,.96,.4,.29,-.87],
  harbour:[0x514e99,0xffad99,0xffac81,0xd996aa,.00248,1.85,1.16,-.65,.184,-.9]};
 const direction=V();
 function light(id){
  const [top,horizon,warm,haze,density,power,fill,x,y,z]=lighting[id];
  direction.set(x,y,z).normalize();
  skyMat.uniforms.direction.value.copy(direction);
+ skyMat.uniforms.day.value=id==='marina'?0:id==='harbour'?.47:1;
  skyMat.uniforms.upper.value.setHex(top);skyMat.uniforms.horizon.value.setHex(horizon);
  scene.fog=new T.FogExp2(haze,density);
  ambient.color.setHex(id==='marina'?0xbfcaff:id==='harbour'?0xcbc9ff:0xe5efff);
@@ -74,6 +76,24 @@ function noiseMaps(){
  });
 }
 const [grain,normals]=noiseMaps();
+// Filtered cutout mips keep fine twigs and blossoms stable in motion.
+// The atlas is shared across all venues and loaded only when needed.
+let foliage,loading;
+async function canopyTexture(){
+ const res=await fetch('./assets/foliage.bin?v=111');
+ if(!res.ok)throw Error('Missing foliage');
+ const data=await inflate(res);
+ if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
+ let p=0;
+ const tex=new T.DataTexture(new Uint8Array(data,0,4194304),1024,1024);
+ for(let n=1024;n>=1;n/=2){
+   tex.mipmaps.push({data:new Uint8Array(data,p,4*n*n),width:n,height:n});p+=4*n*n;
+ }
+ tex.colorSpace=T.SRGBColorSpace;tex.generateMipmaps=false;
+ tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;
+ tex.needsUpdate=true;
+ foliage=tex;
+}
 const materialCache=new Map();
 function material(kind,rough,metal,emit,flags,moving){
  const key=[kind,rough,metal,emit,flags,moving].join();
@@ -86,7 +106,16 @@ function material(kind,rough,metal,emit,flags,moving){
    const bulb=new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(2.51,2.38,2.27)});
    materialCache.set(key,bulb);return bulb;
  }
- const matte=!moving&&['trees','brush','scenery','snow'].includes(kind);
+ if(kind==='canopy'){
+   const leaves=new T.MeshLambertMaterial({vertexColors:true,map:foliage,alphaTest:.38,side:T.DoubleSide});
+   // Back-lit foliage transmits some of the sky and direct sunlight.
+   leaves.onBeforeCompile=s=>{
+     s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',
+       'totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.12 : 0.27);');
+   };
+   materialCache.set(key,leaves);return leaves;
+ }
+ const matte=!moving&&['trees','brush','scenery','snow','floor'].includes(kind);
  const M=paint?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
  const m=matte?new T.MeshLambertMaterial({vertexColors:true,color:new T.Color(1.13,1.13,1.13)}):
    new M({vertexColors:true,roughness:paint?.195:glass?.098:wet?.13:road?.79:moving?rough:kind==='steel'?.32:.875,
@@ -116,16 +145,23 @@ function material(kind,rough,metal,emit,flags,moving){
  }
  materialCache.set(key,m);return m;
 }
-async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=110');
- if(!res.ok)throw Error('Missing '+id);
+async function inflate(res){
  let buf=await res.arrayBuffer();
  if(new Uint8Array(buf)[0]===31){
    const stream=new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
    buf=await new Response(stream).arrayBuffer();
  }
+ return buf;
+}
+async function loadModel(id){
+ const res=await fetch('./assets/'+id+'.bin?v=111');
+ if(!res.ok)throw Error('Missing '+id);
+ const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);
  const groups=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,h)));
+ if(groups.some(g=>g[0]==='canopy')&&!foliage){
+   try{await (loading??=canopyTexture())}catch(err){loading=null;throw err}
+ }
  let p=4+h;
  const root=new T.Group(),moving=!lighting[id];
  let slice=performance.now();
@@ -142,6 +178,7 @@ async function loadModel(id){
      }
      uv[2*i]=(pos[a]+.32*pos[a+1])*.39;uv[2*i+1]=(pos[a+2]+.56*pos[a+1])*.39;
    }
+   if(kind==='canopy')for(let i=0;i<2*nv;i++)uv[i]=data.getUint8(p++)/255;
    for(let i=0;i<ni+lod;i++,p+=2)indices[i]=data.getUint16(p,true);
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.BufferAttribute(pos,3));
@@ -151,7 +188,7 @@ async function loadModel(id){
    g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingSphere();g.setDrawRange(0,ni);
    const mesh=new T.Mesh(g,material(kind,rough,metal,emit,flags,moving));
    mesh.name=kind;mesh.position.fromArray(pivot);
-   const caster=!far&&['scenery','steel','glass','trees'].includes(kind);
+   const caster=!far&&['scenery','steel','glass','trees','canopy'].includes(kind);
    mesh.castShadow=moving||caster;
    mesh.receiveShadow=!far && kind!=='lamp';
    mesh.userData={far,kind,ni,lod,caster};
@@ -287,8 +324,9 @@ function cull(x,z){
    const {center:c,radius:r}=mesh.geometry.boundingSphere;
    const d2=(c.x-x)**2+(c.z+z)**2;
    const {far,kind,caster,lod}=mesh.userData;
-   const limit=kind==='trees'?treeRange:kind==='brush'?brushRange:range;
-   mesh.visible=!!far||d2<(limit+r)**2;
+   const limit=(kind==='trees'||kind==='canopy')?treeRange:kind==='brush'?brushRange:range;
+   const skyline=(stage.id==='marina'||stage.id==='harbour')&&c.y+r>49;
+   mesh.visible=!!far||d2<((skyline?Math.max(limit,540-load*42):limit)+r)**2;
    if(!mesh.visible)continue;
    mesh.castShadow=caster&&d2<(42+r)**2;
    if(lod)detail(mesh,!high&&(far||d2>(r+70-load*8)**2));
@@ -372,6 +410,7 @@ export function draw(s,dt,inGarage,camIndex){
  cam.updateProjectionMatrix();
  cull(s.x,s.z);
  sky.position.copy(cam.position);
+ sunHalo.visible=stage.id!=='marina';
  sunHalo.position.copy(direction).multiplyScalar(990).add(cam.position);
  sun.position.copy(direction).multiplyScalar(90).add(car.position);
  sun.target.position.copy(car.position);

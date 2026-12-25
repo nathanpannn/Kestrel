@@ -57,6 +57,8 @@ The lake and drainage areas sit behind the guardrails. The water traces a planar
 
 The original parametric models live in `proving_ground/art`. The generator writes indexed meshes with local pivots and material data to `resources/kestrel/meshes`. Spartan uploads them on world load. The guardrail meshes and PhysX collision boxes use the same dimensions and bend points from `art/circuit.mjs`. Overlapping collision boxes close every joint around each track.
 
+The plant generator in `proving_ground/art/plants.mjs` builds branched trees and places overlapping clusters of cutout leaves. `art/atlas.mjs` generates four texture regions for cherry blossoms, broad leaves, palm fronds and grass from a fixed seed. Windows builds its own mip levels from the 1024 by 1024 base. The web and Android editions use the prefiltered levels and retain the plant texture coordinates in their compressed meshes.
+
 ## Circuits
 
 Each circuit has a timed lap beginning at the start line. Pass the checkpoints in order and cross the line again to see the previous lap and session best for that car and track. R cancels the current lap. Best times last until the game closes.
@@ -92,7 +94,7 @@ pwsh -File proving_ground/build.ps1
 npm ci --prefix tools/mcp/spartan_engine --ignore-scripts --no-audit --no-fund
 ```
 
-The wrapper calls the supplied project generator, Premake and MSBuild. Its first run can fetch the engine's prebuilt dependencies. Use `-Offline` after setup. The build wrapper bakes any missing mesh set. After editing the model scripts run `node proving_ground/build_world.mjs` to replace the generated worlds, route files, materials and eleven mesh files.
+The wrapper calls the supplied project generator, Premake and MSBuild. Its first run can fetch the engine's prebuilt dependencies. Use `-Offline` after setup. The build wrapper bakes any missing mesh set. After editing the model scripts run `node proving_ground/build_world.mjs` to replace the generated worlds, route files, materials and eleven mesh files. The same command generates the foliage texture in `resources/kestrel/meshes/foliage.rgba`.
 
 ## Validation
 

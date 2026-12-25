@@ -30,6 +30,7 @@ Copy-KestrelFile "$EnginePath/third_party/libraries/dxil.dll" 'third_party/dxil.
 foreach($model in 'alpine','mesa','harbour','verde','sakura','marina','berlinetta','meridian','vela','forged','touring'){
     if(!(Test-Path "$target/resources/kestrel/meshes/$model.ksm")){throw "Missing mesh $model"}
 }
+if ((Get-Item "$target/resources/kestrel/meshes/foliage.rgba").Length -ne 5592404){throw 'Incomplete foliage mip chain'}
 Add-Type -AssemblyName System.Drawing
 $card=[System.Drawing.Bitmap]::new(1280,720)
 $draw=[System.Drawing.Graphics]::FromImage($card)
@@ -37,13 +38,13 @@ $draw.Clear([System.Drawing.Color]::FromArgb(9,14,21))
 $draw.TextRenderingHint='AntiAliasGridFit'
 $draw.DrawString('///', [System.Drawing.Font]::new('Arial',[single]61,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::OrangeRed,95,209)
 $draw.DrawString('K E S T R E L', [System.Drawing.Font]::new('Arial',[single]56,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::White,183,214)
-$draw.DrawString('M O T O R S P O R T     /     1.1.0', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
+$draw.DrawString('M O T O R S P O R T     /     1.1.1', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
 $draw.DrawString('Spartan Engine     |     NVIDIA® DLSS     ·     NVIDIA® NGX     ·     NVIDIA® Real-Time Denoisers', [System.Drawing.Font]::new('Arial',[single]15),[System.Drawing.Brushes]::LightGray,107,480)
 $card.Save("$target/data/textures/loading.bmp",[System.Drawing.Imaging.ImageFormat]::Bmp)
 $draw.Dispose()
 $card.Dispose()
 if(!$StageOnly){
-    $zip=Join-Path $Destination 'Kestrel-v1.1.0-Windows-x64.zip'
+    $zip=Join-Path $Destination 'Kestrel-v1.1.1-Windows-x64.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($target,$zip,[IO.Compression.CompressionLevel]::Optimal,$true)
     Get-FileHash -Algorithm SHA256 -LiteralPath $zip
 }

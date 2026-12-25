@@ -2,13 +2,13 @@
 
 A driving simulator with three original cars and six circuits. Hold a steady line around Alpine Ring, link the sweeping bends of Red Mesa or chase the clock on three new Grand Prix courses.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.0/Kestrel-v1.1.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.0/Kestrel-v1.1.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.1/Kestrel-v1.1.1-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.1/Kestrel-v1.1.1-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
 
 ## Windows
 
-Download **Kestrel-v1.1.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The first launch compiles shaders and can take several minutes. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.1.1-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The first launch compiles shaders and can take several minutes. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 In the garage, use A / D to change cars, W / S to select a circuit and Enter to drive. The arrows and mouse also work.
 
@@ -27,7 +27,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.0/Kestrel-v1.1.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.1/Kestrel-v1.1.1-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All three cars and six circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
@@ -40,7 +40,7 @@ Open **[Kestrel on the web](https://nathanpannn.github.io/Kestrel/)** in a curre
 - On a keyboard, use WASD or the arrow keys, Space for the handbrake, V for views, R to restart, P or Esc to pause and F2 for the garage.
 - Tap **Graphics** to cycle through Auto, High and Performance. Auto targets 60 FPS by adjusting the 3D resolution, distant detail and shadow workload. It keeps the touch controls at native resolution. The FPS readout under the lap timer measures actual rendered frames. The phone, browser, temperature and power-saving settings can limit the frame rate. High increases the shadow resolution and draw distance. Performance starts at a lower pixel count and adapts on slower phones. Alpine Ring loads first. Each circuit streams on demand.
 
-![Touch controls on the Port Azure circuit](screenshots/web.png)
+![Landscape touch controls on Sakura GP](screenshots/web.png)
 
 The silent browser edition uses the same vehicle meshes and circuit layouts, compressed for streaming. It has its own lightweight driving model and WebGL 2 renderer with real-time shadows, environment reflections, atmospheric fog and animated wheels. Touch steering and pedals work simultaneously. The Windows edition includes the full PhysX vehicle, damage, advanced weather and ray-traced rendering.
 
@@ -54,6 +54,8 @@ The silent browser edition uses the same vehicle meshes and circuit layouts, com
 
 ## Choose a circuit
 
+The 1.1.1 scenery update adds layered cherry blossoms, parkland groves, stone arches and detailed waterfronts. The same plant artwork is included on Windows, web and Android. The mobile renderer reduces distant branch detail as you drive. Track layouts, lap records and handling carry over from 1.1.0.
+
 ### Alpine Ring · 2.51 km
 
 Follow a continuous right-hand bend around a mountain lake. The circle has a 400 m radius. Ease off before the ice at 780 m and keep the steering steady.
@@ -62,31 +64,31 @@ Follow a continuous right-hand bend around a mountain lake. The circle has a 400
 
 ### Red Mesa · 1.80 km
 
-Long sweeping corners through the sandstone formations.
+Follow the first sweeper past a sandstone arch. Desert grasses, yucca and weathered rock line the shoulders.
 
 ![Red Mesa](screenshots/mesa.png)
 
 ### Port Azure · 1.71 km
 
-Tighter turns, dockside cranes and illuminated barriers at sunset.
+Pass the palms, moored sailboats and cargo cranes on the quay before the tighter city bends at sunset.
 
 ![Port Azure](screenshots/harbour.png)
 
 ### Corsa Verde · 3.32 km
 
-Carry speed down the parkland straight, brake for the chicane and use the full width of the sweeping bends.
+Drive through groves of broadleaf trees and umbrella pines, brake for the chicane and use the full width of the sweeping bends.
 
 ![Corsa Verde pit straight](screenshots/verde.png)
 
 ### Sakura GP · 3.70 km
 
-Link the S-bends past the cherry trees. A tidy exit sets up the next change of direction.
+Follow the cherry trees and lanterns toward the observation wheel, then link the S-bends. A tidy exit sets up the next change of direction.
 
 ![Sakura GP grandstand and Ferris wheel](screenshots/sakura.png)
 
 ### Marina Lights · 4.04 km
 
-Race alongside the sailboats at night. The long waterfront straight leads into a series of tight street corners.
+Race between the floodlit stands and the yachts on the palm-lined waterfront. The long waterfront straight leads into a series of tight street corners.
 
 ![Marina Lights waterfront at night](screenshots/marina.png)
 

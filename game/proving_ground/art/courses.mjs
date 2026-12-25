@@ -1,3 +1,4 @@
+import {nursery} from './plants.mjs';
 import fs from 'node:fs';
 import {venues,buildVenue} from './circuit.mjs';
 import {routes} from './routes.mjs';
@@ -99,7 +100,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    box(sand,[160,-.101,135],[1830,.19,1820]);
    for(let j=0;j<420;j++){
      const x=rand(-478,811),z=rand(-548,789),d=clearance(x,z);
-     if(d<31)continue;
+     if(d<31||Math.hypot(x-59,z-211)<76||Math.hypot(x-494,z+44)<92)continue;
      const r=min((d-17)*.56,rand(17,89)),h=r*rand(.67,2.13),phase=rand(0,6);
      const pts=Array.from({length:13},(_,n)=>{const a=n*tau/13,w=rand(.74,1.12);return [cos(a)*w,sin(a)*w]});
      let before;
@@ -113,6 +114,28 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
        before=row;
      }
    }
+   const plants=nursery({m,rand});
+   // A sandstone arch and eroded spurs frame the first sweeper.
+   const stoneBridge=(x,z,scale,phase)=>{
+     let last;
+     for(let i=0;i<=52;i++){
+       const a=i*PI/52,span=scale*cos(a),e=sin(a);
+       const w=scale*(.147+.23*(1-e)+.023*cos(16*a));
+       const h=scale*(.94*e-.04)+sin(a*12)*1.2;
+       const ring=Array.from({length:12},(_,k)=>{
+         const t=tau*k/12,r=w*rand(.89,1.08);
+         const u=span+r*cos(t)*cos(a),v=r*1.37*sin(t);
+         return [x+u*cos(phase)-v*sin(phase),h+e*r*cos(t),z+v*cos(phase)+u*sin(phase)];
+       });
+       if(last)for(let k=0;k<12;k++){
+         const l=(k+1)%12;
+         face(strata[k<3||k>8?3:k===4||k===8?1:0],last[k],ring[k],ring[l],last[l],sub(ring[k],[x+span*cos(phase),h,z+span*sin(phase)]));
+       }
+       last=ring;
+     }
+   };
+   stoneBridge(59,211,37,-.23);
+   stoneBridge(494,-44,51,.87);
    for(let i=0;i<count*5;i++){
     const p=point(i%count,(random()<.5?1:-1)*rand(11.9,38),-.05,rand(-2,2));
     if(clearance(p[0],p[2])<11.4)continue;
@@ -124,8 +147,30 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
       pipe(stem,a,b,.105,.1,8);pipe(stem,b,add(b,[0,h*.3,0]),.11,.075,7,true);
      }
     }else if(i%3){
-     for(let j=0;j<12;j++)pipe(bush,p,add(p,[rand(-.62,.62),rand(.2,.93),rand(-.62,.62)]),.149,.026,5);
-    }else box(strata[i%5],p,[h*.47,h*.21,h*.4],rand(-.31,.31));
+     plants.tuft(p,h*.36,h*.75,i%4?1:0);
+     if(i%5===0)for(let j=0;j<11;j++){
+       const angle=j*2.4,w=rand(.27,.83);
+       const b=add(p,[cos(angle)*w,rand(.4,1.26),sin(angle)*w]);
+       const d=[-sin(angle)*.115,0,cos(angle)*.115];
+       face(bush,add(p,d),sub(p,d),b,null,Y);
+     }
+    }else{
+     const y=rand(.29,.72),a=rand(0,tau);
+     let last;
+     const band=Array.from({length:8},(_,j)=>rand(.7,1.19));
+     for(let k=0;k<3;k++){
+       const ring=band.map((v,j)=>{
+         const t=a+j*tau/8,w=h*v*[.32,.29,.17][k];
+         return add(p,[w*cos(t),k*y*.53+rand(-.08,.08),w*.83*sin(t)]);
+       });
+       for(let j=0;j<8;j++){
+         const l=(j+1)%8;
+         if(last)face(strata[(k+i)%5],last[j],ring[j],ring[l],last[l],sub(ring[j],p));
+         if(k===2)face(strata[(i+2)%5],ring[j],ring[l],add(p,[0,y*1.18,0]),null,Y);
+       }
+       last=ring;
+     }
+    }
    }
    for(let i=0;i<19;i++){
     const x=rand(-180,561),z=rand(-230,521);
@@ -183,6 +228,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
     for(let k=0;k<5;k++)box(k%2?accent:crane,[x+14,2.3,z+k*3-6],[10,2.54,2.694]);
    }
   }
+  if(port)buildVenue({name,venue,world,m,frames,point,count,clearance,rand,paint,accent,black,concrete,steel,glass,red,neon,glow});
   world.save(name);
   fs.writeFileSync('worlds/'+file+'.world',xml+' </Entities>\n</World>\n');
  }

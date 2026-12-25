@@ -45,11 +45,27 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','berline
     assert(nv>0&&nv<=65536);
     assert(ni>0&&ni%3===0&&lod>=0&&lod<=ni&&lod%3===0);
     cursor+=12*nv;
+    if(group[0]==='canopy')cursor+=2*nv;
     for(let i=0;i<ni+lod;i++,cursor+=2)assert(data.readUInt16LE(cursor)<nv);
     total+=ni/3;low+=(lod||ni)/3;
   }
   assert.equal(cursor,data.length);
+  if(['harbour','mesa','verde','sakura','marina'].includes(model)){
+    assert(groups.some(g=>g[0]==='canopy'),model+' has no detailed foliage');
+  }
   if(['berlinetta','vela','meridian'].includes(model))assert(low/total<.58);
   if(['alpine','verde','sakura','marina'].includes(model))assert(total<400000,'course geometry budget');
   console.log(model,total,'triangles, reduced index set',low);
 }
+
+const atlas=gunzipSync(readFileSync(new URL('../docs/assets/foliage.bin', import.meta.url)));
+assert.equal(atlas.length,5592404);
+for(let cell=0;cell<4;cell++){
+ let opaque=0;
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+   const index=(y+512*(cell>>1))*1024+x+512*(cell%2);
+   if(atlas[index*4+3]>96)opaque++;
+ }
+ assert(opaque>26000 && opaque<222000,'botanical atlas '+cell);
+}
+console.log('Foliage masks and mip chain passed.');

@@ -4,7 +4,7 @@ Push-Location (Resolve-Path "$PSScriptRoot\..")
 try {
     $meshes = 'alpine','mesa','harbour','verde','sakura','marina','berlinetta','meridian','vela','forged','touring'
     $missing = $meshes | Where-Object { !(Test-Path -LiteralPath "resources/kestrel/meshes/$_.ksm") }
-    if ($missing) {
+    if ($missing -or !(Test-Path -LiteralPath 'resources/kestrel/meshes/foliage.rgba')) {
         & node proving_ground/build_world.mjs
         if ($LASTEXITCODE) {throw 'Kestrel mesh bake failed'}
     }

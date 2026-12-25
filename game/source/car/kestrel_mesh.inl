@@ -1,6 +1,20 @@
 // Original baked geometry from proving_ground/art. KSM1 uses little-endian
 // floats in metres, RGB in linear space, uint32 triangle indices per group.
 #include "kestrel_materials.inl"
+// Spartan generates coverage-preserving mips during texture upload. Load
+// only the shared sRGB base level. The web build uses the baked mip tail.
+static std::shared_ptr<RHI_Texture> load_canopy()
+{
+    std::ifstream stream("resources/kestrel/meshes/foliage.rgba",std::ios::binary);
+    if(!stream)return {};
+    auto tex=std::make_shared<RHI_Texture>(RHI_Texture_Type::Type2D,1024,1024,1,1,
+        RHI_Format::R8G8B8A8_Unorm,RHI_Texture_Srv | RHI_Texture_Srgb | RHI_Texture_Transparent,"Kestrel canopy");
+    tex->SetPersistent(false);
+    tex->AllocateMip();
+    auto& bytes=tex->GetMip(0,0)->bytes;
+    if(!stream.read(reinterpret_cast<char*>(bytes.data()),bytes.size()))return {};
+    return tex;
+}
 struct Piece
 {
     char name[32];
@@ -47,6 +61,7 @@ static bool mount(Entity* parent,const char* path,bool moving)
     }
     mesh->CreateGpuBuffers();
     SurfaceGrain grain;
+    std::shared_ptr<RHI_Texture> canopy;
     for(uint32_t i=0;i<count;++i)
     {
         const Piece& p=pieces[i];
@@ -86,6 +101,24 @@ static bool mount(Entity* parent,const char* path,bool moving)
             mat->SetProperty(MaterialProperty::SubsurfaceColorR,.44f);
             mat->SetProperty(MaterialProperty::SubsurfaceColorG,1.f);
             mat->SetProperty(MaterialProperty::SubsurfaceColorB,.26f);
+        }
+        if(name=="bark" || name=="basalt" || name=="limestone bank")
+            grain.apply(*mat,.56f,.53f,true);
+        if(p.style&512)
+        {
+            if(!canopy)canopy=load_canopy();
+            if(!canopy){ SP_LOG_WARNING("Missing Kestrel foliage atlas");return false; }
+            mat->SetTexture(MaterialTextureType::Color,canopy.get(),0,false);
+            mat->SetProperty(MaterialProperty::CullMode,static_cast<float>(RHI_CullMode::None));
+            mat->SetProperty(MaterialProperty::AlphaCutoff,.38f);
+            mat->SetProperty(MaterialProperty::IsFoliage,1.f);
+            mat->SetProperty(MaterialProperty::SubsurfaceScattering,.37f);
+            mat->SetProperty(MaterialProperty::SubsurfaceRadius,.015f);
+            const bool flowers=name.starts_with("cherry");
+            mat->SetProperty(MaterialProperty::SubsurfaceColorR,flowers?1.f:.58f);
+            mat->SetProperty(MaterialProperty::SubsurfaceColorG,flowers?.52f:1.f);
+            mat->SetProperty(MaterialProperty::SubsurfaceColorB,flowers?.61f:.29f);
+            mat->PrepareForGpu();
         }
         auto* draw=e->AddComponent<Render>();
         draw->SetOwnedMesh(mesh,i);
