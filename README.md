@@ -158,6 +158,8 @@ Windows, web and Android share one version and one [GitHub release](https://gith
 3. Run `python packaging/release.py --web dist --verify dist`. Pass `--aapt` with the Android SDK path to `aapt2` when it is outside PATH. This creates the web ZIP and checks all three archives, including their versions, the packaged site files, route coordinates and shared foliage.
 4. Attach all three verified files to a single draft for tag `vX.Y.Z` at the tested commit. Check the uploaded hashes against the tool output before publishing.
 
+If the signing key is on another machine, follow the [Android signing handoff](android/README.md#signing-an-unsigned-build). Use `--verify-unsigned dist` for the staging check. Keep the release in draft until the signed APK passes `--verify dist` and an in-place upgrade test.
+
 ## Build from source
 
 This repository contains a game overlay on [SpartanEngine at 080ede9](https://github.com/PanosK92/SpartanEngine/tree/080ede9a937cc82d948b6eb2e5f0cdefee6116ca). The [game directory](game/) contains the added and modified files, including the [procedural models](game/proving_ground/art/) and [physics tests](game/tools/car_validation/proving_ground_tests.h). Original engine files and prebuilt libraries are obtained during setup. Only the game is distributed here.

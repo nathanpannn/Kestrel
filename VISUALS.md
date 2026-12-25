@@ -1,4 +1,4 @@
-# Kestrel Motorsport circuit guide · v1.3.0
+# Kestrel Motorsport circuit guide · v1.4.0
 
 Each lap has four stretches of distinctive scenery. Use the gaps between them to pick out the next landmark. The ranges below are metres along the centreline from the start of the route. They mark scenery placement, so you may see tall landmarks well before you reach them.
 
@@ -36,11 +36,12 @@ After [setup](README.md) and copying the updated game overlay into the engine di
 
 ```sh
 node --max-old-space-size=4096 proving_ground/build_world.mjs
+node proving_ground/check_patches.mjs
 node proving_ground/check_track.mjs
 node proving_ground/check_venues.mjs
 ```
 
-The venue check reads all seven baked meshes, validates district groups and wheel pivots, and checks vertex clearance near the road. The separate track check verifies collision barriers. Course meshes in this release range from 200,427 to 365,158 triangles before culling, below the 400,000 triangle limit per course.
+The venue check reads all seven baked meshes, validates district groups and wheel pivots, and checks vertex clearance near the road. The separate track check verifies collision barriers. Course meshes in this release range from 203,183 to 377,646 triangles before culling, below the 400,000 triangle limit per course.
 
 From the repository root, refresh and check the assets shared by the web game and Android package.
 

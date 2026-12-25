@@ -38,11 +38,12 @@ def align(version):
     require(code >= android_code(previous), 'Version would move backwards.')
     replacements = {}
     for f in [game, manifest, root / 'packaging/Package.ps1',
-              root / 'packaging/START HERE.txt', root / 'README.md', root / 'android/README.md', *pages]:
+              root / 'packaging/START HERE.txt', root / 'README.md', root / 'android/README.md', root / 'VISUALS.md', *pages]:
         original = f.read_text(encoding='utf-8')
         if f.name == 'README.md':
             updated = original.replace('download/v' + previous + '/', 'download/v' + version + '/')
             updated = updated.replace('Kestrel-v' + previous + '-', 'Kestrel-v' + version + '-')
+            updated = updated.replace('## Inside v' + previous, '## Inside v' + version)
         elif f == manifest:
             updated = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{version}"', original)
             updated = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{code}"', updated)
@@ -67,7 +68,7 @@ def verify_sources(version):
     for f in pages:
         keys = re.findall(r'\?v=([\d.]+)', f.read_text(encoding='utf-8'))
         require(set(keys) == {version}, f'Stale web asset references in {f.name}')
-    for f in ['packaging/START HERE.txt', 'packaging/Package.ps1', 'README.md']:
+    for f in ['packaging/START HERE.txt', 'packaging/Package.ps1', 'README.md', 'VISUALS.md']:
         require(version in (root / f).read_text(encoding='utf-8'), f'Stale version in {f}')
 
 
@@ -93,6 +94,7 @@ def verify_output(folder, version, aapt, unsigned=False):
         require(f.is_file(), f'Missing {f.name}')
         with ZipFile(f) as z:
             require(z.testzip() is None, f'Damaged {f.name}')
+            require(len(z.namelist()) == len(set(z.namelist())), f'Duplicate entries in {f.name}')
     badging = subprocess.check_output([str(aapt), 'dump', 'badging', str(apk)]).decode('utf-8')
     require(f"versionName='{version}'" in badging and f"versionCode='{android_code(version)}'" in badging,
             'The packaged Android version is stale.')
@@ -114,12 +116,25 @@ def verify_output(folder, version, aapt, unsigned=False):
         require(not any(n.startswith(('Kestrel/logs/', 'Kestrel/cache/')) and n not in shaders
                         for n in w.namelist() if not n.endswith('/')),
                 'Windows package includes run logs or a machine-specific cache')
+        expected = {p.relative_to(site).as_posix() for p in site.rglob('*') if p.is_file()}
+        for package, prefix, names in [(b, 'Kestrel-Web/site/', expected),
+                                       (a, 'assets/game/', expected - {'.nojekyll'})]:
+            files_in_package = {n[len(prefix):] for n in package.namelist()
+                                if n.startswith(prefix) and not n.endswith('/')}
+            require(files_in_package == names, f'Unexpected site inventory in {prefix}')
         for f in site.rglob('*'):
             if not f.is_file():
                 continue
             key = f.relative_to(site).as_posix()
-            data = f.read_bytes()
-            require(b.read('Kestrel-Web/site/' + key) == data, 'Web mismatch in ' + key)
+            data = b.read('Kestrel-Web/site/' + key)
+            source = f.read_bytes()
+            # Git may convert line endings on the signer's checkout. Only
+            # normalize text against source. Both packages must match exactly.
+            if f.suffix in ('.html', '.css', '.txt', '.svg', '.webmanifest', '.js', '.json') or key == '.nojekyll':
+                matches = source.replace(b'\r\n', b'\n') == data.replace(b'\r\n', b'\n')
+            else:
+                matches = source == data
+            require(matches, 'Web mismatch in ' + key)
             if key != '.nojekyll':
                 require(a.read('assets/game/' + key) == data, 'APK mismatch in ' + key)
         prefix = 'Kestrel/resources/kestrel/'

@@ -78,7 +78,8 @@ try{
     if(!scale.ok)throw Error('Missing internal resolution');
     if((Number(scale.value)>=.99)!==(preset==='quality'))await press(['F5'],.15,2500);
     const actual=await call('cvar_get',{name:'r.resolution_scale'});
-    if(Math.abs(Number(actual.value)-(preset==='quality'?1:.67))>.01)throw Error('Unexpected resolution scale');
+    if(!actual.ok || !Number.isFinite(Number(actual.value)) ||
+       Math.abs(Number(actual.value)-(preset==='quality'?1:.67))>.01)throw Error('Unexpected resolution scale');
   };
   if(process.argv.includes('--marina')){
     // Isolate the night venue, with the same Vela R and three identical starts.
@@ -135,6 +136,8 @@ try{
         const p=await call('profiler_snapshot');values.push(p.fps);await wait(269);
       }
       const v=await call('vehicle_get');
+      if(!v.ok || !(v.speed_kmh >= 9) || !values.every(fps=>fps>0))
+        throw Error('Missing acceleration or profiler data on '+id);
       console.log('samples',id,v.speed_kmh,JSON.stringify(values));
       await capture('drive'+id);
       await wait(1100)

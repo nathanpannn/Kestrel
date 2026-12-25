@@ -23,3 +23,29 @@ node web/visuals.mjs docs build/review review
 ~~~
 
 For Windows, use the generated engine checkout and set KESTREL_BUILD, KESTREL_GPU and KESTREL_DRIVER in the environment. Run the existing visual harness with --laps and --ab, repeating with --quality for the full-resolution series. The harness writes PNG files and a JSON report. Check moving reflections on the target hardware before making any claim about temporal stability.
+
+## Windows driving checks
+
+The game built from 4e8d3ea ran headlessly on an RTX 4070 Laptop GPU with driver 32.0.15.7261. Output was 1920 × 1080 with frame generation off. The figures below are median FPS from ten profiler readings per short acceleration run. Performance used 1286 × 723 internally and Quality used 1920 × 1080. The Quality runs fell short of 60 FPS. The 120 FPS cap limits the faster results.
+
+| Course | Performance | Quality |
+| --- | ---: | ---: |
+| Alpine Ring | 111.3 | 32.8 |
+| Red Mesa | 120.0 | 32.7 |
+| Port Azure | 120.0 | 32.2 |
+| Corsa Verde | 120.0 | 31.3 |
+| Sakura GP | 119.6 | 30.8 |
+| Marina Lights | 120.0 | 30.8 |
+| Old Quay | 120.0 | 35.4 |
+
+Compare the [Performance](win-performance.jpg) and [Quality](win-quality.jpg) images in table order, left to right. The first five starts use the Kestrel 2.0, followed by the Vela R and Swift 1.6. The [capture data](windows.json) includes the graphics settings, CPU and GPU timings and memory readings at each capture. These snapshots cannot establish lap-time percentiles, peak memory or comparative speed against v1.3.0.
+
+### Night highlights
+
+The [lighting comparison](win-lights.jpg) shows Marina on the left and Port Azure on the right. From the top, the rows show the Performance baseline, motion blur enabled, bloom disabled, ray-traced reflections disabled and reconstruction method 1. Each variant starts from baseline. The Kestrel 2.0 is travelling at about 22 km/h. Exposure settings are 0.54 at Marina and 0.46 at Port Azure.
+
+Turning off ray-traced reflections produced the largest change to the rear deck, roof and road highlights. The lamps remain visible when bloom is disabled. A frame-by-frame test through turns and camera cuts is still needed to check for detached reflections.
+
+### Release checks
+
+The extracted Windows ZIP launched normally and in safe mode and exited cleanly in both. The separate native session test covers all 28 pairings, restart, interrupted saves, truncated ghosts and rollback. The packaged browser test covers seven starts, replay and saved selection. Before publication, complete a Cup lap, replay and restart in the packaged Windows UI, test physical controller disconnection, and verify an offline in-place upgrade of the signed Android package. A second GPU, extended warm laps and higher resolutions remain unmeasured.
