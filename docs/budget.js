@@ -1,0 +1,58 @@
+// Frame-time governor. The browser supplies a presentation timestamp on each
+// animation callback. Count whole intervals, including missed refreshes.
+// Keep the decision independent of the 120 Hz physics tick.
+export class FrameBudget {
+  level = 0;
+  seconds = 0;
+  frames = 0;
+  late = 0;
+  healthy = 0;
+  sinceDrop = Infinity;
+  stable = 0;
+  probeDelay = 5;
+  sinceRaise = Infinity;
+
+  clearWindow() {
+    this.frames = this.seconds = this.stable = this.late = this.healthy = 0;
+  }
+
+  sample(dt) {
+    if (!(dt > 0) || dt > .25) {
+      this.clearWindow();
+      return false;
+    }
+    // Bound a single GC or shader-compilation stall to a missed refresh.
+    // Sustained low rates still trigger the consecutive-late-frame path.
+    this.seconds += Math.min(dt, 1/30);
+    this.frames++;
+    this.sinceRaise += dt;
+    this.sinceDrop += dt;
+    this.healthy = dt < .0185 ? this.healthy + 1 : 0;
+    this.late = dt > .025 ? this.late + 1 : 0;
+    // A sudden slowdown should not wait on a window filled with good
+    // frames. Leave time to measure the previous resize before the next.
+    const emergency = this.late >= 8 && this.sinceDrop > .48;
+    if (!emergency && this.seconds < .72) return false;
+    const fps = this.frames / this.seconds;
+    const previous = this.level;
+    // Ignore stale misses when a sustained run of fast frames has already
+    // recovered. A single shader compile should not blur an entire lap.
+    if (emergency || (fps < 57.5 && this.healthy < 14)) {
+      this.level = Math.min(5, this.level + (emergency || fps < 40 ? 2 : 1));
+      this.stable = 0;
+      this.sinceDrop = this.late = 0;
+      // If the last upgrade caused drops, hold the sustainable setting.
+      if (this.sinceRaise < 2.5) this.probeDelay = Math.min(60, this.probeDelay * 3);
+    } else if (fps >= 59 && this.level) {
+      this.stable += this.seconds;
+      if (this.stable >= this.probeDelay) {
+        this.level--;
+        this.stable = this.sinceRaise = 0;
+      }
+    } else {
+      this.stable = 0;
+    }
+    this.frames = this.seconds = 0;
+    return previous !== this.level;
+  }
+}

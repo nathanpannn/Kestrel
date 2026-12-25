@@ -1,0 +1,54 @@
+// Deterministic controller and asset validation. These intervals represent
+// presentation timing, not a device benchmark.
+import {strict as assert} from 'node:assert';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {FrameBudget} from '../docs/budget.js';
+
+function present(controller,fps,seconds){
+  for(let i=0;i<Math.ceil(fps*seconds);i++)controller.sample(1/fps);
+}
+const b=new FrameBudget();
+present(b,60,10);
+assert.equal(b.level,0);
+const interrupted=new FrameBudget();
+present(interrupted,60,.7); interrupted.sample(.115);
+assert.equal(interrupted.level,0,'one long shader stall must not trigger a resize');
+present(b,52,.8);
+assert.equal(b.level,1,'recover on sustained sub-60 rates');
+present(b,30,.8);
+const loaded=b.level;
+assert(loaded>=3,'react faster to heavily loaded scenes');
+present(b,60,4);
+assert.equal(b.level,loaded,'wait before increasing detail');
+present(b,60,2);
+assert.equal(b.level,loaded-1);
+present(b,52,.9);
+assert.equal(b.level,loaded);
+present(b,60,10);
+assert.equal(b.level,loaded,'avoid repeated quality oscillation');
+present(b,60,105);
+assert.equal(b.level,0);
+b.sample(3);
+assert.equal(b.level,0,'suspending the tab cannot lower quality');
+present(b,20,10);
+assert.equal(b.level,5);
+console.log('Frame pacing, recovery, pause and quality bounds passed.');
+
+for(const model of ['alpine','harbour','mesa','berlinetta','meridian','vela','forged','touring']){
+  const data=gunzipSync(readFileSync(new URL('../docs/assets/'+model+'.bin',import.meta.url)));
+  const end=data.readUInt32LE(0)+4;
+  const groups=JSON.parse(data.toString('utf8',4,end));
+  let cursor=end,total=0,low=0;
+  for(const group of groups){
+    const nv=group[7],ni=group[8],lod=group[15];
+    assert(nv>0&&nv<=65536);
+    assert(ni>0&&ni%3===0&&lod>=0&&lod<=ni&&lod%3===0);
+    cursor+=12*nv;
+    for(let i=0;i<ni+lod;i++,cursor+=2)assert(data.readUInt16LE(cursor)<nv);
+    total+=ni/3;low+=(lod||ni)/3;
+  }
+  assert.equal(cursor,data.length);
+  if(['berlinetta','vela','meridian','alpine'].includes(model))assert(low/total<.58);
+  console.log(model,total,'triangles, reduced index set',low);
+}

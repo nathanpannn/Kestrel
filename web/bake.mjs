@@ -1,6 +1,7 @@
 // Convert Spartan KSM1 geometry into independently cullable WebGL 2 batches.
 // Rebuild from the generated Windows meshes. Each batch has a local 16-bit
 // position grid, signed normals, vertex colours and a 16-bit index buffer.
+import {MeshoptSimplifier as simplifier} from 'meshoptimizer';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -8,6 +9,36 @@ import {gzipSync} from 'node:zlib';
 import {Pack,obox,grid} from '../game/proving_ground/art/geometry.mjs';
 const out=fileURLToPath(new URL('../docs/assets/',import.meta.url));
 const base=path.resolve(process.argv[2]??'build/SpartanEngine');
+await simplifier.ready;
+
+// Store a second index range over the SAME vertices. Switching detail in
+// the browser is a drawRange change, without buffers to rebuild or upload.
+function reduced(batch,vehicle){
+ const {idx,v,mat}=batch;
+ const kind=mat[0],far=mat[6];
+ if(idx.length<360)return [];
+ if(kind==='trees'||kind==='brush'){
+   // Keep the broad boughs and skip small leaf tips at distance.
+   const keep=[];
+   for(let i=0;i<idx.length;i+=3){
+     const a=9*idx[i],b=9*idx[i+1],c=9*idx[i+2];
+     const u=v[b]-v[a],w=v[b+1]-v[a+1],q=v[b+2]-v[a+2];
+     const x=v[c]-v[a],y=v[c+1]-v[a+1],z=v[c+2]-v[a+2];
+     const area4=(w*z-q*y)**2+(q*x-u*z)**2+(u*y-w*x)**2;
+     if(area4>(kind==='trees'?.044:.055))keep.push(idx[i],idx[i+1],idx[i+2]);
+   }
+   return keep.length>0&&keep.length<idx.length*.85?keep:[];
+ }
+ if(!far&&!vehicle)return [];
+ const target=3*Math.floor(idx.length*(far?.135:.33)/3);
+ const data=new Float32Array(v);
+ // Preserve normals on curved paint, and shared edges between terrain tiles.
+ const [lod]=far?
+   simplifier.simplify(new Uint32Array(idx),data,9,target,.004,['LockBorder']):
+   simplifier.simplifyWithAttributes(new Uint32Array(idx),data,9,data.filter((_,i)=>i%9>=3&&i%9<6),3,
+     [.033,.033,.033],null,target,.014,[]);
+ return lod.length&&lod.length<idx.length*.88?lod:[];
+}
 const byte=x=>Math.max(0,Math.min(255,Math.round(x)));
 const models=['berlinetta','meridian','vela','forged','touring'];
 const tracks=['mesa','harbour','alpine'];
@@ -24,14 +55,23 @@ for(const id of [...models,...tracks]){
    const [r,g,b,rough=.5,metal=0,emit=0,style=0]=mat;
    const color=[r,g,b].map(x=>byte(Math.sqrt(x)*255));
    const moving=!landscape && id!=='touring';
-   const kind=moving?name:name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
-   const keyBase=kind+':';
+   const kind=moving?name:name.startsWith('spruce')?'trees':name.startsWith('juniper')||name==='wild grass'?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
    const far=landscape && (name.startsWith('ridge') && id==='alpine');
-   const tiled=landscape && !far && kind!=='road' && kind!=='water';
+   const keyBase=(far?'far:':'')+kind+':';
+   const tiled=landscape && kind!=='road' && kind!=='water';
    const info=[kind,moving?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving?style:0,far?1:0];
-   const tile=id==='alpine'?88:110;
+   const tile=far?880:kind==='trees'?56:kind==='brush'?62:kind==='floor'?410:id==='alpine'?80:105;
    for(let i=0;i<indices.length;i+=3){
      const k=indices[i]*8;
+     // Office windows are 16 cm deep boxes against a solid facade. The
+     // four narrow returns and hidden back have no visible contribution.
+     if(id==='harbour'&&(name==='office'||name==='studio')){
+       const axis=Math.floor(i%18/6);
+       if(axis===1)continue;
+       const start=Math.floor(i/36)*36;
+       const coord=j=>vertices[indices[start+j]*8+axis];
+       if(Math.abs(coord(axis*6)-coord(18+axis*6))>.20)continue;
+     }
      // Replace the 1.8 km sand slab with a subdivided surface below.
      if(id==='mesa'&&name==='stone'&&Math.abs(vertices[k])>600)continue;
      const key=keyBase+(tiled?Math.floor((vertices[k]+origin[0])/tile)+'_'+Math.floor((vertices[k+2]+origin[2])/tile):'full');
@@ -95,17 +135,20 @@ for(const id of [...models,...tracks]){
  for(const b of batches){
   const nv=b.v.length/9,ni=b.idx.length;
   const span=b.max.map((x,i)=>Math.max(.00001,x-b.min[i]));
-  header.push([...b.mat,nv,ni,...b.min,...span]);
-  const data=Buffer.alloc(nv*12+ni*2);
+  const lod=reduced(b,!landscape&&id!=='touring');
+  header.push([...b.mat,nv,ni,...b.min,...span,lod.length]);
+  const data=Buffer.alloc(nv*12+(ni+lod.length)*2);
   for(let i=0;i<nv;i++)for(let j=0;j<3;j++){
     data.writeUInt16LE(Math.round((b.v[i*9+j]-b.min[j])/span[j]*65535),i*12+j*2);
     data.writeInt8(Math.max(-127,Math.min(127,Math.round(b.v[i*9+3+j]*127))),i*12+6+j);
     data[i*12+9+j]=b.v[i*9+6+j];
   }
   for(let i=0;i<ni;i++)data.writeUInt16LE(b.idx[i],nv*12+2*i);
+  for(let i=0;i<lod.length;i++)data.writeUInt16LE(lod[i],nv*12+(ni+i)*2);
   blobs.push(data);
  }
  const h=Buffer.from(JSON.stringify(header)),prefix=Buffer.alloc(4);prefix.writeUInt32LE(h.length);
+ console.log('triangles',header.reduce((a,h)=>a+h[8]/3,0),'->',header.reduce((a,h)=>a+(h[15]||h[8])/3,0));
  const file=gzipSync(Buffer.concat([prefix,h,...blobs]),{level:6});
  fs.writeFileSync(out+id+'.bin',file);
  console.log(id,batches.length,(file.length/1e6).toFixed(2)+' MB');

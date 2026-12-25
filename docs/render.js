@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import {FrameBudget} from './budget.js?v=2';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -37,7 +38,7 @@ const skyMat=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`});
-const sky=new T.Mesh(new T.SphereGeometry(2300,36,24),skyMat);sky.renderOrder=-5;scene.add(sky);
+const sky=new T.Mesh(new T.SphereGeometry(2300,36,24),skyMat);sky.renderOrder=1000;scene.add(sky);
 const lighting={
  mesa:[0x517fc5,0xffdfba,0xffdbab,0xe2b594,.00155,3.65,1.74,.55,.62,-.87],
  alpine:[0x4674b2,0xffead3,0xffe0ae,0xc6cbd0,.00138,3.5,1.69,.58,.42,-.89],
@@ -76,13 +77,22 @@ function material(kind,rough,metal,emit,flags,moving){
  if(materialCache.has(key))return materialCache.get(key);
  const paint=flags&1,glass=kind.includes('glass')||kind==='windshield',wet=kind==='water'||kind==='ice';
  const road=kind==='road';
+ // Keep image-based lighting on paint, glass, metals, wet surfaces and
+ // asphalt. Matte distant geometry does not need per-pixel BRDF lookups.
+ if(kind==='lamp'&&!moving){
+   const bulb=new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(2.51,2.38,2.27)});
+   materialCache.set(key,bulb);return bulb;
+ }
+ const matte=!moving&&['trees','brush','scenery','snow'].includes(kind);
  const M=paint?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
- const m=new M({vertexColors:true,roughness:paint?.195:glass?.098:wet?.13:road?.79:moving?rough:kind==='steel'?.32:.875,
+ const m=matte?new T.MeshLambertMaterial({vertexColors:true,color:new T.Color(1.13,1.13,1.13)}):
+   new M({vertexColors:true,roughness:paint?.195:glass?.098:wet?.13:road?.79:moving?rough:kind==='steel'?.32:.875,
   metalness:paint?.38:glass?.57:wet?.39:kind==='steel'?.54:moving?metal:.025,
   envMapIntensity:paint?1.51:glass||wet?1.2:moving?.79:.13});
+ if(matte)m.emissive.setRGB(.011,.012,.014);
  if(paint){m.clearcoat=1;m.clearcoatRoughness=.092}
- if(road||kind==='scenery'||kind==='ice'){
-   m.map=grain;m.roughnessMap=grain;
+ if(road||kind==='scenery'||kind==='floor'||kind==='rubber'||kind==='ice'){
+   m.map=grain;if(!matte)m.roughnessMap=grain;
    if(road){m.normalMap=normals;m.normalScale.set(.51,.51)}
  }
  if(kind==='scenery'){
@@ -104,7 +114,7 @@ function material(kind,rough,metal,emit,flags,moving){
  materialCache.set(key,m);return m;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin');
+ const res=await fetch('./assets/'+id+'.bin?v=2');
  if(!res.ok)throw Error('Missing '+id);
  let buf=await res.arrayBuffer();
  if(new Uint8Array(buf)[0]===31){
@@ -116,9 +126,9 @@ async function loadModel(id){
  let p=4+h;
  const root=new T.Group(),moving=!lighting[id];
  let slice=performance.now();
- for(const [kind,pivot,rough,metal,emit,flags,far,nv,ni,x,y,z,w,v,d] of groups){
+ for(const [kind,pivot,rough,metal,emit,flags,far,nv,ni,x,y,z,w,v,d,lod=0] of groups){
    const pos=new Float32Array(nv*3),normal=new Int8Array(nv*3),color=new Uint8Array(nv*3),uv=new Float32Array(nv*2);
-   const indices=new Uint16Array(ni);
+   const indices=new Uint16Array(ni+lod);
    for(let i=0;i<nv;i++,p+=12){
      const a=i*3;
      pos[a]=x+data.getUint16(p,true)*w/65535;
@@ -129,20 +139,22 @@ async function loadModel(id){
      }
      uv[2*i]=(pos[a]+.32*pos[a+1])*.39;uv[2*i+1]=(pos[a+2]+.56*pos[a+1])*.39;
    }
-   for(let i=0;i<ni;i++,p+=2)indices[i]=data.getUint16(p,true);
+   for(let i=0;i<ni+lod;i++,p+=2)indices[i]=data.getUint16(p,true);
    const g=new T.BufferGeometry();
    g.setAttribute('position',new T.BufferAttribute(pos,3));
    g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
    g.setAttribute('color',new T.BufferAttribute(color,3,true));
    g.setAttribute('uv',new T.BufferAttribute(uv,2));
-   g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingSphere();
+   g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingSphere();g.setDrawRange(0,ni);
    const mesh=new T.Mesh(g,material(kind,rough,metal,emit,flags,moving));
    mesh.name=kind;mesh.position.fromArray(pivot);
-   mesh.castShadow=moving || (!far && (kind==='scenery'||kind==='steel'||kind==='glass'));
+   const caster=!far&&['scenery','steel','glass','trees'].includes(kind);
+   mesh.castShadow=moving||caster;
    mesh.receiveShadow=!far && kind!=='lamp';
-   mesh.userData={far,kind,triangleCount:ni/3};
+   mesh.userData={far,kind,ni,lod,caster};
+   mesh.updateMatrix();mesh.matrixAutoUpdate=false;
    root.add(mesh);
-   if(performance.now()-slice>25){await new Promise(requestAnimationFrame);slice=performance.now()}
+   if(performance.now()-slice>15){await new Promise(requestAnimationFrame);slice=performance.now()}
  }
  if(p!==buf.byteLength)throw Error('Incomplete mesh '+id);
  return root;
@@ -184,7 +196,7 @@ function gantry(){
 }
 const sunHalo=glow(0,0,0,0xffc890,115);
 sunHalo.material.opacity=.49;scene.add(sunHalo);
-let world,body,wheels,vehicleID,stage,traffic,quality=0,scale=1,garage=true,aspect=1,view=0,spin=0;
+let world,body,wheels,stage,traffic,quality=0,garage=true,aspect=1,view=0,spin=0;
 const models=new Map();
 async function cached(id){
  if(!models.has(id))models.set(id,loadModel(id));return models.get(id);
@@ -195,11 +207,13 @@ function capture(){
  car.visible=false;sky.position.set(0,1.3,0);probe.position.copy(sky.position);
  scene.environment=null;
  renderer.shadowMap.autoUpdate=false;
+ renderer.shadowMap.needsUpdate=false;
  probe.update(renderer,scene);renderer.shadowMap.autoUpdate=true;
  scene.environment=reflection.texture;
  car.visible=true;
 }
 function paintLights(id){
+ for(const f of flares.children)f.material.dispose();
  flares.clear();
  if(id==='harbour')for(let i=0;i<6;i++){
    const [x,z]=stage.path[i*9];
@@ -213,7 +227,7 @@ export async function select(track,model){
  const [chassis,wheel,course,rivals]=await Promise.all([cached(model),cached('forged'),changed?loadModel(track.id):world,track.id==='alpine'?cached('touring'):null]);
  if(token!==sequence){if(changed)course.children.forEach(m=>m.geometry.dispose());return false}
  if(body)car.remove(body);
- body=chassis;vehicleID=model;body.position.y=.634;car.add(body);
+ body=chassis;body.position.y=.634;car.add(body);
  if(!wheels){
    wheels=[];
    for(const side of [-1,1])for(const z of [-1.325,1.325]){
@@ -225,7 +239,10 @@ export async function select(track,model){
  if(changed){
    if(world){scene.remove(world);world.children.forEach(m=>m.geometry.dispose())}
    if(traffic)scene.remove(traffic);
-   stage=track;world=course;scene.add(world);light(stage.id);paintLights(stage.id);gantry();
+   budget=new FrameBudget();stage=track;world=course;scene.add(world);
+   world.updateMatrixWorld(true);world.matrixWorldAutoUpdate=false;
+   for(const mesh of world.children)mesh.matrixWorldAutoUpdate=false;
+   light(stage.id);paintLights(stage.id);gantry();
    if(rivals){
      traffic=new T.Group();
      for(let i=0;i<4;i++){const r=rivals.clone();r.visible=false;traffic.add(r)}
@@ -237,50 +254,76 @@ export async function select(track,model){
  return true;
 }
 
-let cameraYaw=0,elapsed=0,frame=0,seconds=0,samples=0;
+let cameraYaw=0,elapsed=0;
+let budget=new FrameBudget(),shadowAge=Infinity;
 const aim=V(),delta=V(),right=V();
+function detail(mesh,low){
+ const {ni,lod}=mesh.userData;
+ if(!lod)return;
+ mesh.geometry.setDrawRange(low?ni:0,low?lod:ni);
+}
+const interior=new Set(['gauge marks','red zone','tach needle','speed needle','handwheel']);
+const shadowParts=new Set(['Rosso vulcano','privacy glass','windshield','shadow','aerofoil','tread','panel0','panel1','panel2','panel3']);
+function vehicleDetail(){
+ const low=quality!==1&&!garage;
+ for(const group of [body,...wheels.map(hub=>hub.children[0])]){
+   for(const m of group.children){
+     m.visible=!low||!interior.has(m.name);
+     m.castShadow=!low||shadowParts.has(m.name);
+     detail(m,low);
+   }
+ }
+}
 function cull(x,z){
- const range=quality===1?465:quality===2?190:scale<.8?220:305;
+ const high=quality===1;
+ const load=quality===2?Math.max(2,budget.level):budget.level;
+ const range=high?465:[305,285,255,230,202,175][load];
+ const treeRange=high?range:Math.min(245-load*17,range);
+ const brushRange=high?range:123-load*12;
  for(const mesh of world.children){
    const {center:c,radius:r}=mesh.geometry.boundingSphere;
    const d2=(c.x-x)**2+(c.z+z)**2;
-   const {far,kind}=mesh.userData;
-   mesh.visible=!!far||d2<(range+r)**2;
-   mesh.castShadow=!far && d2<(44+r)**2 && (kind==='scenery'||kind==='steel'||kind==='glass');
+   const {far,kind,caster,lod}=mesh.userData;
+   const limit=kind==='trees'?treeRange:kind==='brush'?brushRange:range;
+   mesh.visible=!!far||d2<(limit+r)**2;
+   if(!mesh.visible)continue;
+   mesh.castShadow=caster&&d2<(42+r)**2;
+   if(lod)detail(mesh,!high&&(far||d2>(r+70-load*8)**2));
  }
 }
 function resize(){
  const w=innerWidth,h=innerHeight;
  aspect=w/h;
- // Bound fill rate on high density displays without changing the geometry.
- const pixels=quality===1?3100000:quality===2?790000:1700000;
- const ratio=Math.min(devicePixelRatio,quality===1?3:2,Math.sqrt(pixels/(w*h)))*scale;
- renderer.setSize(Math.round(w*ratio),Math.round(h*ratio),false);
+ // Scale only the WebGL surface. The instruments and controls stay at
+ // native device resolution, and the projection never changes with load.
+ const pixels=quality===1?3100000:quality===2?770000:1350000;
+ const factor=garage?1:[1,.91,.81,.72,.63,.54][budget.level];
+ const base=Math.min(devicePixelRatio,quality===1?3:2,Math.sqrt(pixels/(w*h)));
+ const ratio=Math.max(Math.min(base,Math.sqrt(275000/(w*h))),base*factor);
+ const width=Math.round(w*ratio),height=Math.round(h*ratio);
+ if(renderer.domElement.width!==width||renderer.domElement.height!==height)
+   renderer.setSize(width,height,false);
  cam.aspect=aspect;cam.updateProjectionMatrix();
-}
-addEventListener('resize',resize);resize();
-export function setQuality(index){
- quality=index;scale=1;samples=seconds=0;resize();
- const size=[1536,2048,1024][index];
- sun.shadow.mapSize.set(size,size);
- sun.shadow.map?.dispose();sun.shadow.map=null;
+ const size=quality===1?2048:quality===2?896:budget.level>=3?896:1280;
+ if(sun.shadow.mapSize.x!==size){
+   sun.shadow.mapSize.set(size,size);
+   sun.shadow.map?.dispose();sun.shadow.map=null;
+ }
  renderer.shadowMap.needsUpdate=true;
 }
-function adapt(dt){
- if(quality!==0||dt>.24||dt<=0||garage)return;
- seconds+=dt;samples++;
- if(seconds<1.55)return;
- const fps=samples/seconds;
- const next=Math.min(1,Math.max(.64,scale+(fps<43?-.12:fps>56?.06:0)));
- if(Math.abs(next-scale)>.01){scale=next;resize()}
- seconds=0;samples=0;
+addEventListener('resize',()=>{budget.clearWindow();resize()});resize();
+export function setQuality(index){
+ quality=index;budget=new FrameBudget();resize();
+ if(body)vehicleDetail();
 }
 export function draw(s,dt,inGarage,camIndex){
  if(!world)return;
  const cut=garage!==inGarage||camIndex!==view||s.cut;
- if(garage!==inGarage&&quality===0){scale=1;resize()}
+ const change=garage!==inGarage;
  garage=inGarage;view=camIndex;s.cut=false;
- elapsed+=dt;frame++;adapt(dt);
+ if(cut){budget.clearWindow();vehicleDetail()}
+ if(change||(!garage&&quality!==1&&!cut&&budget.sample(dt)))resize();
+ elapsed+=dt;shadowAge+=dt;
  const {yaw,speed,steer}=s;
  car.position.set(s.x,0,-s.z);
  car.rotation.y=-yaw;
@@ -330,6 +373,12 @@ export function draw(s,dt,inGarage,camIndex){
  sun.position.copy(direction).multiplyScalar(90).add(car.position);
  sun.target.position.copy(car.position);
  renderer.shadowMap.autoUpdate=false;
- if(cut||quality===1||frame%((quality===2||scale<.8)?2:1)===0)renderer.shadowMap.needsUpdate=true;
+ // Garage camera movement never changes a shadow. Avoid refreshing a
+ // stationary light map while retaining contact shadows at driving speed.
+ const rate=(quality===2||budget.level>=3)&&Math.abs(speed)<10?30:60;
+ if(cut||(!garage&&shadowAge>=1/rate-.001&&(Math.abs(speed)>.01||traffic||Math.abs(steer)>.005||Math.abs(s.roll)>.005||Math.abs(s.pitch)>.005))){
+   renderer.shadowMap.needsUpdate=true;
+ }
+ if(renderer.shadowMap.needsUpdate)shadowAge=0;
  renderer.render(scene,cam);
 }

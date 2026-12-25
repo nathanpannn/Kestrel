@@ -6,6 +6,7 @@ const tracks=[
  {id:'harbour',name:'Port Azure',type:'Waterfront'}
 ];
 let render,model=0,course=1,mode='garage',ready=false,quality=0,camera=0;
+let frameCount=0,frameSeconds=0,hudAge=0;
 let state=reset(),best=0,previous=0,bank=0;
 const keys=new Set(),touches=new Map(),keyboard=new Map();
 const controls=[...document.querySelectorAll('[data-key]')];
@@ -86,7 +87,8 @@ $('quality').onclick=()=>{
 };
 const recordKey=()=>['kestrel-v1',tracks[course].id,cars[model].id].join('-');
 function change(next){
- mode=next;release();bank=previous=0;
+ mode=next;release();bank=previous=hudAge=frameCount=frameSeconds=0;
+ if(next==='race')$('fps').textContent='';
  $('garage').hidden=mode!=='garage';
  $('race').hidden=mode!=='race';
  $('paused').hidden=mode!=='pause';
@@ -136,22 +138,27 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{keyboard.delete(e.code);sync()});
 
+const limits=[0,47,82,121,158,192,270];
+function label(id,value){
+ const node=$(id);
+ if(node.textContent!==value)node.textContent=value;
+}
 function hud(){
  const track=tracks[course],s=state;
  const [x,y]=track.xy([s.x,s.z]);
- $('marker').setAttribute('cx',x);$('marker').setAttribute('cy',y);
+ const marker=$('marker');
+ marker.setAttribute('cx',x.toFixed(1));marker.setAttribute('cy',y.toFixed(1));
  const speed=Math.round(3.6*Math.abs(s.speed));
- const limits=[0,47,82,121,158,192,270];
  const gear=limits.findIndex(v=>v>speed);
  const rpm=(speed-limits[gear-1])/(limits[gear]-limits[gear-1]);
  $('rev').style.setProperty('--rpm',(15+rpm*85)+'%');
- $('gear').textContent=s.reverse||s.speed<-.1?'R':gear;
- $('speed').textContent=speed;
- $('time').textContent=stamp(s.time);
- $('title').textContent=track.name.toUpperCase()+' · LAP '+pad(s.lap);
- $('record').textContent=best?'BEST  '+stamp(best):'BEST  --:--.--';
+ label('gear',s.reverse||s.speed<-.1?'R':String(gear));
+ label('speed',String(speed));
+ label('time',stamp(s.time));
+ label('title',track.name.toUpperCase()+' · LAP '+pad(s.lap));
+ label('record',best?'BEST  '+stamp(best):'BEST  --:--.--');
  const hairpin=track.id==='alpine'&&((s.z>980&&s.z<1095&&s.x<15)||(s.z<50&&s.z>-45&&s.x>65));
- $('message').textContent=s.noticeTime>0?s.notice:hairpin&&speed>64?'BRAKE  ·  60 KM/H':s.ice?'ICE':'';
+ label('message',s.noticeTime>0?s.notice:hairpin&&speed>64?'BRAKE  ·  60 KM/H':s.ice?'ICE':'');
 }
 function lap(result){
  const pb=!best||result<best;
@@ -162,7 +169,8 @@ function lap(result){
  state.notice=(pb?'BEST LAP  ':'LAP  ')+stamp(result);state.noticeTime=4;
 }
 function frame(now){
- const dt=previous?Math.min(.125,(now-previous)/1000):0;
+ const elapsed=previous?(now-previous)/1000:0;
+ const dt=Math.min(.125,elapsed);
  previous=now;
  if(ready&&mode!=='pause'&&!document.hidden){
    if(mode==='race'){
@@ -172,7 +180,15 @@ function frame(now){
        if(result)lap(result);
        bank-=1/120;
      }
-     hud();
+     // Keep the controls and physics responsive without forcing a DOM
+     // layout on every frame. Count rendered frames, not physics steps.
+     hudAge+=elapsed;
+     if(hudAge>=1/30-.0005){hud();hudAge=Math.max(0,hudAge-1/30) % (1/30)}
+     if(elapsed>0){frameSeconds+=elapsed;frameCount++}
+     if(frameSeconds>=1){
+       label('fps',Math.round(frameCount/frameSeconds)+' FPS');
+       frameSeconds=frameCount=0;
+     }
    }
    render.draw(state,dt,mode==='garage',camera);
  }
@@ -184,7 +200,7 @@ function fail(error){
  $('error').textContent='Kestrel could not load. Check your connection and reload in a recent version of Safari or Chrome with WebGL 2 enabled.';
 }
 async function init(){
- render=await import('./render.js');
+ render=await import('./render.js?v=2');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  await Promise.all(tracks.map(async t=>{
    t.path=await (await fetch('assets/'+t.id+'.json')).json();

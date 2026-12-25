@@ -38,7 +38,7 @@ footer{margin-top:2vh}
 #go:enabled:after{content:' →';margin-left:20%}
 #go:disabled{background:#303746;color:#f5f5fa;font-size:13px}
 #race{pointer-events:none;text-shadow:0 2px 5px #000b;background:linear-gradient(#060d1977,transparent 23%)}
-#race button{pointer-events:auto;-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);border:1px solid #ffffff70;box-shadow:0 4px 20px #07101d30}
+#race button{pointer-events:auto;border:1px solid #ffffff70;box-shadow:0 4px 20px #07101d30}
 #tools,#timing,#map,#rev,#steering,#pedals,#message{position:absolute}
 #tools{top:var(--top);right:var(--safe);display:flex;gap:7px}
 #tools button{width:46px;height:44px;font-size:22px;background:#090f1bd6}
@@ -102,3 +102,8 @@ h1{font-size:clamp(28px,4.2vw,38px);margin:1vh 0}#class{font-size:10px}#specs{fo
  #pedals [data-key=hand]{height:42px}#rev{padding:7px}
  #map{width:81px}
 }
+
+#timing #fps{display:block;margin-top:4px;font:600 11px Inter,Arial,sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums;color:#f3f8ffda}
+#timing,#rev{contain:layout style}
+#timing{min-width:150px}
+#rev{font-variant-numeric:tabular-nums}
