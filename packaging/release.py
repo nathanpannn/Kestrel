@@ -113,6 +113,11 @@ def verify_output(folder, version, aapt):
         prefix = 'Kestrel/resources/kestrel/'
         require(w.read(prefix + 'meshes/foliage.rgba') == gzip.decompress(b.read('Kestrel-Web/site/assets/foliage.bin')),
                 'The shared foliage atlas differs between editions.')
+        for car, mesh in [('kestrel', 'berlinetta'), ('meridian', 'meridian'),
+                          ('vela', 'vela'), ('swift', 'swift')]:
+            require(prefix + f'cars/{car}/{car}.car' in w.namelist() and
+                    prefix + f'meshes/{mesh}.ksm' in w.namelist() and
+                    (site / 'assets' / (mesh + '.bin')).is_file(), 'Missing vehicle ' + car)
         routes = {Path(n).stem for n in w.namelist() if n.startswith(prefix+'routes/') and n.endswith('.txt')}
         require(routes and routes == {p.stem for p in (site / 'assets').glob('*.json')},
                 'The course lists differ between editions.')

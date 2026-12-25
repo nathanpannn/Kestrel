@@ -139,3 +139,63 @@ h1{font-size:clamp(28px,4.2vw,38px);margin:1vh 0}#class{font-size:10px}#specs{fo
  #tracks{grid-template-columns:repeat(3,minmax(0,1fr))}
  .track svg{height:4vh}
 }
+
+/* Garage and driving aids */
+#tune{margin-left:auto;padding:0 17px;letter-spacing:.09em;font-size:12px;background:#0e1724cf;border-color:#99b0ce6b}
+#feel{color:var(--accent);letter-spacing:0;margin-left:12px}
+#specs{gap:2vw}
+#event{margin-left:auto;border:none;background:#101723b5;border-radius:6px;color:#ffab85;font-size:13px;padding:0 12px}
+#tracks{grid-template-columns:repeat(7,minmax(0,1fr))}
+#setup{position:absolute;z-index:5;inset:0;display:grid;place-items:center;background:#070e19b0;backdrop-filter:blur(7px)}
+#sheet{width:min(670px,91vw);max-height:93vh;background:#101925;border:1px solid #72829a54;border-radius:14px;padding:24px;display:flex;flex-direction:column;box-shadow:0 16px 64px #04090ead}
+#heading{display:flex;align-items:center;font-size:18px;font-weight:700;letter-spacing:.14em;gap:13px}
+#done{margin-left:auto;background:var(--accent);color:#0c1016;padding:0 26px;font-size:13px}
+#setupTitle,#standing{font-size:14px;color:var(--muted);margin:8px 0 16px}
+#pages{display:flex;margin-bottom:16px;border-bottom:1px solid #343f4e}
+#pages button{flex:1;min-width:0;border:none;background:none;color:#bac6d4;border-bottom:3px solid transparent;border-radius:0}
+#pages button[aria-pressed=true]{border-color:var(--accent);color:#fff}
+#setupMain,#setupMain *{touch-action:pan-y}
+#setupMain{overflow-y:auto;overscroll-behavior:contain;min-height:0;scrollbar-color:#687181 transparent}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.choices button,#history button{display:flex;align-items:center;justify-content:space-between;background:#1a2635;min-height:50px;padding:10px 14px;font-weight:500;text-align:left}
+.choices button:disabled{opacity:.5;cursor:default}
+.choices b,#history b{color:#ff916e;font-weight:600}
+#sheet p{margin:16px 0 0;font-size:14px;line-height:1.55;color:var(--muted)}
+#swatches{display:flex;gap:13px;align-items:center;font-size:12px;letter-spacing:.12em;margin:4px 0 22px}
+#swatches button{border:3px solid #101925;border-radius:50%;width:42px;height:42px;box-shadow:0 0 0 1px #606f81}
+#swatches button[aria-pressed=true]{box-shadow:0 0 0 2px white}
+#history{margin-top:12px}
+#history button{width:100%;margin-top:6px;background:#0e1824;min-height:40px;font-size:13px}
+#cupList{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:12px 0 18px}
+#cupList span{border-bottom:3px solid #454f60;padding-bottom:7px;font-size:11px;text-align:center;color:#cad7eb}
+#cupList span.won{color:#ffd498;border-color:#ffad47}
+#telemetry{position:absolute;left:var(--safe);top:calc(var(--top) + 94px);display:grid;gap:6px;background:#0a1223c9;padding:11px 13px;border-radius:9px;font-size:12px;font-variant-numeric:tabular-nums}
+#grip{display:inline-block;vertical-align:middle;width:94px;height:6px;background:linear-gradient(to right,#ff874c var(--grip),#fff3 var(--grip))}
+#shifts{position:absolute;left:var(--safe);bottom:calc(var(--foot) + clamp(72px,10vw,118px) + 10px);display:flex;gap:6px}
+#shifts button{width:53px;font-size:22px;background:#101826c9}
+#drifting{position:absolute;top:var(--top);left:50%;transform:translateX(-50%);text-align:center;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.12em;color:#ffbb8a;background:#1c1622cf;border-left:3px solid var(--accent);padding:8px 16px;border-radius:4px}
+#pedals [data-key=hand]{color:#ffd1b9;background:#3c221bcc;border-color:#ff9364}
+#pedals [data-key=hand].held{background:#e3592f;color:white}
+@media (max-height:610px){
+ #sheet{padding:10px 16px;width:min(630px,94vw);max-height:96vh}
+ #setupTitle{display:none}
+ #heading{font-size:14px}
+ #pages{margin:1px 0 7px}
+ #pages button,#done{min-height:33px;font-size:12px}
+ .choices{gap:5px}.choices button{min-height:38px;padding:6px 10px;font-size:13px}
+ #sheet p,#standing{font-size:12px;margin:7px 0 0}
+ #swatches{margin:5px 0 10px}
+ #tune{min-height:32px;font-size:11px;padding:0 10px}
+ #event{min-height:30px;font-size:12px;padding:0 8px}
+ #shifts button{min-height:36px;height:38px}
+ #telemetry{top:calc(var(--top) + 78px);gap:2px;padding:7px;font-size:11px}
+ #drifting{font-size:11px}
+ #specs{gap:1.6vw}
+}
+@media (max-width:760px){
+ #tracks{gap:4px}.track b{font-size:clamp(9px,1.5vw,12px)}
+ #quality,#event{font-size:11px}#drifting{padding:7px 5px;font-size:10px}
+ #telemetry{top:calc(var(--top) + 73px);font-size:10px;padding:4px}
+ #shifts{bottom:calc(var(--foot) + 11vw + 8px)}
+}
+@media(orientation:portrait){#tracks{grid-template-columns:repeat(4,minmax(0,1fr))}}

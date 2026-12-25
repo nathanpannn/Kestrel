@@ -1,5 +1,6 @@
 #pragma once
 #include <iomanip>
+#include "car/kestrel_bends.h"
 namespace road_tests
 {
     using namespace car::ground;
@@ -149,6 +150,55 @@ namespace road_tests
         check("parking vs high speed key travel",low[1]>.7f && cruise[1]>.33f && cruise[1]<low[1]*.60f,low[1],cruise[1]);
         check("key symmetry and return to center",std::abs(left[0]+cruise[0])<.005f && std::abs(cruise[2])<.03f && std::abs(low[2])<.03f,left[0],cruise[2]);
         check("key release from either direction",std::abs(low[2])<.03f && std::abs(left[2])<.03f,low[2],left[2]);
+        struct Turn { float slip=0, heading=0, speed=0, exit=0, yaw=0; int drift_ticks=0; };
+        auto turn=[&](bool arcade,float direction,float speed,bool hand, int hold=200)
+        {
+            car::Simulation v; rig.initialize(v,spec);
+            v.proving.arcade=arcade;
+            launch(v,speed);
+            Turn out;
+            for (int i=0;i<hold+320;++i)
+            {
+                v.set_throttle(.65f);
+                v.set_steering(i<hold?direction:0,false,true);
+                v.set_handbrake(hand && i>=28 && i<hold ? 1.f : 0.f);
+                rig.step(v);
+                const auto* body=v.get_body();
+                const auto forward=body->getGlobalPose().q.getBasisVector2();
+                if(i<hold)
+                {
+                    out.slip=std::max(out.slip,direction*v.proving.slip_degrees);
+                    out.speed=body->getLinearVelocity().magnitude();
+                    out.heading=direction*std::atan2(forward.x,forward.z);
+                    if(v.proving.drifting)++out.drift_ticks;
+                }
+                out.exit=v.proving.slip_degrees;
+                out.yaw=body->getAngularVelocity().y;
+            }
+            return out;
+        };
+        const auto sport=turn(false,1,22,false), easy=turn(true,1,22,false);
+        const auto right=turn(true,1,22,true), drift_left=turn(true,-1,22,true);
+        const auto low_drift=turn(true,1,13,true), high_drift=turn(true,1,33,true,420);
+        const auto parking=turn(true,1,6,true);
+        check("Arcade and simulation heading change after 1 s in radians",
+            easy.heading>sport.heading*1.05f && easy.slip<8 && easy.speed>17,easy.heading,sport.heading);
+        check("Drift: controlled slip to both sides, degrees",right.drift_ticks>70 && drift_left.drift_ticks>70 &&
+            right.slip<36 && drift_left.slip<36 && std::abs(right.slip-drift_left.slip)<3 &&
+            right.speed>15 && drift_left.speed>15,right.slip,drift_left.slip);
+        check("Drift: slide at speed and ordinary handbrake while parking",
+            parking.drift_ticks==0 && low_drift.drift_ticks>60 && high_drift.drift_ticks>240 &&
+            low_drift.slip<38 && high_drift.slip<36,low_drift.slip,high_drift.slip);
+        check("Drift: straighten after release, degrees and yaw rate",
+            std::abs(right.exit)<2 && std::abs(right.yaw)<.15f &&
+            std::abs(drift_left.exit)<2 && std::abs(high_drift.exit)<2,right.exit,right.yaw);
+        struct Sample { float x, z; };
+        std::vector<Sample> path;
+        for(int i=0;i<40;++i) path.push_back({0.f,i*5.f});
+        for(int i=0;i<20;++i) path.push_back({40.f*(1.f-std::cos(i*.125f)),200.f+40.f*std::sin(i*.125f)});
+        float straight=spartan::kestrel::bend_speed(path,0,60,0,25,false);
+        float entry=spartan::kestrel::bend_speed(path,0,200,0,25,false);
+        check("Arcade 40 m bend approach and entry speed",straight>39 && entry>18 && entry<21,straight,entry);
         auto steer=[&](bool flat)
         {
             car::Simulation v; rig.initialize(v,spec);

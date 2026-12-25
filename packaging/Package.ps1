@@ -20,14 +20,14 @@ foreach($folder in 'data','resources/kestrel') {
         Copy-KestrelFile $_.FullName ([System.IO.Path]::GetRelativePath($EnginePath,$_.FullName))
     }
 }
-foreach($item in 'kestrel','kestrel_mesa','kestrel_harbour','kestrel_verde','kestrel_sakura','kestrel_marina'){
+foreach($item in 'kestrel','kestrel_mesa','kestrel_harbour','kestrel_verde','kestrel_sakura','kestrel_marina','kestrel_quay'){
     Copy-KestrelFile "$EnginePath/worlds/$item.world" "worlds/$item.world"
 }
 foreach($item in 'dxcompiler.dll','libxess.dll','nvngx_dlss.dll','amd_fidelityfx_dx12.dll','amd_fidelityfx_loader_dx12.dll','amd_fidelityfx_upscaler_dx12.dll','d3d12/D3D12Core.dll'){
     Copy-KestrelFile "$EnginePath/third_party/$item" "third_party/$item"
 }
 Copy-KestrelFile "$EnginePath/third_party/libraries/dxil.dll" 'third_party/dxil.dll'
-foreach($model in 'alpine','mesa','harbour','verde','sakura','marina','berlinetta','meridian','vela','forged','touring'){
+foreach($model in 'alpine','mesa','harbour','verde','sakura','marina','quay','berlinetta','swift','meridian','vela','forged','touring'){
     if(!(Test-Path "$target/resources/kestrel/meshes/$model.ksm")){throw "Missing mesh $model"}
 }
 if ((Get-Item "$target/resources/kestrel/meshes/foliage.rgba").Length -ne 5592404){throw 'Incomplete foliage mip chain'}
@@ -38,13 +38,13 @@ $draw.Clear([System.Drawing.Color]::FromArgb(9,14,21))
 $draw.TextRenderingHint='AntiAliasGridFit'
 $draw.DrawString('///', [System.Drawing.Font]::new('Arial',[single]61,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::OrangeRed,95,209)
 $draw.DrawString('K E S T R E L', [System.Drawing.Font]::new('Arial',[single]56,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::White,183,214)
-$draw.DrawString('M O T O R S P O R T     /     1.1.2', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
+$draw.DrawString('M O T O R S P O R T     /     1.2.0', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
 $draw.DrawString('Spartan Engine     |     NVIDIA® DLSS     ·     NVIDIA® NGX     ·     NVIDIA® Real-Time Denoisers', [System.Drawing.Font]::new('Arial',[single]15),[System.Drawing.Brushes]::LightGray,107,480)
 $card.Save("$target/data/textures/loading.bmp",[System.Drawing.Imaging.ImageFormat]::Bmp)
 $draw.Dispose()
 $card.Dispose()
 if(!$StageOnly){
-    $zip=Join-Path $Destination 'Kestrel-v1.1.2-Windows-x64.zip'
+    $zip=Join-Path $Destination 'Kestrel-v1.2.0-Windows-x64.zip'
     # Keep the distribution independent of the build machine's GPU. Only
     # include compiler-keyed DXIL, never PSO/driver caches, settings or logs.
     $payload = @(Get-ChildItem -LiteralPath $target -File -Recurse)

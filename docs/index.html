@@ -2,28 +2,28 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="application-version" content="1.1.2">
+<meta name="application-version" content="1.2.0">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a0f16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kestrel Motorsport</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="garage.css?v=1.1.2">
+<link rel="stylesheet" href="garage.css?v=1.2.0">
 </head>
 <body>
 <canvas id="scene" aria-label="Kestrel race view"></canvas>
 <main id="garage">
-<header><b class="logo"></b> KESTREL <span>MOTORSPORT</span></header>
+<header><b class="logo"></b> KESTREL <span>MOTORSPORT</span><button id="tune" disabled>SETUP <strong id="feel">Arcade</strong></button></header>
 <section id="models">
-<div class="row eyebrow">GARAGE &nbsp; / &nbsp; <span id="index">01 OF 03</span><div class="arrows"><button id="prev" aria-label="Previous car">‹</button><button id="next" aria-label="Next car">›</button></div></div>
+<div class="row eyebrow">GARAGE &nbsp; / &nbsp; <span id="index">01 OF 04</span><div class="arrows"><button id="prev" aria-label="Previous car">‹</button><button id="next" aria-label="Next car">›</button></div></div>
 <h1 id="name">Kestrel</h1><div id="class">SPORT COUPE</div>
-<div id="specs"><div>TORQUE<strong id="torque">310 Nm</strong></div><div>MASS<strong id="mass">1360 kg</strong></div></div>
+<div id="specs"><div>POWER<strong id="power">172 kW</strong></div><div>TORQUE<strong id="torque">310 Nm</strong></div><div>MASS<strong id="mass">1360 kg</strong></div></div>
 </section>
 <section id="bottom">
-<div class="row selector"><b>CIRCUIT <span id="distance"></span></b><button id="quality" disabled aria-label="Change graphics quality">Graphics · Auto</button></div>
+<div class="row selector"><b>CIRCUIT <span id="distance"></span></b><button id="event">Free drive</button><button id="quality" disabled aria-label="Change graphics quality">Graphics · Auto</button></div>
 <div id="tracks"></div>
-<footer><span id="hint">A / D &nbsp; Car &nbsp;&nbsp; W / S &nbsp; Circuit &nbsp;&nbsp; Enter &nbsp; Drive</span><button id="go" disabled>LOADING...</button></footer>
+<footer><span id="hint">Tab &nbsp; Setup &nbsp;&nbsp; Enter &nbsp; Drive &nbsp;&nbsp; Space + turn &nbsp; Drift</span><button id="go" disabled>LOADING...</button></footer>
 </section>
 </main>
 <section id="race" hidden>
@@ -32,10 +32,39 @@
 <svg id="map" viewBox="0 0 140 122" aria-label="Circuit map"></svg>
 <div id="rev"><strong id="speed">0</strong><small>KM/H</small><span id="gear">1</span><i></i></div>
 <div id="steering"><button data-key="left" aria-label="Turn left">‹</button><button data-key="right" aria-label="Turn right">›</button></div>
-<div id="pedals"><button data-key="hand" aria-label="Handbrake">E-BRAKE</button><button data-key="brake">BRAKE</button><button data-key="gas">GAS</button></div>
-<div id="message"></div>
+<div id="pedals"><button data-key="hand" aria-label="Drift or handbrake">DRIFT</button><button data-key="brake">BRAKE</button><button data-key="gas">GAS</button></div>
+<div id="shifts" hidden><button id="down" aria-label="Shift down">−</button><button id="up" aria-label="Shift up">+</button></div>
+<div id="telemetry" hidden><span id="slip"></span><span id="heat"></span><span id="force"></span><div>GRIP <i id="grip"></i></div></div>
+<div id="message"></div><div id="drifting" hidden></div>
 </section>
 <section id="paused" hidden><div><b class="logo"></b> KESTREL<h2>Drive paused</h2><button id="resume">RESUME</button><button id="leave">BACK TO GARAGE</button></div></section>
+<section id="setup" role="dialog" aria-modal="true" aria-labelledby="heading" hidden>
+<div id="sheet">
+<div id="heading"><i class="logo"></i>DRIVE SETUP<button id="done">DONE</button></div>
+<div id="setupTitle"></div>
+<nav id="pages" aria-label="Setup pages"><button data-tab="driving">Driving</button><button data-tab="style">Car &amp; controls</button><button data-tab="records">Sessions</button></nav>
+<div id="setupMain">
+<div id="driving" class="setupBody">
+<div class="choices">
+<button data-pref="simulation">Handling <b></b></button><button data-pref="mode">Event <b></b></button>
+<button data-pref="manual">Gearbox <b></b></button><button data-pref="abs">ABS <b></b></button>
+<button data-pref="tc">Traction control <b></b></button><button data-pref="stability">Stability <b></b></button>
+<button data-pref="telemetry">Telemetry <b></b></button><button data-pref="ghost">Best lap ghost <b></b></button>
+</div><p id="setupNote"></p></div>
+<div id="style" class="setupBody" hidden>
+<div id="swatches">PAINT</div>
+<div class="choices">
+<button data-pref="rim">Wheels <b></b></button><button data-pref="sound">Tyre sounds <b></b></button>
+<button id="layout">Arrange controls <b>EDIT</b></button><button id="graphics">Graphics <b></b></button>
+</div>
+<p>Changes are saved on this device. Each car and circuit remembers its own setup. Battery Saver limits rendering to 30 FPS.</p>
+</div>
+<div id="records" class="setupBody" hidden>
+<div id="standing"></div><div id="cupList"></div>
+<div class="choices"><button id="watch">Last drive <b>REPLAY</b></button><button id="nextEvent">Next Cup event <b>SELECT</b></button></div>
+<div id="history"></div>
+</div>
+</div></div></section>
 <section id="rotate" hidden aria-label="Landscape mode">
   <b class="logo"></b><strong>KESTREL</strong>
   <svg viewBox="0 0 112 96" width="112" height="96" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true">
@@ -47,6 +76,6 @@
   <button id="wide" hidden>OPEN LANDSCAPE</button>
 </section>
 <div id="error" hidden role="alert"><span id="errorText"></span><button id="retry">RETRY</button></div>
-<script type="module" src="game.js?v=1.1.2"></script>
+<script type="module" src="game.js?v=1.2.0"></script>
 </body>
 </html>

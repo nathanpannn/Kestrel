@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<car name="Swift 1.6">
+  <body>
+    <cockpit eye_x="-0.305" eye_y="0.451" eye_z="-0.058"/>
+    <wiper glass="windshield" arm="blade_l" inner="root" outer="tip"/>
+    <wiper glass="windshield" arm="blade_r" inner="root" outer="tip"/>
+  </body>
+  <chassis proving_ground="true" mass="920" length="4.06" width="1.84" height="1.53" wheelbase="2.65" track_front="1.58" track_rear="1.56" center_of_mass_y="-0.11" center_of_mass_z="0.08" underfloor_y="-0.46" />
+  <wheels front_wheel_radius="0.326" rear_wheel_radius="0.326" front_wheel_width="0.225" rear_wheel_width="0.245" wheel_mass="19"/>
+  <engine engine_idle_rpm="900" engine_redline_rpm="6800" engine_max_rpm="7200" engine_peak_torque="145" engine_peak_torque_rpm="4400" engine_inertia="0.225" engine_friction="0.038" engine_rpm_smoothing="16" engine_torque_is_net="true"
+    engine_map_count="8" engine_map_rpm="0 900 1800 2900 4400 5600 6800 7200" engine_map_torque="0 66 103 129 145 135 113 94" engine_firing_order="0 2 3 1" engine_cylinder_bank="0 0 0 0"/>
+  <transmission gear_count="8" gear_ratios="-3.5 0 3.7 2.31 1.62 1.22 1 0.81" final_drive="4.22" shift_up_rpm="6550" shift_down_rpm="2100" shift_time="0.18" clutch_engagement_rate="10" clutch_max_torque="440" drivetrain_efficiency="0.92" reverse_power_ratio="0.55"
+    upshift_speed_base="0 0 25 42 64 88 110 999" upshift_speed_sport="0 0 56 91 129 171 209 999" downshift_speeds="0 0 0 18 34 50 69 91" downshift_blip_amount="0.5" downshift_blip_duration="0.12"/>
+  <drivetrain drivetrain_type="0" diff_type="2" lsd_preload="45" lsd_lock_ratio_accel="0.34" lsd_lock_ratio_decel="0.18" lsd_viscous="7"/>
+  <suspension suspension_height="0.32" suspension_travel="0.19" front_spring_freq="1.7" rear_spring_freq="1.85" front_damping_ratio="0.55" rear_damping_ratio="0.58" damping_bump_ratio="0.72" damping_rebound_ratio="1.26" front_arb_stiffness="17000" rear_arb_stiffness="11500" max_susp_force="45000" max_damper_velocity="5" bump_stop_stiffness="130000" bump_stop_threshold="0.80"/>
+  <steering max_steer_angle="0.58" steering_rate="3.2" steering_linearity="1.45" self_align_gain="1" front_camber="-0.018" rear_camber="-0.025" front_toe="0.001" rear_toe="0.002"/>
+  <tires tire_model_type="0" tire_friction="1.07" lat_B="10.5" lat_C="1.39" lat_D="1" lat_E="-0.32" long_B="12" long_C="1.68" long_D="1" long_E="0.3" load_B_scale_min="0.6" pneumatic_trail_max="0.045" pneumatic_trail_peak="0.09" min_slip_speed="1.8" load_sensitivity="0.12" load_reference="2260" rear_grip_ratio="1.60" camber_thrust_coeff="0.11" max_slip_angle="1.52" tire_pressure="2.25" tire_pressure_optimal="2.45" tire_ambient_temp="20" tire_optimal_temp="68" tire_temp_range="43" tire_grip_temp_factor="0.18" tire_min_temp="-25" tire_max_temp="240" tire_relaxation_length="0.26" tire_wear_rate="0.000002" tire_wear_heat_mult="1.6" tire_grip_wear_loss="0.42" tire_vertical_stiffness="232000" tire_hydroplaning_speed="26"/>
+  <brakes brake_force="15500" brake_bias_front="0.65" handbrake_torque="1840" front_disc_diameter="0.316" rear_disc_diameter="0.289" front_disc_thickness="0.026" rear_disc_thickness="0.021" brake_ambient_temp="20" brake_optimal_temp="130" brake_fade_temp="520" brake_max_temp="920" brake_thermal_mass="5.2" brake_cooling_base="5" brake_cooling_airflow="0.62"/>
+  <aero rolling_resistance="0.012" drag_coeff="0.31" frontal_area="2.07" lift_coeff_front="-0.075" lift_coeff_rear="-0.13" side_area="4.6" yaw_aero_enabled="true" yaw_drag_multiplier="0.43" yaw_side_force_coeff="0.69" aero_center_height="0.12" aero_center_front_z="1.32" aero_center_rear_z="-1.32"/>
+  <assists abs_enabled="true" tc_enabled="true" yaw_control_enabled="true" abs_slip_threshold="0.13" abs_release_rate="0.42" abs_pulse_frequency="16" tc_slip_threshold="0.13" tc_power_reduction="0.86" tc_response_rate="21" tc_use_tire_peak="true"/>
+  <input throttle_smoothing="9" brake_smoothing="20" steering_deadzone="0.035" input_deadzone="0.015" braking_speed_threshold="0.45"/>
+  <front_suspension upper_inner_y="0.12"/>
+  <rear_suspension upper_inner_y="0.12"/>
+  <validation skidpad_g_max="1.11"/>
+</car>

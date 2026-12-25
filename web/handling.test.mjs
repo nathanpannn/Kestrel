@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {bakeRoute,cars,reset,shift,step} from '../docs/drive.js';
+
+const dt=1/120;
+const circuits=['alpine','mesa','harbour','verde','sakura','marina','quay'];
+const tracks=circuits.map(id=>bakeRoute({id,path:JSON.parse(
+ readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))}));
+const road=tracks[3]; // Start straight of Corsa Verde.
+const fresh=speed=>({...reset(),speed});
+function run(s,ticks,inputs,options={},car=cars[0]){
+ const keys=new Set(inputs);
+ for(let i=0;i<ticks;i++)step(s,road,car,keys,dt,options);
+ return s;
+}
+for(const car of cars){
+ for(const turn of ['right','left']){
+   const sign=turn==='right'?1:-1;
+   const s=run(fresh(22),45,['hand',turn],{},car);
+   assert(s.drifting&&s.slip*sign>20&&s.lateralG*sign>1);
+   assert(s.speed>18&&s.speed<22);
+   assert.equal(s.grip,0);
+   const slide={...s};
+   const recover=run({...s},15,[],{},car);
+   const catchSlide=run({...s},15,[sign>0?'left':'right'],{},car);
+   assert(Math.abs(catchSlide.slip)<Math.abs(recover.slip));
+   assert(recover.stabilityActive);
+   run(s,75,[],{},car);
+   assert(!s.drifting&&Math.abs(s.slip)<1);
+   const unassisted=run(slide,75,[],{stability:false},car);
+   assert(!unassisted.stabilityActive&&Math.abs(unassisted.slip)>2);
+   assert(!run(fresh(4),45,[turn,'hand'],{},car).drifting);
+ }
+ const arcade=run(fresh(25),60,['left'],{},car);
+ const sim=run(fresh(25),60,['left'],{simulation:true},car);
+ assert(Math.abs(arcade.x)>Math.abs(sim.x)*1.25);
+ const auto=run(reset(),600,['gas'],{},car);
+ const manual=run(reset(),600,['gas'],{manual:true},car);
+ assert(auto.gear>=2&&manual.gear===1&&manual.speed<auto.speed);
+ assert(shift(manual,1));
+ assert(!shift(manual,1));
+ run(manual,240,['gas'],{manual:true},car);
+ assert(manual.gear===2&&manual.speed>16&&manual.rpm<=7200);
+ assert(!shift(manual,-1)); // Over-rev protection.
+ const abs=run(fresh(26),60,['brake','right'],{},car);
+ const locked=run(fresh(26),60,['brake','right'],{abs:false},car);
+ assert(abs.absActive&&!locked.absActive&&abs.speed<locked.speed);
+ assert(abs.x>locked.x*2&&abs.brakeTemp>20);
+ const temp=abs.brakeTemp;
+ run(abs,120,[],{},car);
+ assert(abs.brakeTemp<temp);
+}
+const tc=run(fresh(10),20,['gas'],{},cars[2]);
+const spin=run(fresh(10),20,['gas'],{tc:false},cars[2]);
+assert(tc.tcActive&&!spin.tcActive&&tc.speed>spin.speed);
+console.log('Drift, recovery, steering, gears, brake heat and ABS/TC/stability checks passed.');
+
+// Hold gas for an entire lap. A test driver steers 15 times per second and
+// leaves the braking to Arcade. Check every sample instead of just impacts.
+for(const track of tracks){
+ let maxOffset=0;
+ for(const car of cars){
+   const s=reset(),keys=new Set(['gas']);
+   let result=0;
+   for(let i=0;i<120*300&&!result;i++){
+     if(i%8===0){
+       const look=Math.max(3,Math.round(s.speed*.145));
+       const [x,z]=track.path[(s.nearest+look)%track.path.length];
+       const angle=Math.atan2(x-s.x,z-s.z)-s.yaw;
+       const error=Math.atan2(Math.sin(angle),Math.cos(angle));
+       keys.delete('left');keys.delete('right');
+       if(Math.abs(error)>.016)keys.add(error>0?'right':'left');
+     }
+     result=step(s,track,car,keys,dt);
+     const r=track.segments[s.nearest];
+     maxOffset=Math.max(maxOffset,Math.abs((s.x-r.x)*r.dz-(s.z-r.z)*r.dx));
+   }
+   assert(result>0&&s.lap===2&&maxOffset<5,track.id+' '+car.id);
+ }
+ console.log(track.id,cars.length,'full-throttle laps, peak offset',maxOffset.toFixed(2),'m');
+}

@@ -9,6 +9,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "pch.h"
 #include "car_physics.h"
 #include "kestrel_session.h"
+#include "kestrel_bends.h"
 #include "../core/game_manifest.h"
 #include "../geometry/mesh.h"
 #include "../world/components/destructible.h"
@@ -598,6 +599,7 @@ namespace spartan
             if(!garage.initialized)
             {
                 garage.initialized=true;
+                garage.load();
                 garage.open=!Engine::IsHeadless() || Engine::HasArgument("--kestrel-menu");
                 for(int i=0;i<kestrel::course_count;++i)garage.routes[i].read(i);
                 for(int i=1;i<kestrel::course_count;++i)
@@ -605,6 +607,7 @@ namespace spartan
             }
             garage.track=garage.course;
             garage.mounted=garage.model;
+            garage.apply=true;
             garage.reset();
         }
         const ::car::car_definition* definition = ::car::load_car_file(race ? kestrel::preset(garage.model) : config.car_file);
@@ -3440,7 +3443,16 @@ namespace spartan
             auto& vehicle=CarPhysics::Get(*physics);
             if(!ui.open && Input::GetKeyDownUnblocked(KeyCode::F2))
             {
+                if(auto* sim=vehicle.GetVehicleSimulation()){
+                    auto& saved=ui.active();
+                    saved.abs_on=sim->get_abs_enabled();
+                    saved.tc=sim->get_tc_enabled();
+                    saved.stability=sim->get_stability_level()>0;
+                    saved.manual=sim->get_manual_transmission();
+                    ui.save();
+                }
                 ui.open=true;
+                ui.settings=false;
                 ui.course=ui.track;
                 ui.reset();
                 m_show_telemetry=false;
@@ -3450,12 +3462,15 @@ namespace spartan
             }
             if(ui.open)
             {
+                proving_view::paint_garage();
+                proving_view::pace_car(m_vehicle_entity->GetPosition());
                 if(ui.model!=ui.mounted && !World::IsLoadingFromFile())
                 {
                     if(const auto* model=::car::load_car_file(kestrel::preset(ui.model)))
                     {
                         LoadDefinition(model);
                         ui.mounted=ui.model;
+                        proving_view::paint_garage();
                         ui.error=nullptr;
                     }
                     else { ui.model=ui.mounted; ui.error="Car unavailable"; }
@@ -3463,12 +3478,14 @@ namespace spartan
                 if(ui.launch && !World::IsLoadingFromFile())
                 {
                     ui.launch=false;
-                    ui.reset();
+                    ui.save();
+                    ui.apply=true;
                     if(ui.course==ui.track)
                     {
                         ResetToSpawn();
                         if(auto* sim=vehicle.GetVehicleSimulation())sim->proving.commands|=car::ground::State::repair;
                         ui.open=false;
+                        ui.reset();
                     }
                     else if(FileSystem::Exists(kestrel::courses[ui.course].world) && World::LoadFromFile(kestrel::courses[ui.course].world))
                         ui.open=false;
@@ -3488,7 +3505,22 @@ namespace spartan
             }
             if(Input::GetKeyDown(KeyCode::R) || Input::GetKeyDown(KeyCode::Button_South))ui.reset();
             const auto p=m_vehicle_entity->GetPosition();
-            ui.race(p.x,p.z,PhysicsWorld::GetStepStatistics().simulated_seconds);
+            const auto f=m_vehicle_entity->GetForward();
+            if(auto* sim=vehicle.GetVehicleSimulation(); sim && ui.apply){
+                proving_view::paint_garage();
+                auto& config=ui.active();
+                sim->proving.arcade=config.arcade;
+                sim->set_abs_enabled(config.abs_on);
+                sim->set_tc_enabled(config.tc);
+                sim->set_stability_level(config.stability?5:0);
+                sim->proving.clutch_manual=config.manual;
+                sim->set_manual_transmission(config.manual);
+                sim->proving.mode=ui.track==0 && ui.event==2?car::ground::Mode::crash:
+                    ui.track==0 && ui.event==1?car::ground::Mode::timed:car::ground::Mode::drive;
+                ui.apply=false;
+            }
+            ui.race(p.x,p.z,std::atan2(f.x,f.z),PhysicsWorld::GetStepStatistics().simulated_seconds);
+            proving_view::pace_car(p);
         }
         TickInput();
         TickSounds();
@@ -3621,10 +3653,24 @@ namespace spartan
 
             handbrake = (Input::GetKey(KeyCode::Space) || Input::GetKey(KeyCode::Button_East)) ? 1.0f : 0.0f;
 
+            auto* simulation = CarPhysics::Get(*physics).GetVehicleSimulation();
+            if (wasd && simulation && simulation->proving.arcade && !direct_rack && handbrake == 0.f &&
+                !simulation->proving.drifting && !simulation->is_in_reverse())
+            {
+                const auto& ui=kestrel::session;
+                const auto p=m_vehicle_entity->GetPosition();
+                const auto v=physics->GetLinearVelocity();
+                const float speed=std::hypot(v.x,v.z);
+                if (speed>7.f && ui.track>=0 && ui.track<kestrel::course_count)
+                {
+                    const float target=kestrel::bend_speed(ui.routes[ui.track].points,p.x,p.z,v.x,v.z,ui.track==0);
+                    throttle*=std::clamp((target-speed)*.55f,0.f,1.f);
+                    brake=std::max(brake,std::clamp((speed-target)*.32f,0.f,.77f));
+                }
+            }
             CarPhysics::Get(*physics).SetVehicleThrottle(throttle);
             CarPhysics::Get(*physics).SetVehicleBrake(brake);
             CarPhysics::Get(*physics).SetVehicleSteering(steering, direct_rack, key_steering);
-            auto* simulation = CarPhysics::Get(*physics).GetVehicleSimulation();
             if (simulation && simulation->get_spec().proving_ground) proving_view::command(*simulation);
             if (direct_rack && simulation && Engine::IsPlayingUnpaused())
             {

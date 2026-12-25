@@ -22,7 +22,32 @@ struct Piece
     float x,y,z,r,g,b,roughness,metalness,emission;
 };
 static_assert(sizeof(Piece)==84);
-static bool mount(Entity* parent,const char* path,bool moving)
+struct Finish
+{
+    std::weak_ptr<Material> material;
+    Color stock;
+    bool rim;
+    int applied=-1;
+};
+static std::vector<Finish> finishes;
+static void paint_garage()
+{
+    const auto& cfg=kestrel::session.selected();
+    const Color colors[]={{1,1,1,1},{.014f,.12f,.86f,1},{.98f,.55f,.02f,1},{.88f,.91f,.95f,1},{.012f,.34f,.128f,1}};
+    const Color alloys[]={{1,1,1,1},{.018f,.019f,.023f,1},{.57f,.275f,.098f,1}};
+    std::erase_if(finishes,[&](Finish& f){
+        const auto mat=f.material.lock();
+        if(!mat)return true;
+        const int pick=f.rim?cfg.rims:cfg.paint;
+        if(f.applied!=pick)
+        {
+            mat->SetColor(pick?(f.rim?alloys[pick]:colors[pick]):f.stock);
+            f.applied=pick;
+        }
+        return false;
+    });
+}
+static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
 {
     std::ifstream file(path,std::ios::binary);
     uint32_t magic=0,count=0;
@@ -65,6 +90,8 @@ static bool mount(Entity* parent,const char* path,bool moving)
     for(uint32_t i=0;i<count;++i)
     {
         const Piece& p=pieces[i];
+        const std::string_view tag(p.name);
+        if(pace && !(p.style&1) && tag!="windshield" && tag!="privacy glass")continue;
         Entity* e=node(parent,p.name,{p.x,p.y,p.z});
         auto mat=std::make_shared<Material>();
         mat->SetObjectName(std::string("ks_")+std::to_string(e->GetObjectId()));
@@ -120,18 +147,21 @@ static bool mount(Entity* parent,const char* path,bool moving)
             mat->SetProperty(MaterialProperty::SubsurfaceColorB,flowers?.61f:.29f);
             mat->PrepareForGpu();
         }
+        if(pace)mat->SetColor(Color(.08f,.70f,.93f,.32f));
+        else if(moving && ((p.style&1 && tag!="skin")||tag=="turbine"))
+            finishes.push_back({mat,color,tag=="turbine"});
         auto* draw=e->AddComponent<Render>();
         draw->SetOwnedMesh(mesh,i);
         draw->SetMaterial(mat);
         draw->SetFlag(RenderFlags::ExcludeFromTerrainBlend);
         if(moving || (p.style&128)) draw->SetSpatiallyDynamic(true);
-        if(p.style&64) draw->SetFlag(RenderFlags::CastsShadows,false);
+        if(pace || (p.style&64)) draw->SetFlag(RenderFlags::CastsShadows,false);
         if(p.range)
         {
             draw->SetMaxRenderDistance(float(p.range));
             draw->SetMaxShadowDistance(std::min(400.f,float(p.range)));
         }
-        if(p.style&256)
+        if(!pace && (p.style&256))
         {
             e->AddTag("vehicle_panel");
             auto* d=e->AddComponent<Destructible>();
@@ -148,6 +178,35 @@ static bool mount(Entity* parent,const char* path,bool moving)
     return true;
 }
 
+// Personal-best reference. It has no physics or collision components.
+static void pace_car(const Vector3& car_position)
+{
+    auto* anchor=World::GetEntityById(770121);
+    if(!anchor)return;
+    auto& ui=kestrel::session;
+    kestrel::Sample p;
+    const bool visible=ui.sample(p) && std::hypot(p.x-car_position.x,p.z-car_position.z)>3.5f;
+    for(int i=0;i<kestrel::model_count;++i)
+    {
+        const std::string name=std::string("pace_")+kestrel::models[i].mesh;
+        auto* ref=anchor->GetChildByName(name);
+        if(!visible||i!=ui.mounted){if(ref)ref->SetActive(false);continue;}
+        if(!ref)
+        {
+            ref=node(anchor,name.c_str(),Vector3::Zero);
+            const auto path=std::string("resources/kestrel/meshes/")+kestrel::models[i].mesh+".ksm";
+            mount(ref,path.c_str(),true,true);
+            for(float x:{-.79f,.79f})for(float z:{-1.325f,1.325f})
+            {
+                auto* tyre=part(ref,"pace tyre",{x,-.32f,z},{.64f,.21f,.64f},{.12f,.36f,.54f,.31f},.63f,MeshType::Cylinder);
+                tyre->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Forward,math::pi*.5f));
+            }
+        }
+        ref->SetActive(true);
+        ref->SetPosition({p.x,.646f,p.z});
+        ref->SetRotation(Quaternion::FromAxisAngle(Vector3::Up,p.yaw));
+    }
+}
 static void landscape()
 {
     if(World::GetEntityById(770121))

@@ -54,7 +54,7 @@ namespace proving_view
     {
         Color paint(.94f,.18f,.025f,1), black(.022f,.029f,.042f,1), glass(.044f,.095f,.14f,1);
         auto* body=node(root,"Kestrel",Vector3::Zero);
-        const int index=file.find("meridian.car")!=std::string::npos ? 1 : file.find("vela.car")!=std::string::npos ? 2 : 0;
+        const int index=file.find("meridian.car")!=std::string::npos ? 1 : file.find("vela.car")!=std::string::npos ? 2 : file.find("swift.car")!=std::string::npos ? 3 : 0;
         const std::string mesh=std::string("resources/kestrel/meshes/")+kestrel::models[index].mesh+".ksm";
         if(mount(body,mesh.c_str(),true))
         {
@@ -173,7 +173,7 @@ namespace proving_view
         const auto& w=g.weather;
         landscape();
         animate(body,sim);
-        constexpr float course_times[]={.698f,.646f,.762f,.61f,.723f,.785f};
+        constexpr float course_times[]={.698f,.646f,.762f,.61f,.723f,.785f,.705f};
         static_assert(sizeof(course_times)/sizeof(float)==kestrel::course_count);
         const float daylight=course_times[kestrel::session.track];
         const float solar_time=daylight+.58f*(w.day-.52f);

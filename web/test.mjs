@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {reset,step,bakeRoute,cars} from '../docs/drive.js';
 const dt=1/120;
-const tracks=['mesa','alpine','harbour','verde','sakura','marina'].map(id=>bakeRoute({id,path:JSON.parse(
+const tracks=['mesa','alpine','harbour','verde','sakura','marina','quay'].map(id=>bakeRoute({id,path:JSON.parse(
  readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))}));
 const straight=tracks[1];
 for(const car of cars){
@@ -51,4 +51,4 @@ for(const track of tracks){
    }
  }
 }
-console.log('Eighteen full laps and twelve barrier containment checks passed.');
+console.log('Twenty-eight full laps and fourteen barrier containment checks passed.');

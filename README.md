@@ -1,14 +1,38 @@
 # Kestrel Motorsport
 
-A driving simulator with three original cars and six circuits. Hold a steady line around Alpine Ring, link the sweeping bends of Red Mesa or chase the clock on three new Grand Prix courses.
+Drive four original cars across seven circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the new Swift 1.6.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.2/Kestrel-v1.1.2-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.2/Kestrel-v1.1.2-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.2.0/Kestrel-v1.2.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.2.0/Kestrel-v1.2.0-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
 
+## Driving and drifting
+
+**Arcade** is the default. Hold the accelerator on the approach and steer into the bend. Arcade eases off the throttle and helps brake before tight corners. Tap A or D for corrections, then hold the key for a tighter line. **Simulation** leaves entry speed to you.
+
+To drift, get up to about 50 km/h, turn and briefly hold **Space** or the **Drift** button. Release the handbrake while keeping some throttle. Ease the steering back or briefly steer against the slide to straighten up. The drift indicator shows your angle. On Windows a controller's east face button also applies the handbrake.
+
+Open **Setup** in the garage to change handling, automatic or manual gears, ABS, traction and stability control, paint, wheel finish, the personal best ghost and the optional slip, brake heat, lateral G and grip display. Settings are saved separately for each car and circuit on your device. The grip bar is an estimate.
+
+### Local events and platform differences
+
+| Feature | Windows | Web and Android |
+| --- | --- | --- |
+| Free drive and Cup | Beat a lap target on all seven circuits with one car. | Same seven events and targets. In Setup, open Sessions to choose your next event. |
+| Time trial | Alpine Ring has a gated sprint. Other circuits show a lap target. | Timed laps on all circuits. |
+| Crash test | Alpine Ring has an impact wall and simulated vehicle damage. | Alpine Ring shows impact speed and kinetic energy, then waits for a reset. |
+| Ghost and replays | Set a best lap to race a ghost. F4 controls Drive Replay recording. | Your last drive is recorded automatically. Return to the garage, then open Setup → Sessions → Replay. Reuse prior setups from the last 32 sessions per car and circuit. |
+| Gearbox | Hold Left Shift for the clutch when starting in manual. Use Page Up and Page Down to shift. | Assisted clutch and reverse, with Page Up and Page Down or on-screen + and − buttons. |
+| Rendering and physics | DirectX 12, optional ray tracing, PhysX, weather, wear and damage. | WebGL 2, mobile lighting and a lighter tyre and braking model. |
+| Storage | Keep the progress and ghost text files with the game when moving an installation. | Browser or Android app storage. The APK includes the full site for offline play. |
+
+Records stay on the current device and installation. If local storage is blocked or full, changes may only last until the game closes. The Cup is a solo time challenge. The traffic on Alpine Ring is separate from Cup scoring.
+
+![Handbrake slide and optional driving telemetry](screenshots/drift.png)
+
 ## Windows
 
-Download **Kestrel-v1.1.2-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.2.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -18,7 +42,10 @@ In the garage, use A / D to change cars, W / S to select a circuit and Enter to 
 | --- | --- |
 | W / S | Accelerate / brake. Release S after stopping and press it again for reverse. |
 | A / D or arrows | Steer |
-| Space | Handbrake |
+| Space | Handbrake or drift while turning |
+| Tab | Open or close Setup in the garage |
+| M / B / J / K | Manual gearbox / ABS / traction / stability |
+| F8 | Show or hide compact telemetry |
 | R / F2 | Repair and reset / return to garage |
 | F5 / F6 | Switch graphics preset / toggle instruments |
 | V / C | Change camera / recenter |
@@ -29,22 +56,23 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.2/Kestrel-v1.1.2-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.2.0/Kestrel-v1.2.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
-All three cars and six circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
+All four cars and seven circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
 ## Phone and web
 
 Open **[Kestrel on the web](https://nathanpannn.github.io/Kestrel/)** in a current Safari or Chrome browser with WebGL 2 and gzip decompression support. Choose your car using the arrows, tap a circuit, then tap **Drive**. Hold your phone in landscape. If your browser cannot lock the screen, the game pauses in portrait. Turn the device sideways again and tap **Resume**.
 
-- Hold the left or right arrow with your left thumb and use **Gas**, **Brake** or **E-Brake** with your right. Slide between buttons to switch. After stopping, release the brake and press it again to reverse.
+- Hold the left or right arrow with your left thumb and use **Gas**, **Brake** or **Drift** with your right. Slide between buttons to switch. After stopping, release the brake and press it again to reverse.
 - **Cam** cycles through three views. **↻** resets the car and lap. Pause to resume or return to the garage. Best laps are saved locally per car and circuit if storage is available.
 - On a keyboard, use WASD or the arrow keys, Space for the handbrake, V for views, R to restart, P or Esc to pause and F2 for the garage.
-- Tap **Graphics** to cycle through Auto, High and Performance. Auto targets 60 FPS by adjusting the 3D resolution, distant detail and shadow workload. It keeps the touch controls at native resolution. The FPS readout under the lap timer measures actual rendered frames. The phone, browser, temperature and power-saving settings can limit the frame rate. High increases the shadow resolution and draw distance. Performance starts at a lower pixel count and adapts on slower phones. Alpine Ring loads first. Each circuit streams on demand.
+- Open **Setup → Car & controls → Arrange controls** to move or resize touch buttons. Tyre scrub and brake squeal are optional and initially muted.
+- Tap **Graphics** to cycle through Auto, High, Performance and Battery Saver. Battery Saver caps rendering at 30 FPS and trims visual effects. Android can adjust quality to thermal status when supported. Auto targets 60 FPS by adjusting the 3D resolution, distant detail and shadow workload. It keeps the touch controls at native resolution. The FPS readout under the lap timer measures actual rendered frames. The phone, browser, temperature and power-saving settings can limit the frame rate. High increases the shadow resolution and draw distance. Performance starts at a lower pixel count and adapts on slower phones. Alpine Ring loads first. Each circuit streams on demand.
 
 ![Landscape touch controls on Sakura GP](screenshots/web.png)
 
-The silent browser edition uses the same vehicle meshes and circuit layouts, compressed for streaming. It has its own lightweight driving model and WebGL 2 renderer with real-time shadows, environment reflections, atmospheric fog and animated wheels. Touch steering and pedals work simultaneously. The Windows edition includes the full PhysX vehicle, damage, advanced weather and ray-traced rendering.
+The browser edition uses the same vehicle meshes and circuit layouts, compressed for streaming. It has its own lightweight driving model and WebGL 2 renderer with real-time shadows, environment reflections, atmospheric fog and animated wheels. Touch steering and pedals work simultaneously. The Windows edition includes the full PhysX vehicle, damage, advanced weather and ray-traced rendering.
 
 ## Choose a car
 
@@ -53,10 +81,11 @@ The silent browser edition uses the same vehicle meshes and circuit layouts, com
 | Kestrel | Sport coupe | 310 Nm | 1,360 kg |
 | Meridian GT | Shooting brake | 390 Nm | 1,510 kg |
 | Vela R | Open speedster | 360 Nm | 1,210 kg |
+| Swift 1.6 | Classic hatch | 145 Nm | 920 kg |
 
 ## Choose a circuit
 
-The 1.1.1 scenery update adds layered cherry blossoms, parkland groves, stone arches and detailed waterfronts. The same plant artwork is included on Windows, web and Android. The mobile renderer reduces distant branch detail as you drive. Track layouts, lap records and handling carry over from 1.1.0.
+The same seven layouts and shared scenery are included on all platforms. Distance markers use the length of the track centreline.
 
 ### Alpine Ring · 2.51 km
 
@@ -94,6 +123,12 @@ Race between the floodlit stands and the yachts on the palm-lined waterfront. Th
 
 ![Marina Lights waterfront at night](screenshots/marina.png)
 
+### Old Quay · 2.02 km
+
+Brake for the right turn beyond the freight exchange walkway, then link tight corners between brick warehouses, palm planters and glass towers.
+
+![Swift 1.6 at Old Quay](screenshots/quay.png)
+
 ## Matched releases
 
 Windows, web and Android share one version and one [GitHub release](https://github.com/nathanpannn/Kestrel/releases/latest). Each release includes a Windows ZIP, a self-hosted web ZIP and a signed Android APK. GitHub Pages serves the same site files as the web archive.
@@ -109,7 +144,7 @@ This repository contains a game overlay on [SpartanEngine at 080ede9](https://gi
 
 On Windows with Git, PowerShell 7.3+, Node.js 20+, MSVC x64 Desktop development with C++ and a Windows SDK, run `pwsh -File Build.ps1`. It checks out the pinned engine under `build/SpartanEngine`, copies the game overlay, bakes the meshes, checks the track barriers, generates the DirectX 12 project and creates a Windows release in `dist/`. Use a fresh output folder when rebuilding.
 
-To serve the phone edition locally, use `python -m http.server 8000 --directory docs` and open http://localhost:8000. The web assets are already baked. Run `npm ci --ignore-scripts` to install the build-only meshoptimizer dependency. After editing the PC meshes, run `node --max-old-space-size=4096 web/bake.mjs build/SpartanEngine` to regenerate them. Three.js 0.170.0 is included locally. Run `node web/test.mjs` to exercise driving, lap completion and guardrail containment across all circuits. Run `node web/performance.test.mjs` to test the frame-time controller and validate each packed detail level.
+To serve the phone edition locally, use `python -m http.server 8000 --directory docs` and open http://localhost:8000. The web assets are already baked. Run `npm ci --ignore-scripts` to install the build-only meshoptimizer dependency. After editing the PC meshes, run `node --max-old-space-size=4096 web/bake.mjs build/SpartanEngine` to regenerate them. Three.js 0.170.0 is included locally. Run `node web/test.mjs` to exercise driving, lap completion and guardrail containment across all circuits. Run `node web/handling.test.mjs` and `node web/session.test.mjs` for steering, drift, assist, ghost and Cup tests. Run `node web/performance.test.mjs` and `node web/render-profile.test.mjs` for asset, thermal and frame-time checks.
 
 ## Credits
 

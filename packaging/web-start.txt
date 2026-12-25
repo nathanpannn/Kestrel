@@ -14,12 +14,16 @@ For a phone, use the live link above or host the site folder on a web server.
 Use a current Safari or Chrome browser with WebGL 2 and DecompressionStream.
 
 On phones, turn the screen sideways. Portrait pauses the game.
-Choose one of three cars and six circuits. Tap DRIVE. Steer on the left, accelerate and
+Choose one of four cars and seven circuits. Tap DRIVE. Steer on the left, accelerate and
 brake on the right. Release and press the brake again for reverse.
 CAM cycles views. Pause to return to the garage.
 Keyboard controls include WASD or arrows, Space, V, R, Esc and F2.
 Auto targets 60 FPS. The counter below your lap time shows achieved FPS.
-The browser edition is silent. Graphics modes are Auto, High and Performance.
+For a drift, steer at speed and briefly hold Space or DRIFT. Countersteer to recover.
+SETUP changes driving assists and handling, wheel finishes and paint.
+Open Car & controls for optional sounds and adjustable touch buttons.
+Open Sessions to watch the last drive or try the next Cup target.
+Graphics modes are Auto, High, Performance and Battery Saver (30 FPS).
 
 Source and credits: https://github.com/nathanpannn/Kestrel
 Three.js license: site/vendor/THREE-LICENSE.txt

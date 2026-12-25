@@ -1,4 +1,4 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.1.2
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.2.0
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.
@@ -21,12 +21,25 @@ hardware. Performance and memory usage depend on the PC and circuit.
 GARAGE
 A / D or Left / Right    Select a car
 W / S or Up / Down       Select a circuit
+Tab                      Handling, assists, paint, wheels and event
 Enter                    Start drive
+
+Arcade helps with corner speed. Simulation leaves braking to you.
+Set a best lap for a ghost. In Cup mode beat each of the seven circuit
+targets with the same car. Your settings, lap times and ghosts stay in
+the game folder. Keep the kestrel-progress and kestrel-ghost text files
+when moving to another folder.
 
 DRIVING
 W / S       Accelerate / brake. Stop, release and press S again to reverse.
 A / D       Steer. The arrow keys work too.
-Space       Handbrake
+Space       Handbrake. Steer at speed and hold briefly to drift.
+            Release Space and countersteer to recover.
+B / J / K   Anti-lock brakes / traction / stability
+M           Manual gearbox. Hold Left Shift for the clutch.
+Page Up / Page Down    Change gears in manual
+F4          Drive Replay recording
+F8          Grip, slip, brake heat and lateral G
 R           Reset and repair
 F2          Return to the garage
 F3          Telemetry
@@ -39,7 +52,7 @@ Alt + F4    Quit
 
 Alpine Ring is a continuous right turn. Watch for the ice and snow sector
 780 m into the lap. Cross the start line to begin a timed lap.
-Try Corsa Verde, Sakura GP and Marina Lights for Grand Prix racing.
+Try the Swift 1.6 on Old Quay for a short street circuit with tight turns.
 
 CREDITS
 Kestrel is a modified game built with Spartan Engine by Panos Karabelas.

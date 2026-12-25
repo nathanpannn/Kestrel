@@ -592,7 +592,8 @@ namespace car
             // The rack still applies the 1.45 power curve after this limit.
             // Leave enough lock for the 40 m hairpins at ordinary corner speeds.
             const float speed = body ? body->getLinearVelocity().magnitude() : 0.f;
-            const float envelope = 1.f / sqrtf(1.f + powf(speed / 10.65f, 2.8f));
+            const float reference = proving.arcade ? 11.45f : 10.65f;
+            const float envelope = 1.f / sqrtf(1.f + powf(speed / reference, 2.8f));
             limit = std::min(limit, std::max(.115f, envelope));
         }
         // Use the full stick travel even at speed. Clipping it left the outer half
@@ -667,7 +668,8 @@ namespace car
             const bool unwind = error * input.steering < 0.f;
             // Wind on in roughly a third of a second. Scale the rate with
             // available lock so a short key press stays predictable at speed.
-            const float slew = unwind ? 3.65f : 3.15f * limit;
+            const float slew = unwind ? (proving.arcade ? 4.6f : 3.65f)
+                                      : (proving.arcade ? 4.25f : 3.15f) * limit;
             const float demand = PxClamp(error * (unwind ? 18.f : 11.f), -slew, slew);
             if (input.keyboard_rate * error < 0.f) input.keyboard_rate = 0.f;
             input.keyboard_rate += (demand - input.keyboard_rate) * exp_decay(unwind ? 36.f : 21.f, dt);
@@ -5470,7 +5472,11 @@ namespace car
             for (int i = 0; i < wheel_count; ++i)
             {
                 if (!parked && is_front(i)) continue;
-                wheels[i].brake_torque += spec.handbrake_torque * input.handbrake;
+                // An initial lock helps break the rear loose. Bleed pressure
+                // once sideways so throttle can sustain the slide.
+                const float relief = spec.proving_ground && proving.arcade && !parked
+                    ? proving.drift_blend * ground::ramp(fabsf(proving.slip_degrees), 3.f, 12.f) : 0.f;
+                wheels[i].brake_torque += spec.handbrake_torque * input.handbrake * (1.f - .93f * relief);
             }
     }
 
@@ -5766,6 +5772,10 @@ namespace car
                 t.lateral_speed_scale = lateral_speed_factor(t.ground_speed);
                 float lat_grip_scale  = w.condition_grip * camber_factor * t.lateral_speed_scale * (1-.82f*proving.tires[i].lift);
                 t.peak_force_long = shared_grip * long_grip_scale * fabsf(spec.long_D) * longitudinal_speed_factor(t.ground_speed);
+                // Keep the actual contact load, weather, damage and tyre model.
+                // Arcade has a little extra lateral grip outside a drift.
+                if (spec.proving_ground && proving.arcade && !input_target.direct_rack)
+                    lat_grip_scale *= 1.18f * (is_rear(i) ? 1.f - .32f * proving.drift_blend : 1.f);
                 t.peak_force_lat  = shared_grip * lat_grip_scale * fabsf(spec.lat_D);
                 w.peak_force_lat      = t.peak_force_lat;
                 w.peak_force_long     = t.peak_force_long;
@@ -6410,6 +6420,8 @@ namespace car
             }
             input = input_state();
             input_target = input_state();
+            proving.drift_blend = proving.slip_degrees = 0.f;
+            proving.drifting = false;
             reset_drivetrain_transients();
             reset_wheel_thermals();
 
@@ -7679,6 +7691,41 @@ namespace car
             update_parking_hold();
             update_tire_condition();
             apply_drivetrain(forward_speed * 3.6f, dt);
+            if (spec.proving_ground)
+            {
+                // Measured heading relative to travel, positive in a right drift.
+                const auto rotation = body->getGlobalPose().q;
+                const auto local = rotation.rotateInv(vel);
+                const float slip = local.z > 1.f ? -atan2f(local.x, local.z) : 0.f;
+                proving.slip_degrees = slip * (180.f / PxPi);
+                const bool grounded = !parked && wheels[0].grounded && wheels[1].grounded &&
+                    (wheels[2].grounded || wheels[3].grounded) && rotation.getBasisVector1().y > .7f;
+                proving.drifting = grounded && local.z > 7.f && fabsf(proving.slip_degrees) > 8.f;
+                if (grounded && proving.arcade && !input_target.direct_rack && local.z > 5.f)
+                {
+                    const float turn = input_target.steering;
+                    const float hand = input.handbrake * ground::ramp(local.z, 7.f, 11.f)
+                        * ground::ramp(fabsf(turn), .08f, .6f);
+                    const bool opening = hand > proving.drift_blend;
+                    proving.drift_blend = lerp(proving.drift_blend, hand, exp_decay(opening ? 11.f : 6.f, dt));
+                    if (proving.drift_blend < .001f) proving.drift_blend = 0.f;
+                    // Steer into the turn to set the angle, countersteer to
+                    // unwind. Only add a bounded yaw moment, never overwrite
+                    // velocity or chassis orientation. The tyres turn the car.
+                    if (proving.drift_blend > 0.f)
+                    {
+                        const float yaw = rotation.rotateInv(body->getAngularVelocity()).y;
+                        const float yaw_limit = PxMin(.94f, 8.5f / local.z);
+                        const float target = .30f * turn * proving.drift_blend;
+                        const float rate = turn * yaw_limit + PxClamp((target - slip) * 5.f, -1.25f, 1.25f);
+                        const float accel = PxClamp((rate - yaw) * 12.f, -8.f, 8.f);
+                        const float authority = PxMin(1.f, proving.drift_blend * 4.f);
+                        const float moment = body->getMassSpaceInertiaTensor().y * accel * authority;
+                        safe_add_torque(body, rotation.rotate(PxVec3(0, moment, 0)));
+                    }
+                }
+                else proving.drift_blend = 0.f;
+            }
             update_handbrake();
             engine_rotation = fmodf(engine_rotation + engine_rpm * PxPi * 2.0f / 60.0f * dt, PxPi * 2.0f);
             advance_visual_rotations(dt);

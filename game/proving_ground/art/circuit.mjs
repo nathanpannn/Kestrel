@@ -3,6 +3,7 @@ import {X,Y,Z,add,sub,mul,lerp,face,pipe,box,beam,obox,ellipsoid,torus,cos,sin,t
 import {ridges,alpinePark} from './alpine.mjs';
 
 export const venues={
+ quay:{title:'Old Quay',seed:8127,color:[.98,.361,.049]},
  alpine:{title:'Alpine Ring',seed:3432,color:[.81,.04,.018]},
  mesa:{title:'Red Mesa',seed:5093,color:[.76,.035,.009]},
  harbour:{title:'Port Azure',seed:1782,color:[.023,.54,.66]},
@@ -266,8 +267,54 @@ function skyline(ctx){
  }
 }
 
+// The old freight exchange has narrow brick warehouses, copper trim and a
+// matching grid of new glass towers. Leave clear sight lines at every apex.
+function freightYard(ctx){
+ const {m,paint,accent,steel,black,glass,glow,rand,clearance,point,count}=ctx;
+ const plants=nursery(ctx),brick=m('brick',[.39,.119,.057,.75]),cream=m('sandstone',[.72,.58,.42,.83]);
+ for(let a=-4;a<=13;a++)for(let b=-7;b<=11;b++){
+   const x=a*36+17,z=b*36+13,d=clearance(x,z);
+   if(d<34||Math.hypot(x,z)<69||rand(0,1)<.17)continue;
+   const floors=Math.floor(rand(2,d>100?18:7)),h=floors*3.55;
+   const wall=floors<6?(a%2?brick:cream):glass;
+   box(wall,[x,h/2,z],[24,h,25]);
+   for(let j=0;j<floors;j++){
+     const y=3.55*j;
+     box(j===0?accent:steel,[x,y+3.49,z],[24.42,.21,25.42]);
+     if(floors<6)for(const side of [-1,1]){
+       box(glass,[x,y+2,z+side*12.55],[22,1.69,.24]);
+       box(glass,[x+side*12.05,y+2,z],[.24,1.69,22]);
+     }
+   }
+   if(d<100)for(const side of [-1,1])for(let j=-2;j<=2;j++){
+     box(cream,[x+j*4.31,h/2,z+side*12.68],[.42,h,.44]);
+     box(cream,[x+side*12.21,h/2,z+j*4.31],[.44,h,.42]);
+   }
+   box(steel,[x+4,h+1.6,z],[8,3.2,7]);
+   if(h>24)box(glow,[x,h+3,z],[.49,.59,.49]);
+ }
+ for(let i=24;i<count-18;i+=4){
+   const p=point(i,i%8?15:-15);
+   if(clearance(p[0],p[2])<13)continue;
+   box(black,[p[0],.36,p[2]],[2.6,.72,2.6]);
+   plants.palm(p,rand(5.8,10.2));
+ }
+ for(const z of [-115,109]){
+   for(const x of [-12,12]){
+     box(steel,[x,3.9,z],[1,7.8,2.3]);
+     box(accent,[x,6.4,z],[1.14,1.2,2.6]);
+   }
+   box(steel,[0,7.4,z],[26,.72,3.05]);
+   box(glass,[0,9,z],[25,2.8,3]);
+   for(let x=-12;x<=12;x+=2)box(paint,[x,9,z],[.11,3,3.1]);
+   box(accent,[0,10.46,z],[26,.2,3.3]);
+   box(glow,[0,7.12,z],[22,.13,3.19]);
+ }
+}
+
 export function buildVenue(ctx){
  if(ctx.name!=='harbour')paddock(ctx);
+ if(ctx.name==='quay'){freightYard(ctx);return}
  if(ctx.name==='marina'){skyline(ctx);waterfront(ctx);return}
  if(ctx.name==='harbour'){waterfront(ctx);return}
  ridges(ctx);

@@ -52,7 +52,8 @@ const auto warn = [&](const char* message)
     label(28,warning_y,18,yellow,message);
     warning_y-=25;
 };
-if (!sim->get_engine_running()) warn("Engine stopped    I to restart");
+if (!sim->get_engine_running()) warn(sim->get_manual_transmission()?
+    "Hold Left Shift and tap I to restart. Add throttle and release Shift." : "Engine stopped    I to restart");
 if (g.damage.fire_risk>.15f) warn("Fuel hazard    Stop engine");
 if (g.coolant>108) warn("Overheating");
 if (g.fuel<4.f) warn("Low fuel");
@@ -65,8 +66,8 @@ for (int i=0;i<4;i++) if (g.damage.punctured[i])
 if (speed_kmh<3.f)
 {
     canvas->AddRectFilledMultiColor(pt(0,H-78),pt(764,H),clear,clear,clear,dark);
-    label(28,H-43,15,milk,garage.track ? "WASD / Arrows   Drive      F2   Garage      Y   Weather      T   Time      V   View      R   Reset      F6   HUD" :
-        "WASD / Arrows   Drive      F2   Garage      G   Mode      Y   Weather      T   Time      V   View      R   Reset      F6   HUD");
+    label(28,H-43,15,milk,garage.track ? "WASD   Drive     Space + turn   Drift     F2   Garage     V   View     R   Reset     F8   Telemetry" :
+        "WASD   Drive     Space + turn   Drift     F2   Garage     G   Mode     V   View     R   Reset     F8   Telemetry");
 }
 const float cx=W-126, cy=H-108;
 const float rpmFrac=std::clamp(engine_rpm/redline_rpm,0.f,1.f);
@@ -88,6 +89,30 @@ label(cx,cy-45,57,milk,text,true);
 label(cx,cy+14,13,dim,"KM/H",true);
 slash(cx-24,cy+39,40,28,is_shifting?yellow:orange);
 label(cx,cy+41,21,milk,gear_str,true);
-if (handbrake>.05f) label(cx,cy-114,16,yellow,"HANDBRAKE",true);
+if(Input::GetKeyDownUnblocked(KeyCode::F8)){
+    garage.active().telemetry=!garage.active().telemetry;
+    garage.save();
+}
+if(garage.active().telemetry)
+{
+    float peak=0,brake_heat=0;
+    for(int i=0;i<4;++i){
+        peak=std::max(peak,std::abs(sim->get_wheel_slip_angle(i)));
+        brake_heat=std::max(brake_heat,sim->get_wheel_brake_temp(i));
+    }
+    const float remaining=std::clamp(1.f-peak/.30f,0.f,1.f);
+    canvas->AddRectFilled(pt(24,161),pt(255,252),dark,5*s);
+    snprintf(text,sizeof(text),"SLIP   %.1f deg      %+.2f G",peak*57.2958f,sim->get_lateral_accel()/9.81f);
+    label(36,174,16,milk,text);
+    snprintf(text,sizeof(text),"BRAKES   %.0f C      GRIP  %.0f%%",brake_heat,remaining*100);
+    label(36,201,15,dim,text);
+    canvas->AddRectFilled(pt(36,231),pt(242,237),IM_COL32(115,125,135,110));
+    canvas->AddRectFilled(pt(36,231),pt(36+206*remaining,237),remaining<.25f?yellow:orange);
+}
+if(g.drifting){
+    snprintf(text,sizeof(text),"DRIFT    %.0f deg",std::abs(g.slip_degrees));
+    label(cx,cy-114,19,orange,text,true);
+}
+else if (handbrake>.05f) label(cx,cy-114,16,yellow,"HANDBRAKE",true);
 else if (sim->is_abs_active_any()) label(cx,cy-114,16,yellow,"ABS",true);
 else if (sim->is_tc_active()) label(cx,cy-114,16,yellow,"TC",true);

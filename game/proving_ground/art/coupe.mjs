@@ -17,8 +17,9 @@ const canopy=(u,t)=>{
  return [w*u,h-(.016+.044*sin(t*PI))*u*u,z+(.075-.146*t)*u*u];
 };
 function berlinetta(type='berlinetta'){
+ const swift=type==='swift';
  const shooting=type==='meridian', spider=type==='vela';
- const orange=shooting?[.023,.214,.697,.256,.38,0,1]:spider?[.86,.881,.814,.26,.27,0,1]:ember;
+ const orange=swift?[.019,.536,.334,.253,.31,0,1]:shooting?[.023,.214,.697,.256,.38,0,1]:spider?[.86,.881,.814,.26,.27,0,1]:ember;
  const model=new Pack(),g=(name,mat,org)=>model.part(name,mat,org);
  const paint=g('Rosso vulcano',orange),dark=g('shadow',black),trim=g('weave',carbon),piano=g('polished black',obsidian),metal=g('forged aluminium',satin),rim=g('titanium',steel),glass=g('privacy glass',smoked),stop=g('brakelight',[1,.006,.002,.175,.08,.48]),diode=g('tail signature',red),front=g('driving lights',ice),honey=g('perforated steel',[.077,.082,.092,.43,.86]);
  // Compound curves across the two rear shoulders, bonnet and wheel arches.
@@ -80,7 +81,31 @@ function berlinetta(type='berlinetta'){
    beam(front,[s*.985,.268,.614],[s*1.087,.272,.566],.008,.005);
  }
  // Cabin and the sloped glass use the same crown and taper along the roofline.
- if(shooting){
+ const creamStripe=g('racing stripe',[.94,.82,.52,.42]);
+ if(swift){
+   // A shorter rear overhang, upright C pillars and a contrasting cap.
+   const cap=(u,t)=>{
+     if(t>.72)return canopy(u,t);
+     const z=mix(-1.94,.459,t/.72)+u*u*(.064-.058*t);
+     const h=curve([[0,.185],[.10,.661],[.16,.793],[.5,.774],[.64,.706],[.72,.606]],t);
+     return [u*curve([[0,.807],[.14,.733],[.56,.704],[.72,.598]],t),h-.038*u*u,z];
+   };
+   grid(glass,30,18,(u,t)=>cap(2*u-1,t*.127),Y);
+   grid(piano,32,30,(u,t)=>cap(2*u-1,.127+.629*t),Y);
+   for(const s of sides){
+     const edge=(t,v)=>{const q=cap(s,t);return lerp(q,[s*width(q[2])*.93,deck(.93,q[2]),q[2]],v)};
+     grid(glass,54,5,edge,mul(X,s));
+     for(const [lo,hi] of [[0,.19],[.35,.395],[.725,1]])
+       grid(lo===.35?piano:paint,16,4,(u,v)=>add(edge(mix(lo,hi,u),v),[s*.012,0,0]),mul(X,s));
+     line(paint,Array.from({length:65},(_,i)=>cap(s,i/64)),.027);
+     line(trim,Array.from({length:25},(_,i)=>edge(i/24,.982)),.017);
+     box(dark,[s*.346,.164,-.242],[.445,.517,.141],.16);
+     for(const t of [0,.058,.116])beam(piano,add(cap(s,.12+t*.4),[0,-.1-t,0]),add(cap(s,.168+t*.4),[0,-.1-t,0]),.015);
+     line(creamStripe,Array.from({length:24},(_,i)=>add(spine(s,-.84+i*.073,.62),[s*.009,0,0])),.018);
+   }
+   box(piano,[0,.752,-1.574],[1.54,.044,.29],.045);
+   box(stop,[0,.738,-1.73],[.82,.021,.019]);
+ }else if(shooting){
    // Long roof, swept D pillars and a near-vertical rear hatch.
    const hatch=(u,t)=>{
      if(t>.72)return canopy(u,t);
@@ -190,6 +215,10 @@ function berlinetta(type='berlinetta'){
       torus(diode,c,Z,.075,.013,40);
       torus(stop,c,Z,.047,.014,32);
     }
+  }else if(swift){
+    for(const j of [0,1,2]){
+      grid(j===0?diode:stop,14,2,(u,v)=>tail(s*(.5+.29*u),.092-.058*j-.042*v,.029),[0,0,-1]);
+    }
   }else if(shooting){
     grid(diode,38,2,(u,v)=>tail(s*.825*u,.074-v*.021,.028),[0,0,-1]);
     for(let i=0;i<3;i++)beam(stop,tail(s*(.579+.082*i),.049,.032),tail(s*(.533+.082*i),-.07,.032),.033,.023);
@@ -236,8 +265,8 @@ function berlinetta(type='berlinetta'){
  box(rim,[0,-.193,-2.154],[.454,.114,.009]);
  box(piano,[0,-.194,-2.161],[.435,.101,.009]);
  const plate=g('enamel',[.73,.774,.78,.28,.15,.0038]);
- word(plate,spider?'VR 07':shooting?'GT 07':'KS 07',[0,-.196,-2.17],.074,-1);
- word(plate,spider?'VELA':shooting?'MERIDIAN':'KESTREL',[0,.025,-2.153],.04,-1);
+ word(plate,swift?'ST 16':spider?'VR 07':shooting?'GT 07':'KS 07',[0,-.196,-2.17],.074,-1);
+ word(plate,swift?'SWIFT':spider?'VELA':shooting?'MERIDIAN':'KESTREL',[0,.025,-2.153],.04,-1);
  grid(trim,52,6,(u,v)=>{
    const q=2*u-1;
    return [.768*q,-.376+.054*pow(abs(q),3)+.022*v,-2.164+.165*pow(abs(q),4)+.294*v];
@@ -309,11 +338,18 @@ function berlinetta(type='berlinetta'){
  torus(wheel,c,Z,.161,.018,48);
  for(const theta of [-PI/2,.16,PI-.16])beam(wheel,c,add(c,[.157*cos(theta),.157*sin(theta),0]),.031,.029,Z);
  pipe(wheel,add(c,[0,0,-.029]),add(c,[0,0,.039]),.061,.061,24,true);
+ if(swift)for(const group of model.groups.values()){
+   // Transform in body coordinates, including the detachable bumpers.
+   const shorten=z=>abs(z)>1.76?Math.sign(z)*(1.76+(abs(z)-1.76)*.652):z;
+   const origin=group.origin[2],revised=shorten(origin);
+   for(let k=2;k<group.v.length;k+=8)group.v[k]=shorten(group.v[k]+origin)-revised;
+   group.origin=[group.origin[0],group.origin[1],revised];
+ }
  model.save(type);
 }
 
 function word(group,caption,c,h,side){
- const letters={V:[5,5,5,5,2],A:[2,5,7,5,5],M:[5,7,7,5,5],I:[7,2,2,2,7],D:[6,5,5,5,6],N:[5,7,7,7,5],G:[7,4,5,5,7],K:[5,5,6,5,5],E:[7,4,7,4,7],S:[7,4,7,1,7],T:[7,2,2,2,2],R:[6,5,6,5,5],L:[4,4,4,4,7],0:[7,5,5,5,7],7:[7,1,2,2,2]};
+ const letters={W:[5,5,5,7,5],F:[7,4,6,4,4],1:[2,6,2,2,7],6:[7,4,7,5,7],V:[5,5,5,5,2],A:[2,5,7,5,5],M:[5,7,7,5,5],I:[7,2,2,2,7],D:[6,5,5,5,6],N:[5,7,7,7,5],G:[7,4,5,5,7],K:[5,5,6,5,5],E:[7,4,7,4,7],S:[7,4,7,1,7],T:[7,2,2,2,2],R:[6,5,6,5,5],L:[4,4,4,4,7],0:[7,5,5,5,7],7:[7,1,2,2,2]};
  const d=h/5;
  [...caption].forEach((ch,i)=>(letters[ch]||[]).forEach((row,y)=>{
   for(let j=0;j<3;j++)if(row&(4>>j))box(group,add(c,[-side*(5*(i-(caption.length-1)/2)+j-1)*d,(2-y)*d,0]),[d,d,.004]);
@@ -383,5 +419,6 @@ function traffic(){
 berlinetta();
 berlinetta('meridian');
 berlinetta('vela');
+berlinetta('swift');
 wheels();
 traffic();

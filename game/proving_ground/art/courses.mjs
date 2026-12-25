@@ -7,7 +7,7 @@ import {Pack,X,Y,Z,O,add,mul,unit as norm,sub,lerp,box,beam,pipe,face,grid,mix,r
 export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,ground,label}){
  for(const name of Object.keys(routes)){
   const port=name==='harbour',path=routes[name],count=path.length,world=new Pack();
-  const alpine=name==='alpine',gp=['verde','sakura','marina'].includes(name),night=name==='marina';
+  const alpine=name==='alpine',gp=['verde','sakura','marina','quay'].includes(name),night=name==='marina';
   const venue=venues[name];
   const m=(key,material)=>world.part(key,material);
   seedForest(venue.seed);
@@ -31,7 +31,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
   let xml=header.replace('name="kestrel"','name="'+file+'"').replace('Kestrel proving ground',venue.title);
   xml+=entity(name,'0 0 0',unit,'',770121)+player;
   if(alpine)xml+=traffic;
-  xml+=ground('track_base',gp||alpine?330:170,-.51,130,1900,1,1900,port||night?'gravel':'dirt',true);
+  xml+=ground('track_base',gp||alpine?330:170,-.51,130,1900,1,1900,port||night||name==='quay'?'gravel':'dirt',true);
   const ice=m('ice',[.31,.48,.61,.18,.12]),snow=m('snow',[.87,.91,.97,.79]);
   const length=2*PI*400;
   // Surface and guard rails share a sample frame. The only horizontal

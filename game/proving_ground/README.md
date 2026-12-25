@@ -41,7 +41,7 @@ The cars share a platform and wheelbase. Each has its own body mesh, torque curv
 | F6 | Hide or show the compact HUD. Close F3 first. |
 | F7 | Start or pause a slow orbit in chase view while parked. C recentres, or accelerate to drive. |
 
-Keyboard steering uses the 200 Hz physics tick. Use short taps of D to follow the continuous right-hand bend around Alpine Ring. Ease off before the ice at 780 m. Tap A or D for a small correction and hold for a longer turn. The rack builds up speed gradually, has less travel at high speed, and returns faster on release. Holding both directions requests center. The direct wheel and gamepad retain their own steering paths. The yaw controller can still correct a slide. Damage can still pull the car to one side.
+Keyboard steering updates at 200 Hz. Arcade helps with corner entry by easing the throttle and braking before bends. Simulation leaves entry speed to the driver. To slide, turn at speed and briefly hold Space, then release the handbrake and unwind the steering. Use F8 to watch tyre slip and lateral acceleration. The direct wheel retains its own steering path. Press Tab in the garage to change assists, paint, wheels and event for the selected car and track.
 
 ## Alpine track and coupe
 

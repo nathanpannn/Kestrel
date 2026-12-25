@@ -3,10 +3,12 @@ package io.github.nathanpannn.kestrel;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.res.AssetManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -31,6 +33,9 @@ public final class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String ENTRY = "https://" + HOST + "/game/index.html";
     private WebView game;
+    private boolean pageReady;
+    private int thermalStatus = -1;
+    private Runnable stopThermal;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -40,10 +45,52 @@ public final class MainActivity extends Activity {
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
         openGame();
+        if (Build.VERSION.SDK_INT >= 29) stopThermal = ThermalApi29.subscribe(this);
+    }
+
+    // Keep the Android 10 listener type out of classes loaded on Android 8/9.
+    private static final class ThermalApi29 {
+        static Runnable subscribe(MainActivity activity) {
+            PowerManager power = activity.getSystemService(PowerManager.class);
+            if (power == null) return null;
+            PowerManager.OnThermalStatusChangedListener listener = activity::onThermal;
+            try {
+                activity.onThermal(power.getCurrentThermalStatus());
+                power.addThermalStatusListener(activity.getMainExecutor(), listener);
+            } catch (RuntimeException unavailable) {
+                // Frame-time adaptation still works on devices without a thermal service.
+                activity.onThermal(-1);
+                return null;
+            }
+            return () -> {
+                try { power.removeThermalStatusListener(listener); }
+                catch (RuntimeException unavailable) { /* Service already stopped. */ }
+            };
+        }
+    }
+
+    private boolean localPageReady() {
+        return pageReady && game != null && !isFinishing() && !isDestroyed()
+            && ENTRY.equals(game.getUrl());
+    }
+
+    private void onThermal(int level) {
+        thermalStatus = level >= 0 && level <= 6 ? level : -1;
+        sendThermalStatus();
+    }
+
+    private void sendThermalStatus() {
+        if (!localPageReady()) return;
+        // One-way notification to the bundled page only. The integer is also
+        // available if the renderer module is still loading when this runs.
+        game.evaluateJavascript("window.kestrelThermalStatus=" + thermalStatus + ";"
+            + "if(typeof window.kestrelThermal==='function')"
+            + "window.kestrelThermal(window.kestrelThermalStatus);", null);
     }
 
     private void openGame() {
         WebView view = new WebView(this);
+        pageReady = false;
         game = view;
         view.setBackgroundColor(Color.rgb(10, 15, 22));
         WebSettings options = view.getSettings();
@@ -66,11 +113,21 @@ public final class MainActivity extends Activity {
         view.loadUrl(ENTRY);
     }
 
-    // No JavaScript bridge, listening socket or external network permission.
+    // No Java object exposed to JavaScript, listening socket or network permission.
     // A virtual HTTPS origin lets ES modules, fetch and local storage work offline.
     private final class LocalGame extends WebViewClient {
         private final AssetManager assets;
         LocalGame(AssetManager assets) { this.assets = assets; }
+
+        @Override public void onPageStarted(WebView view, String url, Bitmap favicon) {
+            if (view == game) pageReady = false;
+        }
+
+        @Override public void onPageFinished(WebView view, String url) {
+            if (view != game) return;
+            pageReady = ENTRY.equals(url);
+            sendThermalStatus();
+        }
 
         @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             return !ENTRY.equals(request.getUrl().toString());
@@ -134,12 +191,14 @@ public final class MainActivity extends Activity {
     }
 
     private void handleBack() {
-        if (game == null) { finish(); return; }
-        game.evaluateJavascript("(()=>{"
+        if (!localPageReady()) { finish(); return; }
+        WebView current = game;
+        current.evaluateJavascript("(()=>{"
+            + "if(typeof window.kestrelBack==='function')return window.kestrelBack()===true;"
             + "for(const [panel,button] of [['race','pause'],['paused','leave']]){"
             + "if(!document.getElementById(panel)?.hidden&&document.getElementById(button)){"
             + "document.getElementById(button).click();return true;}}return false;})()",
-            handled -> { if (!"true".equals(handled)) finish(); });
+            handled -> { if (game == current && !"true".equals(handled)) finish(); });
     }
 
     @Override public void onBackPressed() { handleBack(); }
@@ -166,7 +225,7 @@ public final class MainActivity extends Activity {
 
     @Override protected void onPause() {
         if (game != null) {
-            game.evaluateJavascript("window.dispatchEvent(new Event('blur'))", null);
+            if (localPageReady()) game.evaluateJavascript("window.dispatchEvent(new Event('blur'))", null);
             game.onPause();
         }
         super.onPause();
@@ -174,10 +233,18 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        if (game != null) game.onResume();
+        if (game != null) {
+            game.onResume();
+            sendThermalStatus();
+        }
     }
 
     @Override protected void onDestroy() {
+        pageReady = false;
+        if (stopThermal != null) {
+            stopThermal.run();
+            stopThermal = null;
+        }
         if (game != null) {
             setContentView(new View(this));
             game.destroy();

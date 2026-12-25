@@ -32,17 +32,16 @@ if (!$CreateSigningKey -and (!(Test-Path $store) -or !(Test-Path $secret))) {
     throw 'Signing key missing. Restore your original key, or specify -CreateSigningKey only for a new installation.'
 }
 $null = New-Item -ItemType Directory -Force -Path $work,$dist,$game,"$game\assets","$game\vendor","$work\classes","$work\dex"
-# Bundle only game files, including the local Three.js and font notices.
-$assets = @(
-    'index.html','game.js','budget.js','drive.js','render.js','garage.css','site.webmanifest','icon.svg',
-    'vendor/three.module.min.js','vendor/THREE-LICENSE.txt','assets/OFL.txt',
-    'assets/Inter-Regular.ttf','assets/Inter-SemiBold.ttf','assets/alpine.json','assets/harbour.json','assets/mesa.json',
-    'assets/verde.bin','assets/verde.json','assets/sakura.bin','assets/sakura.json','assets/marina.bin','assets/marina.json',
-    'assets/foliage.bin','assets/alpine.bin','assets/mesa.bin','assets/harbour.bin','assets/berlinetta.bin',
-    'assets/forged.bin','assets/meridian.bin','assets/touring.bin','assets/vela.bin'
-)
-foreach ($file in $assets) {
-    Copy-Item -LiteralPath (Join-Path $project "docs\$file") -Destination (Join-Path $game $file)
+# The published site is also the complete offline build. Discover new game
+# modules, vehicles and circuits at build time so the APK cannot fall behind.
+$site = Join-Path $project 'docs'
+foreach ($entry in Get-ChildItem -LiteralPath $site -Recurse -File) {
+    $file = [IO.Path]::GetRelativePath($site, $entry.FullName).Replace('\','/')
+    if ($file -eq '.nojekyll') { continue }
+    if ($file -notmatch '^(assets/|vendor/)?[a-zA-Z0-9_.-]+\.(bin|css|html|js|json|svg|ttf|txt|webmanifest)$') {
+        throw "Unsupported game asset path $file. Check MainActivity's local game handler."
+    }
+    Copy-Item -LiteralPath $entry.FullName -Destination (Join-Path $game $file)
 }
 foreach ($notice in 'license.md','license_faq.md','CREDITS.md') {
     Copy-Item -LiteralPath (Join-Path $project $notice) -Destination "$work\assets"

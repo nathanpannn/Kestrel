@@ -43,8 +43,8 @@ const byte=x=>Math.max(0,Math.min(255,Math.round(x)));
 const leaves=fs.readFileSync(path.join(base,'resources/kestrel/meshes/foliage.rgba'));
 if(leaves.length!==5592404)throw Error('Incomplete foliage mip chain');
 fs.writeFileSync(out+'foliage.bin',gzipSync(leaves));
-const models=['berlinetta','meridian','vela','forged','touring'];
-const tracks=['mesa','harbour','alpine','verde','sakura','marina'];
+const models=['berlinetta','meridian','vela','swift','forged','touring'];
+const tracks=['mesa','harbour','alpine','verde','sakura','marina','quay'];
 for(const id of [...models,...tracks]){
  const landscape=tracks.includes(id), bins=new Map(),batches=[];
  const raw=fs.readFileSync(path.join(base,'resources/kestrel/meshes/'+id+'.ksm'));
@@ -122,7 +122,7 @@ for(const id of [...models,...tracks]){
    // Grid the top of large horizontal slabs, keeping road paint above them.
    if(sy<=1.1 && Math.max(sx,sz)>70){
      const base=name==='track_base'||name==='proving_pad';
-     const terrain={mesa:[.48,.293,.152],alpine:[.097,.153,.081],verde:[.125,.245,.064],sakura:[.108,.19,.096],marina:[.096,.105,.145]};
+     const terrain={quay:[.139,.146,.153],mesa:[.48,.293,.152],alpine:[.097,.153,.081],verde:[.125,.245,.064],sakura:[.108,.19,.096],marina:[.096,.105,.145]};
      const tint=base&&terrain[id]?terrain[id]:rgb;
      const surface=world.part(base?'floor':kind,tint);
      grid(surface,Math.ceil(sx/38),Math.ceil(sz/38),(u,v)=>[

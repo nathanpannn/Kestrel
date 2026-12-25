@@ -56,3 +56,22 @@ export class FrameBudget {
     return previous !== this.level;
   }
 }
+
+// Recalculate only when the selected preset, frame budget or platform
+// thermal status changes. Android reports -1 for unavailable and 0..6
+// from normal through shutdown. Other browsers rely on frame time alone.
+export function renderProfile(quality, level, thermal=-1) {
+  const saver=quality===3;
+  const heat=thermal>=4?5:thermal>=3?4:thermal>=2?2:thermal>=1?1:0;
+  const load=Math.max(level,heat,quality===2?2:saver?3:0);
+  const high=quality===1&&load<2;
+  const effects=!saver&&load<4;
+  return {
+    high,load,effects,saver,
+    pixels:high?3100000:saver?580000:quality===2?770000:1350000,
+    scale:[1,.91,.81,.72,.63,.54][Math.max(level,heat)],
+    shadowSize:high?2048:load>=4?640:load>=2?896:1280,
+    shadowExtent:high?32:[27,26,24,21,19,17][load],
+    shadowRate:saver?15:load>=4?30:60
+  };
+}
