@@ -27,7 +27,16 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Phone and web
 
-The browser edition uses the same vehicle meshes and circuit layouts, compressed for streaming. It has its own lightweight driving model and WebGL 2 renderer with real-time shadows, environment reflections, atmospheric fog and animated wheels. Touch steering and pedals work simultaneously. The Windows edition includes the full PhysX vehicle, damage, advanced weather and ray-traced rendering.
+Open **[Kestrel on the web](https://nathanpannn.github.io/Kestrel/)** in a current Safari or Chrome browser with WebGL 2 and gzip decompression support. Choose your car using the arrows, tap a circuit, then tap **Drive**. Landscape gives you a wider view. Portrait works too.
+
+- Hold the left or right arrow with your left thumb and use **Gas**, **Brake** or **E-Brake** with your right. Slide between buttons to switch. After stopping, release the brake and press it again to reverse.
+- **Cam** cycles through three views. **↻** resets the car and lap. Pause to resume or return to the garage. Best laps are saved locally per car and circuit if storage is available.
+- On a keyboard, use WASD or the arrow keys, Space for the handbrake, V for views, R to restart, P or Esc to pause and F2 for the garage.
+- Tap **Graphics** to cycle through Auto, High and Performance. Auto adjusts the render resolution while driving. High increases the shadow resolution and draw distance. Performance lowers the pixel count on slower phones. Red Mesa loads first. Alpine Ring streams about 26 MB on first selection.
+
+![Touch controls on the Port Azure circuit](screenshots/web.png)
+
+The silent browser edition uses the same vehicle meshes and circuit layouts, compressed for streaming. It has its own lightweight driving model and WebGL 2 renderer with real-time shadows, environment reflections, atmospheric fog and animated wheels. Touch steering and pedals work simultaneously. The Windows edition includes the full PhysX vehicle, damage, advanced weather and ray-traced rendering.
 
 ## Choose a car
 
@@ -61,7 +70,7 @@ This repository contains a game overlay on [SpartanEngine at 080ede9](https://gi
 
 On Windows with Git, PowerShell 7.3+, Node.js 20+, MSVC x64 Desktop development with C++ and a Windows SDK, run `pwsh -File Build.ps1`. It checks out the pinned engine under `build/SpartanEngine`, copies the game overlay, bakes the meshes, checks the track barriers, generates the DirectX 12 project and creates a Windows release in `dist/`. Use a fresh output folder when rebuilding.
 
-To serve the phone edition locally, use `python -m http.server 8000 --directory docs` and open http://localhost:8000. The web assets are already baked. After editing the PC meshes, run `node --max-old-space-size=4096 web/bake.mjs build/SpartanEngine` to regenerate them. Three.js 0.170.0 is included locally.
+To serve the phone edition locally, use `python -m http.server 8000 --directory docs` and open http://localhost:8000. The web assets are already baked. After editing the PC meshes, run `node --max-old-space-size=4096 web/bake.mjs build/SpartanEngine` to regenerate them. Three.js 0.170.0 is included locally. Run `node web/test.mjs` to exercise driving, lap completion and guardrail containment across all circuits.
 
 ## Credits
 

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Kestrel Motorsport</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="manifest" href="site.webmanifest">
+<link rel="stylesheet" href="garage.css">
+</head>
+<body>
+<canvas id="scene" aria-label="Kestrel race view"></canvas>
+<main id="garage">
+<header><b class="logo"></b> KESTREL <span>MOTORSPORT</span></header>
+<section id="models">
+<div class="row eyebrow">GARAGE &nbsp; / &nbsp; <span id="index">01 OF 03</span><div class="arrows"><button id="prev" aria-label="Previous car">‹</button><button id="next" aria-label="Next car">›</button></div></div>
+<h1 id="name">Kestrel</h1><div id="class">SPORT COUPE</div>
+<div id="specs"><div>TORQUE<strong id="torque">310 Nm</strong></div><div>MASS<strong id="mass">1360 kg</strong></div></div>
+</section>
+<section id="bottom">
+<div class="row selector"><b>CIRCUIT</b><button id="quality" aria-label="Change graphics quality">Graphics · Auto</button></div>
+<div id="tracks"></div>
+<footer><span id="hint">A / D &nbsp; Car &nbsp;&nbsp; W / S &nbsp; Circuit &nbsp;&nbsp; Enter &nbsp; Drive</span><button id="go" disabled>LOADING...</button></footer>
+</section>
+</main>
+<section id="race" hidden>
+<div id="timing"><small id="title"></small><strong id="time"></strong><small id="record"></small></div>
+<div id="tools"><button id="view" aria-label="Change camera">CAM</button><button id="reset" aria-label="Reset car">↻</button><button id="pause" aria-label="Pause">Ⅱ</button></div>
+<svg id="map" viewBox="0 0 140 122" aria-label="Circuit map"></svg>
+<div id="rev"><strong id="speed">0</strong><small>KM/H</small><span id="gear">1</span><i></i></div>
+<div id="steering"><button data-key="left" aria-label="Turn left">‹</button><button data-key="right" aria-label="Turn right">›</button></div>
+<div id="pedals"><button data-key="hand" aria-label="Handbrake">E-BRAKE</button><button data-key="brake">BRAKE</button><button data-key="gas">GAS</button></div>
+<div id="message"></div>
+</section>
+<section id="paused" hidden><div><b class="logo"></b> KESTREL<h2>Drive paused</h2><button id="resume">RESUME</button><button id="leave">BACK TO GARAGE</button></div></section>
+<div id="error" hidden></div>
+<script type="module" src="game.js"></script>
+</body>
+</html>
+
