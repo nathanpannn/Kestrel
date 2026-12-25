@@ -1,8 +1,9 @@
 #include "pch.h"
 // The prebuilt Assimp/OpenXR archives use six newer vectorised STL entry
-// points. Supply equivalent scalar operations only on MSVC 19.40 x64.
+// points. MSVC 19.43 still lacks the first-of lookup used by Assimp.
+// Limit the other five scalar fallbacks to 19.40 to avoid duplicate symbols.
 // ABI reference: microsoft/STL stl/src/vector_algorithms.cpp
-#if defined(_M_X64) && _MSC_VER == 1940
+#if defined(_M_X64) && (_MSC_VER == 1940 || _MSC_VER == 1943)
 #include <algorithm>
 #include <cstring>
 extern "C"
@@ -12,6 +13,7 @@ extern "C"
         for (size_t i = 0; i < n; ++i) if (std::memchr(set,h[i],m)) return i;
         return SIZE_MAX;
     }
+#if _MSC_VER == 1940
     size_t __stdcall __std_find_last_of_trivial_pos_1(const char* h, size_t n, const char* set, size_t m) noexcept
     {
         while (n) if (std::memchr(set,h[--n],m)) return n;
@@ -41,5 +43,6 @@ extern "C"
         for (auto p=end; size_t(p-a)>=n; --p) if (!std::memcmp(p-n,needle,n)) return p-n;
         return end;
     }
+#endif
 }
 #endif

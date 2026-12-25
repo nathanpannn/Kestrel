@@ -40,9 +40,22 @@ if(!garage.open){
     canvas->AddRectFilledMultiColor(pt(0,115),pt(384,170),IM_COL32(7,12,22,164),clear,clear,clear);
     canvas->AddRectFilledMultiColor(pt(W-252,0),pt(W,66),clear,dark,clear,clear);
 }
+if(garage.contrast&&!garage.open)canvas->AddRectFilled(pt(15,14),pt(408,157),IM_COL32(0,0,0,255),5*s);
 #include "kestrel_menu.inl"
+if(garage.session_only)label(W*.5f,H-33,17,yellow,"SESSION ONLY",true);
+if(garage.invalid){
+    std::snprintf(text,sizeof(text),"PRACTICE    %s",garage.invalid);
+    label(W*.5f,73,18,yellow,text,true);
+}else if(garage.notice_time>0){
+    label(W*.5f,73,18,milk,garage.notice,true);
+    if(garage.result){
+        std::snprintf(text,sizeof(text),"R   Retry      Enter   %s %s      F2   Garage",
+            garage.medals()==kestrel::course_count?"Improve":"Next",kestrel::courses[garage.next_cup()].name);
+        label(W*.5f,100,16,orange,text,true);
+    }
+}else if(garage.missing)label(W*.5f,73,15,yellow,"Ghost unavailable. Set a new best.",true);
 const bool quality = ConsoleRegistry::Get().GetAs<float>("r.resolution_scale") >= .99f;
-snprintf(text,sizeof(text),"F5   %s     %.0f FPS",quality ? "Quality" : "Performance",ImGui::GetIO().Framerate);
+snprintf(text,sizeof(text),"F5   %s     %.0f FPS",quality ? "Quality 100%" : "Performance 67%",ImGui::GetIO().Framerate);
 label(W-118,25,15,dim,text,true);
 slash(28,25,6,18,orange);
 slash(37,25,6,18,milk);

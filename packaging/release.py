@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import os
+import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
@@ -36,7 +38,7 @@ def align(version):
     require(code >= android_code(previous), 'Version would move backwards.')
     replacements = {}
     for f in [game, manifest, root / 'packaging/Package.ps1',
-              root / 'packaging/START HERE.txt', root / 'README.md', *pages]:
+              root / 'packaging/START HERE.txt', root / 'README.md', root / 'android/README.md', *pages]:
         original = f.read_text(encoding='utf-8')
         if f.name == 'README.md':
             updated = original.replace('download/v' + previous + '/', 'download/v' + version + '/')
@@ -81,9 +83,11 @@ def archive_web(output, version):
         z.writestr('Kestrel-Web/START HERE.txt', help_text.replace('@VERSION@', version))
 
 
-def verify_output(folder, version, aapt):
+def verify_output(folder, version, aapt, unsigned=False):
     stem = 'Kestrel-v' + version + '-'
     files = [folder / (stem + suffix) for suffix in ('Windows-x64.zip', 'Web.zip', 'Android.apk')]
+    if unsigned:
+        files[2] = folder / (stem + 'Android-unsigned.apk')
     win, web, apk = files
     for f in files:
         require(f.is_file(), f'Missing {f.name}')
@@ -92,7 +96,15 @@ def verify_output(folder, version, aapt):
     badging = subprocess.check_output([str(aapt), 'dump', 'badging', str(apk)]).decode('utf-8')
     require(f"versionName='{version}'" in badging and f"versionCode='{android_code(version)}'" in badging,
             'The packaged Android version is stale.')
+    if not unsigned:
+        signer = Path(shutil.which(str(aapt)) or aapt).parent / 'lib' / 'apksigner.jar'
+        java = str(Path(os.environ['JAVA_HOME']) / 'bin' / 'java') if os.environ.get('JAVA_HOME') else 'java'
+        certificates = subprocess.check_output([java, '-jar', str(signer), 'verify', '--print-certs', str(apk)])
+        require(b'certificate SHA-256 digest: ebbe82174d733b3dec3b61edabe6cc2fbe8c8d26c20b2106898a997a6d01a5d5'
+                in certificates, 'Signing certificate differs from v1.3.0')
     with ZipFile(win) as w, ZipFile(web) as b, ZipFile(apk) as a:
+        require('classes.dex' in a.namelist(), 'Missing Android DEX')
+        require("name='io.github.nathanpannn.kestrel'" in badging, 'Unexpected Android package')
         require(ET.fromstring(w.read('Kestrel/game.xml')).get('version') == version,
                 'The packaged Windows version is stale.')
         require('Kestrel/Kestrel.exe' in w.namelist(), 'Missing Windows game')
@@ -135,14 +147,19 @@ def verify_output(folder, version, aapt):
                     'Missing scenery for ' + name)
     for f in files:
         print(hashlib.sha256(f.read_bytes()).hexdigest(), f.name)
-    print(f'Verified one v{version} release with all three editions and {len(routes)} matching courses.')
+    if unsigned:
+        print(f'Checked v{version} staging files for {len(routes)} courses. Android signing is still required.')
+    else:
+        print(f'Verified one v{version} release with all three editions and {len(routes)} matching courses.')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--set-version', metavar='X.Y.Z')
     parser.add_argument('--web', type=Path, help='Write the web archive into this directory.')
-    parser.add_argument('--verify', type=Path, help='Check all three finished downloads in this directory.')
+    verification = parser.add_mutually_exclusive_group()
+    verification.add_argument('--verify-unsigned', type=Path, help='Check staging archives before Android signing.')
+    verification.add_argument('--verify', type=Path, help='Check all three finished downloads in this directory.')
     parser.add_argument('--aapt', type=Path, default=Path('aapt2'), help='Path to Android SDK aapt2.')
     args = parser.parse_args()
     if args.set_version:
@@ -153,5 +170,7 @@ if __name__ == '__main__':
     if args.web:
         args.web.mkdir(parents=True, exist_ok=True)
         archive_web(args.web / f'Kestrel-v{version}-Web.zip', version)
+    if args.verify_unsigned:
+        verify_output(args.verify_unsigned, version, args.aapt, unsigned=True)
     if args.verify:
         verify_output(args.verify, version, args.aapt)

@@ -76,7 +76,12 @@ function paddock(ctx){
          pipe(coat,seat,bust,.149,.183,5);
          pipe(coat,bust,shoulder,.183,.221,5);
          pipe(coat,shoulder,neck,.221,.096,5);
-         pipe(skin,neck,crown,.087,.135,6);
+         pipe(skin,neck,crown,.087,.119+.009*((s+j+3)%3),6);
+         if(j===0)for(const leg of [-1,1]){
+           const knee=point(i,d-.32,y+.016,t+leg*.11);
+           pipe(black,seat,knee,.091,.076,4);
+           pipe(black,knee,point(i,d-.46,y-.36,t+leg*.11),.076,.049,4);
+         }
          pipe(cap,crown,add(crown,[0,.097,0]),.144,.034,6);
          if(visor)block(cap,d+lean-.195,y+height+.20,.189,.035,.234,t+look*1.26);
          for(const handSide of [-1,1]){
@@ -187,6 +192,13 @@ function yacht(ctx,x,z,length,bearing){
    for(const side of [-1,1]){
      const a=row(u,w,side),b=row(v,r,side);
      for(let k=0;k<3;k++)face([black,neon,paint][k],a[k],b[k],b[k+1],a[k+1],mul(X,side));
+     beam(steel,a[3],b[3],.113,.13);
+     beam(black,a[1],b[1],.094,.12);
+     if(j===2||j===5){
+       const post=add(a[3],[0,.14,0]);
+       beam(steel,a[3],post,.09);
+       beam(steel,add(post,mul(Z,-.2)),add(post,mul(Z,.2)),.084);
+     }
      beam(steel,a[3],add(a[3],[0,.65,0]),.053);
      beam(paint,add(a[3],[0,.65,0]),add(b[3],[0,.65,0]),.062);
    }
@@ -218,14 +230,14 @@ function waterfront(ctx){
  const plants=nursery(ctx),port=name==='harbour';
  if(port){
    for(let i=0;i<8;i++){
-     const z=-184+i*58,x=-64-i%2*43;
+     const z=-184+i*58,x=-64-i%2*43,lift=(i%3-1)*3;
      // Triangulate gantry trusses and suspend the hook over the quay.
      for(let j=0;j<11;j++){
-       const at=k=>[x-16+4.2*k,27+(k%2)*2.7,z];
+       const at=k=>[x-16+4.2*k,27+lift+(k%2)*2.7,z];
        beam(steel,at(j),at(j+1),.18);
-       if(j===10)beam(steel,[x-16,29.73,z],at(11),.21);
+       if(j===10)beam(steel,[x-16,29.73+lift,z],at(11),.21);
      }
-     for(const s of [-1,1])beam(black,[x+23,27,z+1.5*s],[x+23,11,z+1.5*s],.072);
+     for(const s of [-1,1])beam(black,[x+23,27+lift,z+1.5*s],[x+23,11,z+1.5*s],.072);
      box(accent,[x+23,10.4,z],[3.5,1.29,4.1]);
      for(let j=0;j<5;j++)for(let k=-4;k<=4;k++){
        box(steel,[x+14+k,2.35,z+j*3-4.64],[.085,2.38,.086]);
@@ -272,7 +284,7 @@ function skyline(ctx){
  const blue=m('blue steel',[.029,.043,.095,.262,.56]);
  const night=m('midnight',[.012,.024,.051,.26,.45]);
  const concreteTrim=m('stone lintel',[.184,.178,.164,.46,.17]);
- const occupied=m('interior glow',[.793,.543,.31,.407,.15,.44,64]);
+ const occupied=m('interior glow',[.793,.543,.31,.407,.15,.32,64]);
  const frosted=m('blue hour',[.114,.228,.471,.403,.088,.298,64]);
  const window=(material,x,z,width,y,height,dir,side)=>{
    const v=(a,b)=>[x+dir[0]*width*a,y+b*height,z+dir[2]*width*a];
@@ -335,9 +347,11 @@ function skyline(ctx){
    for(const side of [-1,1]){
      if(towers===0||towers===2)box(trim,[x+w*.48*side,h*.5,z-w*.5],[.31,h*.96,.326]);
      for(let y=10;y<h-4;y+=rows){
+       const floor=Math.floor(y/rows);
        const stripe=rand(0,1)<.53?occupied:frosted;
+       const lit=.47+.42*cos(.79*floor+.33*i);
        const size=towers%2?.131:.215;
-       for(let j=-1;j<=1;j++)if(rand(0,1)<pattern){
+       for(let j=-1;j<=1;j++)if(rand(0,1)<pattern*(.47+lit)){
          const u=j*w*.307,wid=w*size;
          window(stripe,x+u,z+side*(w/2+.078),wid,y,1.68,X,side);
          window(stripe,x+side*(w/2+.078),z+u,wid,y,1.68,Z,side);

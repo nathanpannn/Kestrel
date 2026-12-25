@@ -101,7 +101,7 @@ export function dressRoad({name,m,frames,count,point,steel,black}){
    const q=(t,s,h)=>lerp(point(i,s,h),point(next,s,h),t);
    const patch=(tile,x,y,width,h,level=.016)=>{
      const a=x-width/2,b=x+width/2;
-     marked(tile,q(y+h,a,level),q(y+h,b,level),q(y,a,level),q(y,b,level),Y);
+     marked(tile,q(y+h,a,level),q(y+h,b,level),q(y,b,level),q(y,a,level),Y);
    };
    if(!ice){
      face(asphalt,point(i,-9.96,.009),point(i,9.96,.009),point(next,9.96,.009),point(next,-9.96,.009),Y);

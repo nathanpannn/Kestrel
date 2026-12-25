@@ -88,6 +88,45 @@ export function districts(ctx){
      const n=index(station),p=(u,y,t=0)=>point(n,u*axis,y,t);
      const [x,,z]=p(12,0);
      if(clearance(x,z)<11.84)continue;
+     const local=(g,u,y,t,w,h,d)=>obox(g,p(u,y,t),mul(frames[n].r,w*.5),mul(Y,h*.5),mul(frames[n].f,d*.5));
+     if(title==='North breakwater'){
+       const tide=m('tide mark',[.057,.092,.098,.37]);
+       local(concrete,13.12,.68,0,1.1,1.41,7.8);
+       local(tide,12.55,.29,0,.069,.57,7.81);
+       for(const t of [-2.4,1.75]){
+         pipe(black,p(12.21,.84,t),p(12.63,.84,t),.67,.67,12);
+         pipe(tide,p(12.2,.84,t),p(12.21,.84,t),.66,.35,12);
+         pipe(steel,p(13.1,1.34,t),p(13.1,1.94,t),.18,.29,7,true);
+         local(steel,13.1,1.4,t,.81,.079,.81);
+         local(paint,12.53,.89,t+.78,.04,.68,.119);
+       }
+     }
+     if(title==='Woodland chicane'){
+       const humus=m('pine litter',[.124,.081,.039,.92]);
+       local(humus,14.18,.034,0,3.5,.07,6.26);
+       for(let k=0;k<8;k++){
+         const a=p(13.26+.54*cos(k),.07,k*.69-2.6);
+         for(let l=0;l<7;l++){
+           const b=add(a,[.65*cos(l),.37+.31*sin(l*3+k),.58*sin(l)]);
+           const mid=lerp(a,b,.55),w=[.081*sin(l),.071,-.081*cos(l)];
+           face(accent,a,add(mid,w),b,add(mid,mul(w,-1)),Y);
+         }
+         beam(humus,a,p(14.11,.12,k*.69-2.95),.12);
+       }
+     }
+     if(title==='Lantern walk'){
+       const petals=m('petal drifts',[.78,.389,.476,.93]);
+       for(let k=0;k<18;k++){
+         const a=p(11.37+.49*cos(k*7),.051,k*.16-1.42);
+         face(petals,a,add(a,[.136,0,.036]),add(a,[.031,.01,.111]),null,Y);
+       }
+     }
+     if(title==='West quarry'){
+       for(let k=0;k<3;k++){
+         local(concrete,16.9+2.2*k,1.09+k,0,3.91,2.29+2*k,8.8-k);
+         for(const t of [-2,1.7])local(black,14.5,0.048,t,.92,.065,.187);
+       }
+     }
      const tall=kind==='festival'||kind==='ice'||kind==='beacon';
      const h=tall?5.4:2.95;
      beam(steel,p(12,0),p(12,h),.095);
@@ -165,7 +204,7 @@ export function districts(ctx){
          block(steel,15.63,4.86,t,1.98,.23,4.21);
          block(glow,14.86,4.71,t,.20,.16,2.4);
        }
-     }else{
+     }else if(title!=='Foundry yard'){
        for(let k=0;k<5;k++){
          const d=15.1+k%3*2.79,y=1.47+(k>=3?2.64:0),t=k%2?1.33:-1.66;
          block([color,accent,steel][(j+k)%3],d,y,t,2.52,2.58,9.7);
@@ -198,6 +237,54 @@ export function districts(ctx){
      for(const a of [-1,1])for(const b of [-1,1]){
        pipe(black,v(15.55+a*.74,.61,-3+b*1.49),v(15.55+a*1.16,.61,-3+b*1.49),.46,.46,9,true);
        block(glow,15.55+a*.75,1.3,-5.39,.39,.25,.07);
+     }
+   }
+   // The approach gate fits on the existing concrete apron. Keep the
+   // cable against the cabinet and well below the top rail.
+   const end=j%2?1:-1;
+   block(steel,12.88,.85,end*5.98,.65,1.39,.77);
+   block(color,12.54,.91,end*5.98,.06,1.18,.68);
+   block(black,12.49,1.16,end*5.98,.05,.22,.46);
+   for(const t of [4.42,5.32]){
+     block(steel,12.36,1.01,end*t,.118,1.73,.118);
+     block(paint,12.36,1.9,end*t,.16,.085,.16);
+     for(const y of [.53,1.47])block(black,12.28,y,end*t,.13,.18,.11);
+   }
+   for(const y of [.48,1.55])block(steel,12.36,y,end*4.87,.079,.095,.92);
+   beam(black,v(12.87,.37,end*5.88),v(12.4,.31,end*5.32),.072);
+   if(j===0||j===2)for(const t of [3.18,3.98]){
+     const y=t>3.5?1.39:1.47;
+     const at=(h,z=0)=>v(12.58,h+.17,t+z);
+     for(const d of [-.13,.13]){
+       pipe(black,at(0,d),at(.83,d*.59),.095,.113,5);
+       beam(color,at(y-.16,d),at(.88,d*1.72),.11);
+     }
+     pipe(color,at(.8),at(y),.185,.222,6,true);
+     pipe(paint,at(1.02),at(1.11),.205,.211,6);
+     pipe(black,at(y),at(y+.28),.103,.14,6,true);
+     pipe(paint,at(y+.21),at(y+.31),.156,.098,6,true);
+   }
+   if(title==='Foundry yard'){
+     // Inset loading bays, patched brick, downspouts and disused rail.
+     const brick=m('brick',[.334,.117,.057,.79]);
+     block(brick,21.6,4.12,0,3.8,8,14);
+     for(const t of [-4.5,0,4.5]){
+       block(black,19.65,3.23,t,.24,6.1,4.27);
+       block(steel,19.49,3.14,t,.12,5.74,3.87);
+       for(let n=0;n<11;n++)block(black,19.415,.67+n*.49,t,.052,.04,3.83);
+       block(concrete,19.28,6.36,t,.96,.46,4.33);
+       block(brick,19.31,3.31,t+2.18,.88,6.35,.41);
+       pipe(steel,v(18.81,.22,t+2.17),v(18.81,7.94,t+2.17),.096,.096,6);
+       beam(steel,v(19.2,8.1,t-2.1),v(19.2,9.58,t+2.1),.29,1.74);
+     }
+     for(const d of [12.4,13.69])block(steel,d,.186,0,.071,.036,12.7);
+   }
+   if(title==='Yacht club'){
+     const warm=m('club dining',[.78,.41,.186,.52,.06,.33,64]);
+     for(let k=-2;k<2;k++){
+       block(black,13.92,18.3,(k+.5)*1.79,.16,2.77,1.64);
+       block(warm,13.81,18.64,(k+.5)*1.79,.08,1.75,1.48);
+       for(const y of [17.36,19.8])block(paint,13.64,y,(k+.5)*1.79,.65,.112,1.68);
      }
    }
    // Catch fencing interrupted by the access bay, alternating sponsor slats.

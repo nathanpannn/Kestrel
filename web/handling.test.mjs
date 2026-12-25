@@ -79,3 +79,19 @@ for(const track of tracks){
  }
  console.log(track.id,cars.length,'full-throttle laps, peak offset',maxOffset.toFixed(2),'m');
 }
+
+import {calibrate} from '../docs/pad.js';
+const pad={axes:[.05],buttons:Array.from({length:8},()=>({value:0}))};
+const calibration={dead:.1,sensitivity:1,triggerMin:.1,triggerMax:.9};
+assert.equal(calibrate(pad,calibration).steer,0);
+pad.axes[0]=-.55;pad.buttons[7].value=.5;
+const input=calibrate(pad,calibration);
+assert(Math.abs(input.steer+.5)<1e-6&&input.gas===.5&&input.brake===0);
+const analog=new Set();analog.pad=input;
+const slow=reset(),fast=reset();
+for(let i=0;i<120;i++){
+ step(slow,road,cars[0],analog,1/120);
+ step(fast,road,cars[0],new Set(['gas','left']),1/120);
+}
+assert(slow.speed>0&&slow.speed<fast.speed&&slow.steer<0&&slow.steer>fast.steer);
+console.log('Analog steering, dead zone and trigger range passed.');

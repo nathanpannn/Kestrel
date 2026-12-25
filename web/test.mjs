@@ -1,6 +1,7 @@
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {reset,step,bakeRoute,cars} from '../docs/drive.js';
+import {begin} from '../docs/session.js';
 const dt=1/120;
 const tracks=['mesa','alpine','harbour','verde','sakura','marina','quay'].map(id=>bakeRoute({id,path:JSON.parse(
  readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))}));
@@ -23,6 +24,7 @@ for(const track of tracks){
    // A test driver follows a target a few route samples ahead using the
    // same five buttons available to players. No pose changes or shortcuts.
    const s=reset(),keys=new Set();
+   const run=begin(track,car,{mode:"timed"});
    let result=0,contacts=0;
    for(let i=0;i<120*360&&!result;i++){
      if(i%8===0){
@@ -35,9 +37,13 @@ for(const track of tracks){
        if(Math.abs(error)>.018)keys.add(error>0?'right':'left');
      }
      result=step(s,track,car,keys,dt);
+     run.tick(s,dt);
      if(s.notice==='BARRIER'&&s.noticeTime===.62)contacts++;
    }
    assert(result>50&&s.lap===2,track.id+' '+car.id+' incomplete lap');
+   const finish=run.lap(result,s);
+   assert.equal(finish.reason,'',track.id+' '+car.id+' '+finish.reason);
+   assert(Math.abs(finish.sectors.reduce((a,b)=>a+b)-result)<.02);
    assert.equal(contacts,0);
    console.log(track.id,car.id,result.toFixed(2)+' s');
  }

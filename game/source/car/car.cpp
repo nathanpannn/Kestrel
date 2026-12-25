@@ -597,16 +597,20 @@ namespace spartan
             config.car_file.find("kestrel.car")!=std::string::npos;
         if(race)
         {
-            if(!garage.initialized)
+            const bool first_load=!garage.initialized;
+            if(first_load)
             {
                 garage.initialized=true;
-                garage.load();
+                // Validation captures must start from a known garage slot.
+                if(!Engine::IsHeadless())garage.load();
+                else garage.transient=true;
                 garage.open=!Engine::IsHeadless() || Engine::HasArgument("--kestrel-menu");
                 for(int i=0;i<kestrel::course_count;++i)garage.routes[i].read(i);
                 for(int i=1;i<kestrel::course_count;++i)
                     if(Engine::HasArgument(kestrel::courses[i].world))garage.course=i;
             }
-            garage.track=garage.course;
+            // On a normal boot the engine opens Alpine before the saved selection.
+            garage.track=first_load&&garage.open&&!Engine::IsHeadless()?0:garage.course;
             garage.mounted=garage.model;
             garage.apply=true;
             garage.reset();
@@ -3442,6 +3446,9 @@ namespace spartan
             auto& ui=kestrel::session;
             auto* physics=m_vehicle_entity->GetComponent<Physics>();
             auto& vehicle=CarPhysics::Get(*physics);
+            if(!ui.open&&ui.result&&ui.notice_time>0&&Input::GetKeyDownUnblocked(KeyCode::Enter)){
+                ui.course=ui.next_cup();ui.open=true;ui.launch=true;ui.result=false;
+            }
             if(!ui.open && Input::GetKeyDownUnblocked(KeyCode::F2))
             {
                 if(auto* sim=vehicle.GetVehicleSimulation()){
@@ -3528,7 +3535,16 @@ namespace spartan
                 }
                 ui.apply=false;
             }
-            ui.race(p.x,p.z,std::atan2(f.x,f.z),PhysicsWorld::GetStepStatistics().simulated_seconds);
+            if(auto* sim=vehicle.GetVehicleSimulation()){
+                const auto& g=sim->proving;
+                const auto& w=g.weather;
+                const int rules=int(g.arcade)+2*int(sim->get_manual_transmission())+4*int(sim->get_abs_enabled())+
+                    8*int(sim->get_tc_enabled())+16*int(sim->get_stability_level()>0)+32*int(w.target)+
+                    1024*int(w.night)+2048*int(w.automatic)+4096*int(g.mode);
+                if(!Input::GetKeyDown(KeyCode::R)&&!Input::GetKeyDown(KeyCode::Button_South))
+                    ui.race(p.x,p.z,std::atan2(f.x,f.z),PhysicsWorld::GetStepStatistics().simulated_seconds,
+                        rules,g.mode==car::ground::Mode::drive&&!m_externally_controlled&&!m_camera_scripted);
+            }
             proving_view::pace_car(p);
         }
         TickInput();
@@ -3587,6 +3603,22 @@ namespace spartan
         }
 
         bool is_gamepad_connected = Input::IsGamepadConnected();
+        auto& controls=kestrel::session;
+        if(driving&&m_definition&&m_definition->performance.proving_ground){
+            static bool connected=false;
+            const bool unplugged=connected&&!is_gamepad_connected;
+            connected=is_gamepad_connected;
+            if(unplugged){
+                auto& vehicle=CarPhysics::Get(*physics);
+                vehicle.SetVehicleThrottle(0);
+                vehicle.SetVehicleBrake(0);
+                vehicle.SetVehicleSteering(0,false,true);
+                vehicle.SetVehicleHandbrake(1);
+                controls.invalidate("Controller disconnected");
+                Engine::SetFlag(EngineMode::Paused,true);
+                return;
+            }
+        }
         float dt = static_cast<float>(Timer::GetDeltaTimeSec());
 
         // an external controller owns the pedals when flagged, so keyboard zeros do not overwrite it
@@ -3600,10 +3632,13 @@ namespace spartan
             const bool wasd = m_definition && m_definition->performance.proving_ground;
             const bool left = Input::GetKey(KeyCode::Arrow_Left) || (wasd && Input::GetKey(KeyCode::A));
             const bool right = Input::GetKey(KeyCode::Arrow_Right) || (wasd && Input::GetKey(KeyCode::D));
+            const auto trigger=[&](float x){
+                return wasd?std::clamp((x-controls.trigger)/(controls.full-controls.trigger),0.f,1.f):x;
+            };
             throttle = 0.0f;
             if (is_gamepad_connected)
             {
-                throttle = Input::GetGamepadTriggerRight();
+                throttle = trigger(Input::GetGamepadTriggerRight());
             }
             if (Input::GetKey(KeyCode::Arrow_Up) || (wasd && Input::GetKey(KeyCode::W)))
             {
@@ -3613,7 +3648,7 @@ namespace spartan
             brake = 0.0f;
             if (is_gamepad_connected)
             {
-                brake = Input::GetGamepadTriggerLeft();
+                brake = trigger(Input::GetGamepadTriggerLeft());
             }
             if (Input::GetKey(KeyCode::Arrow_Down) || (wasd && Input::GetKey(KeyCode::S)))
             {
@@ -3633,9 +3668,10 @@ namespace spartan
                     m_pad_steering = true;
                 if (!wheel || m_pad_steering)
                 {
-                    constexpr float deadzone = 0.08f;
+                    const float deadzone = wasd?controls.dead:.08f;
                     const float x = Input::GetGamepadThumbStickLeftRaw().x;
                     steering = std::copysign(std::max(0.0f, std::abs(x) - deadzone) / (1.0f - deadzone), x);
+                    if(wasd)steering=std::copysign(std::pow(std::abs(steering),1.f/controls.sensitivity),steering);
                     if (steering != 0.0f)
                         m_wheel_at_pad_input = wheel_axis;
                     else if (std::abs(wheel_axis - m_wheel_at_pad_input) > 0.01f)
@@ -3657,6 +3693,7 @@ namespace spartan
             {
                 steering = 1.0f;
             }
+            if(wasd&&(left||right))steering*=controls.keyboard;
             if (wasd && left && right) steering = 0.f;
             const bool key_steering = wasd && !direct_rack && (left || right || steering == 0.f);
 

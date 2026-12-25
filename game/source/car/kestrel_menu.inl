@@ -53,6 +53,7 @@ if(garage.open)
     for(int j=0;j<3;j++)slash(left+j*12.f,40,8,22,j==0?orange:milk);
     label(left+53,38,23,milk,"K E S T R E L");
     label(left+223,42,16,muted,"/    MOTORSPORT");
+    if(garage.session_only)label(W*.5f,H-25,17,yellow,"SESSION ONLY",true);
     if(garage.settings)
     {
         auto& cfg=garage.selected();
@@ -72,6 +73,31 @@ if(garage.open)
             arrow(x+337,top+25,1,milk);
             return click&&over;
         };
+        static bool calibrate=false;
+        if(key(KeyCode::C)||click&&hover(px+504,py+23,265,50))calibrate=!calibrate;
+        label(px+532,py+34,16,orange,calibrate?"C   Back to setup":"C   Calibrate controls");
+        if(calibrate){
+            const auto adjust=[&](int i,const char* name,float& v,float lo,float hi,float step){
+                std::snprintf(text,sizeof(text),"%.2f",v);
+                if(item(i,name,text))v=v+step>hi+.001f?lo:std::min(hi,v+step);
+            };
+            adjust(0,"Stick dead zone",garage.dead,0,.4f,.02f);
+            adjust(1,"Stick sensitivity",garage.sensitivity,.5f,2,.1f);
+            adjust(2,"Trigger start",garage.trigger,0,.4f,.01f);
+            adjust(3,"Trigger full",garage.full,.5f,1,.05f);
+            adjust(4,"Keyboard lock",garage.keyboard,.4f,1,.1f);
+            if(item(5,"Timing contrast",garage.contrast?"High":"Normal"))garage.contrast=!garage.contrast;
+            const float axes[]={Input::GetGamepadThumbStickLeftRaw().x,Input::GetGamepadTriggerRight(),Input::GetGamepadTriggerLeft()};
+            const char* names[]={"Stick","Gas","Brake"};
+            for(int i=0;i<3;i++){
+                const float y=py+328+i*43.f;
+                label(px+34,y,16,dim,names[i]);
+                canvas->AddRectFilled(pt(px+130,y),pt(px+720,y+16),dark);
+                canvas->AddRectFilled(pt(px+130,y),pt(px+130+590*(i?axes[i]:.5f+.5f*axes[i]),y+16),orange);
+            }
+            if(key(KeyCode::Tab)||key(KeyCode::Enter)){calibrate=false;garage.settings=false;garage.save();}
+            return;
+        }
         if(item(0,"Handling",cfg.arcade?"Arcade":"Simulation"))cfg.arcade=!cfg.arcade;
         if(item(1,"Transmission",cfg.manual?"Manual":"Automatic"))cfg.manual=!cfg.manual;
         if(item(2,"Anti-lock brakes",cfg.abs_on?"On":"Off"))cfg.abs_on=!cfg.abs_on;
@@ -96,6 +122,10 @@ if(garage.open)
         else label(px+34,py+448,16,dim,garage.course==0?"Try Crash test on Alpine Ring or set target laps in the Cup.":"Crash test is available on Alpine Ring. Cup progress is saved for each car.");
         snprintf(text,sizeof(text),"CUP   %d / %d     Target %.0f s      %s",garage.medals(),kestrel::course_count,garage.target(),cfg.medal?"WON":"");
         label(px+34,py+495,18,milk,text);
+        if(cfg.legacy>0){
+            snprintf(text,sizeof(text),"Legacy best %.2f s    /    %d practice runs",cfg.legacy,cfg.practice);
+            label(px+34,py+470,14,dim,text);
+        }
         if(cfg.best>0)snprintf(text,sizeof(text),"%d laps      Best %.2f s      Last %.2f s",cfg.laps,cfg.best,cfg.last);
         else snprintf(text,sizeof(text),"Set a lap time to unlock your ghost.");
         label(px+34,py+527,16,dim,text);

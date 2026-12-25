@@ -1,7 +1,8 @@
-import {begin,summary,history,medals,replay,hasReplay,target} from './session.js?v=1.3.0';
-import {enableAudio,feedback} from './feedback.js?v=1.3.0';
-import {editControls,closeControls,restoreControls} from './controls.js?v=1.3.0';
-import {cars,bakeRoute,reset,step,shift} from './drive.js?v=1.3.0';
+import {calibrate} from './pad.js?v=1.4.0';
+import {nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,replay,hasReplay,target} from './session.js?v=1.4.0';
+import {enableAudio,feedback} from './feedback.js?v=1.4.0';
+import {editControls,closeControls,restoreControls} from './controls.js?v=1.4.0';
+import {cars,bakeRoute,reset,step,shift} from './drive.js?v=1.4.0';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -26,7 +27,7 @@ function sync(){
  for(const b of controls)b.classList.toggle('held',keys.has(b.dataset.key));
 }
 function release(){
- keyboard.clear();touches.clear();sync();
+ keys.pad=null;keyboard.clear();touches.clear();sync();
 }
 for(const button of controls){
  button.onpointerdown=e=>{
@@ -112,8 +113,38 @@ const finishes=['Factory','Graphite','Bronze'];
 let prefs={...defaults},audioOn=false,run=null,playback=null,playTime=0,layoutActive=false;
 let nextFrame=0,impact=null;
 const prefKey=()=>['kestrel-setup',tracks[course].id,cars[model].id].join('-');
-function saved(k){try{return localStorage.getItem(k)}catch{return null}}
-function persist(k,v){try{localStorage.setItem(k,v)}catch{}}
+const profile={dead:.08,sensitivity:1,triggerMin:.03,triggerMax:1,keyRate:1};
+for(const k of Object.keys(profile)){
+ const slider=$(k),name='kestrel-input-'+k;
+ slider.value=saved(name)??profile[k];
+ profile[k]=Number(slider.value);
+ slider.oninput=()=>{profile[k]=Number(slider.value);persist(name,slider.value)};
+}
+function contrast(enabled){
+ document.body.classList.toggle('contrast',enabled);
+ $('contrast').setAttribute('aria-pressed',String(enabled));
+}
+contrast(saved('kestrel-contrast')==='true');
+$('contrast').onclick=()=>{
+ const enabled=!document.body.classList.contains('contrast');
+ contrast(enabled);persist('kestrel-contrast',String(enabled));
+};
+let controller;
+function pollPad(){
+ let pad;
+ try{pad=Array.from(navigator.getGamepads?.()??[]).find(p=>p?.connected&&p.mapping==='standard')}catch{}
+ if(controller!=null&&controller!==pad?.index){
+   release();if(mode==='race'&&!playback){run?.invalidate('Controller disconnected');pause()}
+ }
+ controller=pad?.index;
+ const values=pad&&calibrate(pad,profile);
+ keys.pad=mode==='race'&&!playback?values:null;
+ keys.keyRate=profile.keyRate;
+ if(!$('setup').hidden&&!$('style').hidden){
+   const percent=v=>Math.round(v*100)+'%';
+   label('meter',values?'Steer '+percent(values.steer)+'   /   Gas '+percent(values.gas)+'   /   Brake '+percent(values.brake):'Connect a standard gamepad and press a button to test inputs.');
+ }
+}
 // Camera comfort is a device preference, independent of race setup and car.
 let stable=false,clean=false,reference=false,viewIndex=0,angle=.84,zoom=1,drag;
 const angles=[['Studio',.84],['Front',0],['Profile',-Math.PI/2],['Rear',-Math.PI],['Tail',-3.98]];
@@ -223,10 +254,10 @@ function selectTab(id){
  $('setupMain').scrollTop=0;
 }
 function sheet(){
- const c=cars[model],t=tracks[course],stats=summary(t,c),wins=medals(tracks,c);
+ const c=cars[model],t=tracks[course],stats=summary(t,c,prefs),wins=medals(tracks,c);
  const values={simulation:prefs.simulation?'Simulation':'Arcade',mode:events[prefs.mode],
   manual:prefs.manual?'Manual':'Auto',rim:finishes[prefs.rim],sound:audioOn?'On':'Off'};
- $('setupTitle').textContent=c.name+'  /  '+t.name+'  ·  '+(stats.best?'Best '+stamp(stats.best):'No laps yet');
+ $('setupTitle').textContent=c.name+'  /  '+t.name+'  ·  '+(stats.best?'Best '+stamp(stats.best):'No scored laps')+(stats.legacy?' · Legacy '+stamp(stats.legacy):'');
  for(const b of document.querySelectorAll('[data-pref]')){
    const k=b.dataset.pref;
    b.querySelector('b').textContent=values[k]??(prefs[k]?'On':'Off');
@@ -243,7 +274,7 @@ function sheet(){
  $('watch').disabled=!hasReplay(t,c);
  $('history').replaceChildren(...history(t,c).map(row=>{
    const b=document.createElement('button'),action=document.createElement('b');
-   b.textContent=new Date(row.at).toLocaleDateString()+' · '+(events[row.mode]||'Drive')+' · '+stamp(row.duration)+' · '+(row.laps||0)+' laps';
+   b.textContent=new Date(row.at).toLocaleDateString()+' · '+(events[row.mode]||'Drive')+' · '+stamp(row.duration)+' · '+(row.laps||0)+' laps'+(row.practice?.length?' · Practice · '+row.practice.at(-1)?.reason:'');
    action.textContent='Use setup';b.append(action);
    b.onclick=()=>{prefs=validated(row.settings);savePrefs();sheet();selectTab('driving')};return b;
  }));
@@ -280,9 +311,7 @@ $('layout').onclick=()=>{
  });
 };
 $('nextEvent').onclick=async()=>{
- const wins=medals(tracks,cars[model]);
- let i=wins.indexOf(false);
- if(i===-1)i=(course+1)%tracks.length;
+ const i=nextCup(tracks,cars[model]);
  setup(false);course=i;await load();
  if(ready){prefs.mode='cup';savePrefs()}
 };
@@ -300,7 +329,7 @@ window.kestrelBack=()=>{
  if(layoutActive){closeControls();return true}
  if(!$('setup').hidden){setup(false);return true}
  if(mode==='race'){pause();return true}
- if(mode==='pause'){garage();return true}
+ if(mode==='pause'||mode==='result'){garage();return true}
  return false;
 };
 function shiftGear(delta){
@@ -326,22 +355,28 @@ function change(next){
  $('garage').hidden=mode!=='garage';
  $('race').hidden=mode!=='race';
  $('paused').hidden=mode!=='pause';
+ $('result').hidden=mode!=='result';
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
-function start(watch=false){
+function start(watch=false,resetting=false){
  if(!ready||!$('rotate').hidden||layoutActive||!$('setup').hidden)return;
  if(clean)photograph(false);
+ if(resetting)run?.invalidate('Reset');
  finishRun();
  const t=tracks[course],car=cars[model];
  if(watch)playback=replay(t,car);
- else run=begin(t,car,prefs);
+ else {
+   run=begin(t,car,prefs);
+   persist('kestrel-last',JSON.stringify([course,model]));
+ }
  setCamera(playback?3:driverCam);
  playTime=0;impact=null;state=reset();
  state.crashTest=course===0&&(watch?history(t,car)[0]?.mode:prefs.mode)==='crash';
  change('race');showDriveControls();restoreControls();
  enableAudio(audioOn);
  $('map').innerHTML=t.map+'<circle id="marker" r="6" stroke="#fff" stroke-width="2" fill="#ff5522"/>';
- best=summary(t,car).best;
+ best=summary(t,car,prefs).best;
+ if(run?.missingGhost){state.notice='GHOST UNAVAILABLE · SET A NEW BEST';state.noticeTime=4}
  hud();
 }
 function garage(){
@@ -354,13 +389,14 @@ function pause(){
  else if(mode==='pause'&&$('rotate').hidden){change('race');enableAudio(audioOn)}
 }
 $('go').onclick=()=>start();
-$('reset').onclick=()=>start(!!playback);
+$('reset').onclick=()=>start(!!playback,true);
 $('view').onclick=()=>setCamera((camera+1)%(playback?4:3));
 $('pause').onclick=$('resume').onclick=pause;
 $('leave').onclick=garage;
 addEventListener('blur',()=>{release();if(mode==='race')pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='race')pause()});
 function toggle(k){
+ if(k!=='telemetry')run?.invalidate('Rules changed');
  prefs[k]=!prefs[k];savePrefs();showDriveControls();restoreControls();
  const words={abs:'ABS',tc:'TRACTION',stability:'STABILITY',manual:'MANUAL',telemetry:'TELEMETRY'};
  state.notice=words[k]+(prefs[k]?' ON':' OFF');state.noticeTime=1.2;
@@ -377,6 +413,12 @@ addEventListener('keydown',e=>{
  }
  if(bindings[k]||['F2','Enter','F8','PageUp','PageDown','Tab'].includes(k))e.preventDefault();
  if(e.repeat)return;
+ if(mode==='result'){
+   if(k==='Enter')$('advance').click();
+   if(k==='KeyR')start();
+   if(k==='F2'||k==='Escape')garage();
+   return;
+ }
  if(k==='F6'){photograph(!clean);return}
  if(clean&&k==='Escape'){photograph(false);return}
  if(mode==='garage'){
@@ -396,7 +438,7 @@ addEventListener('keydown',e=>{
  if(k==='Escape'||k==='KeyP'){pause();return}
  if(mode!=='race')return;
  if(k==='KeyV')$('view').click();
- if(k==='KeyR')start(!!playback);
+ if(k==='KeyR')start(!!playback,true);
  if(playback)return;
  if(k==='PageUp'||k==='Equal')shiftGear(1);
  if(k==='PageDown'||k==='Minus')shiftGear(-1);
@@ -424,7 +466,7 @@ function hud(){
  label('record',goal&&!playback?(prefs.mode==='cup'?'CUP  ':'TARGET  ')+stamp(target(track,cars[model])):best?'BEST  '+stamp(best):'BEST  --:--.--');
  const approachingIce=track.id==='alpine'&&s.distance>=685&&s.distance<780;
  const hint=s.crashTest&&s.distance<40?'AIM FOR THE BARRIER':s.absActive?'ABS':s.tcActive?'TC':s.stabilityActive?'STABILITY':s.cornerAssist?'CORNER ASSIST':'';
- label('message',impact|| (s.noticeTime>0?s.notice:approachingIce?'ICE AHEAD':s.ice?'ICE':!s.drifting?hint:''));
+ label('message',impact||(run?.reason?'PRACTICE · '+run.reason:'')|| (s.noticeTime>0?s.notice:approachingIce?'ICE AHEAD':s.ice?'ICE':!s.drifting?hint:''));
  $('drifting').hidden=!s.drifting;
  if(s.drifting)label('drifting','DRIFT  '+Math.round(Math.abs(s.slip))+'°');
  if(prefs.telemetry){
@@ -434,13 +476,31 @@ function hud(){
    $('grip').style.setProperty('--grip',Math.round(s.grip*100)+'%');
  }
 }
+$('again').onclick=()=>start();
+$('returnGarage').onclick=garage;
+$('advance').onclick=async()=>{
+ garage();course=nextCup(tracks,cars[model]);await load();
+ if(ready){prefs.mode='cup';savePrefs();start()}
+};
 function lap(result){
- const pb=!best||result<best;
- if(pb)best=result;
- run.lap(result,state);
- const won=result<=target(tracks[course],cars[model]);
- const prefix=prefs.mode==='cup'&&won?'CUP WON  ':prefs.mode==='timed'&&won?'TARGET BEATEN  ':pb?'BEST LAP  ':'LAP  ';
- state.notice=prefix+stamp(result);state.noticeTime=4;
+ const finish=run.lap(result,state);
+ if(!finish)return;
+ const {reason,time,medal,pb,sectors}=finish;
+ best=finish.best;
+ const car=cars[model],gap=time-target(tracks[course],car);
+ state.notice=reason?'PRACTICE · '+reason:(pb?'BEST LAP  ':gap<=0&&prefs.mode==='timed'?'TARGET BEATEN  ':'LAP  ')+stamp(time);
+ state.noticeTime=4;
+ if(prefs.mode!=='cup'){
+   if(sectors)state.notice+='  ·  S3 '+sectors[2].toFixed(2);
+   return;
+ }
+ const wins=medals(tracks,car).filter(Boolean).length;
+ label('cupStatus',car.name.toUpperCase()+'   /   CUP   '+wins+' OF '+tracks.length);
+ label('outcome',reason?'Practice · '+reason:(medal?'New medal':gap<=0?'Target beaten':'Try again')+' · '+stamp(time));
+ label('gap',(reason?'No score':Math.abs(gap).toFixed(2)+(gap>0?' s to gain':' s under target'))+(best?'   /   Best '+stamp(best):''));
+ label('splits',sectors?.map((t,i)=>'S'+(i+1)+'   '+t.toFixed(2)).join('    /    ')||'');
+ label('advance',(wins===tracks.length?'Improve ':'Next · ')+tracks[nextCup(tracks,car)].name);
+ change('result');
 }
 function simulate(dt){
  if(playback){
@@ -469,6 +529,8 @@ function simulate(dt){
  }
 }
 function frame(now){
+ pollPad();
+ $('unsaved').hidden=!sessionOnly();
  if(quality===3){
    if(now+.3<nextFrame){requestAnimationFrame(frame);return}
    nextFrame=(nextFrame&&now-nextFrame<34?nextFrame:now)+1000/30;
@@ -476,7 +538,7 @@ function frame(now){
  const elapsed=previous?(now-previous)/1000:0;
  const dt=Math.min(.125,elapsed);
  previous=now;
- if(ready&&mode!=='pause'&&!document.hidden&&$('rotate').hidden){
+ if(ready&&mode!=='result'&&mode!=='pause'&&!document.hidden&&$('rotate').hidden){
    if(mode==='race'){
      simulate(dt);
      if(mode==='race'){
@@ -534,7 +596,7 @@ $('wide').onclick=async()=>{
 orientation();
 async function init(){
  loading('STARTING GRAPHICS');
- render=await import('./render.js?v=1.3.0');
+ render=await import('./render.js?v=1.4.0');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  render.setThermal(window.kestrelThermalStatus??-1);
  motion(saved('kestrel-stable')==='true');
@@ -544,18 +606,22 @@ async function init(){
  $('quality').disabled=false;
  loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.3.0')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.4.0')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
    const button=t.button=document.createElement('button');
    button.className='track';
-   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.3.0")');
+   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.4.0")');
    button.innerHTML='<svg viewBox="0 0 140 122">'+t.map+'</svg><div><b>'+t.name+
     '</b><small><span class="type">'+t.type+' · </span>'+(t.length/1000).toFixed(2)+' km</small></div>';
    button.onclick=()=>choose(model,i);
    $('tracks').append(button);
  }
+ try{
+   const [t,c]=JSON.parse(saved('kestrel-last')||'[]');
+   if(Number.isInteger(t)&&Number.isInteger(c)&&tracks[t]&&cars[c]){course=t;model=c}
+ }catch{}
  await load();requestAnimationFrame(frame);
 }
 init().catch(fail);

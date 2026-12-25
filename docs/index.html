@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="application-version" content="1.3.0">
+<meta name="application-version" content="1.4.0">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a0f16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kestrel Motorsport</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="garage.css?v=1.3.0">
+<link rel="stylesheet" href="garage.css?v=1.4.0">
 </head>
 <body>
 <canvas id="scene" aria-label="Kestrel race view"></canvas>
@@ -49,6 +49,12 @@
 <div id="telemetry" hidden><span id="slip"></span><span id="heat"></span><span id="force"></span><div>GRIP <i id="grip"></i></div></div>
 <div id="message"></div><div id="drifting" hidden></div>
 </section>
+<aside id="unsaved" role="status" hidden>Session only</aside>
+<section id="result" hidden role="dialog" aria-labelledby="outcome">
+ <div><small id="cupStatus"></small><h2 id="outcome"></h2>
+ <p id="gap"></p><p id="splits"></p>
+ <button id="again">Retry</button><button id="advance"></button><button id="returnGarage">Garage</button></div>
+</section>
 <section id="paused" hidden><div><b class="logo"></b> KESTREL<h2>Drive paused</h2><button id="resume">RESUME</button><button data-stable title="Steady horizon and fixed field of view (Z)">Stable camera <b>Off</b></button><button id="leave">BACK TO GARAGE</button></div></section>
 <section id="setup" role="dialog" aria-modal="true" aria-labelledby="heading" hidden>
 <div id="sheet">
@@ -71,7 +77,14 @@
 <button data-pref="rim">Wheels <b></b></button><button data-pref="sound">Tyre sounds <b></b></button>
 <button id="layout">Arrange controls <b>EDIT</b></button><button id="graphics">Graphics <b></b></button>
 </div>
-<p>Changes are saved on this device. Each car and circuit remembers its own setup. Battery Saver limits rendering to 30 FPS.</p>
+<div id="calibrate">
+<label>Keyboard response<input id="keyRate" type="range" min="0.4" max="2" step="0.1"></label>
+<label>Stick dead zone<input id="dead" type="range" min="0" max="0.4" step="0.01"></label>
+<label>Stick sensitivity<input id="sensitivity" type="range" min="0.5" max="2" step="0.1"></label>
+<label>Trigger start<input id="triggerMin" type="range" min="0" max="0.4" step="0.01"></label>
+<label>Trigger full<input id="triggerMax" type="range" min="0.5" max="1" step="0.01"></label>
+<button id="contrast">High contrast timing</button></div>
+<p id="meter" aria-live="off"></p>
 </div>
 <div id="records" class="setupBody" hidden>
 <div id="standing"></div><div id="cupList"></div>
@@ -90,6 +103,6 @@
   <button id="wide" hidden>OPEN LANDSCAPE</button>
 </section>
 <div id="error" hidden role="alert"><span id="errorText"></span><button id="retry">RETRY</button></div>
-<script type="module" src="game.js?v=1.3.0"></script>
+<script type="module" src="game.js?v=1.4.0"></script>
 </body>
 </html>

@@ -255,15 +255,17 @@ static void studio()
         edge(KeyCode::J,C::tc); edge(KeyCode::K,C::esc); edge(KeyCode::X,C::diff);
         if (Input::GetKeyDown(KeyCode::F5))
         {
-            // Match the world defaults on the return trip. Keep sun shadows and
-            // mirror reflections ray traced in both modes.
+            // Keep the full-resolution reference usable on the raster path.
+            // Never enable optional RT effects in a safe-mode session.
             auto& cvars = ConsoleRegistry::Get();
             const bool quality = cvars.GetAs<float>("r.resolution_scale") < .99f;
             cvars.SetValueFromString("r.resolution_scale", quality ? "1" : "0.67");
             cvars.SetValueFromString("r.rt_half_res", quality ? "-1" : "1");
             cvars.SetValueFromString("r.ssao_half_res", quality ? "-1" : "1");
-            cvars.SetValueFromString("r.ray_traced_local_shadows", quality ? "1" : "0");
-            cvars.SetValueFromString("r.ray_traced_gi", quality ? "1" : "0");
+            const bool extra_rt=quality&&!Engine::HasArgument("--safe-mode")&&
+                cvars.GetAs<float>("r.ray_traced_reflections")>0;
+            cvars.SetValueFromString("r.ray_traced_local_shadows", extra_rt ? "1" : "0");
+            cvars.SetValueFromString("r.ray_traced_gi", extra_rt ? "1" : "0");
         }
         g.clutch_pedal=Input::GetKey(KeyCode::Shift_Left) ? 1.f : 0.f;
     }

@@ -15,7 +15,10 @@ Set-Content -LiteralPath "$EnginePath/.git/kestrel-build" -Value $revision
 Get-ChildItem -LiteralPath "$PSScriptRoot/game" -Force | Copy-Item -Destination $EnginePath -Recurse -Force
 Push-Location -LiteralPath $EnginePath
 try {
+    node proving_ground/check_patches.mjs
     node proving_ground/build_world.mjs
+    node proving_ground/check_vehicles.mjs
+    node proving_ground/check_venues.mjs
     node proving_ground/check_track.mjs
     $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio/Installer/vswhere.exe'
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath

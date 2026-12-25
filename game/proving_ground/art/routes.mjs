@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import {PI,cos,sin,mix} from './geometry.mjs';
+import {unit as norm,add,mul,Y,PI,cos,sin,mix} from './geometry.mjs';
 
 // Closed, tangent-continuous centreline. Redistribute the samples by road
 // distance so even the tightest corner has short, overlapping wall segments.
@@ -73,7 +73,21 @@ export const routes={
  sakura:grandPrix([[0,0],[0,250,110],[-150,390,66],[20,535,65],[-65,710,81],[235,795,87],[310,565,55],[470,700,84],[695,560,80],[520,310,119],[285,285,73],[255,140,67],[610,-55,98],[570,-290,85],[290,-155,65],[90,-285,62],[0,-190,81]]),
  marina:grandPrix([[0,0],[0,515,89],[340,515,75],[340,365,57],[160,340,52],[160,200,52],[585,200,72],[680,500,69],[830,460,70],[780,55,85],[420,-30,59],[660,-240,71],[500,-425,85],[335,-290,61],[0,-370,114]])
 };
-fs.mkdirSync('resources/kestrel/routes',{recursive:true});
-for(const [name,points] of Object.entries(routes)){
- fs.writeFileSync('resources/kestrel/routes/'+name+'.txt',points.map(p=>p.map(x=>x.toFixed(3)).join(' ')).join('\n')+'\n');
+export function roadFrames(path){
+  const count=path.length;
+  const at=i=>path[(i+count)%count];
+  const frames=path.map(([x,z],i)=>{
+   const [a,b]=at(i-1),[c,d]=at(i+1),f=norm([c-a,0,d-b]);
+   return {p:[x,0,z],f,r:[f[2],0,-f[0]]};
+  });
+  const point=(i,u,y=0,t=0)=>{
+   const {p,f,r}=frames[(i+count)%count];return add(add(p,mul(r,u)),add(mul(Y,y),mul(f,t)));
+  };
+  return {frames,point};
+}
+export function writeRoutes(){
+ fs.mkdirSync('resources/kestrel/routes',{recursive:true});
+ for(const [name,points] of Object.entries(routes)){
+  fs.writeFileSync('resources/kestrel/routes/'+name+'.txt',points.map(p=>p.map(x=>x.toFixed(3)).join(' ')).join('\n')+'\n');
+ }
 }

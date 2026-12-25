@@ -2,10 +2,11 @@ import {dressRoad} from './markings.mjs';
 import {nursery} from './plants.mjs';
 import fs from 'node:fs';
 import {venues,buildVenue} from './circuit.mjs';
-import {routes} from './routes.mjs';
+import {routes,roadFrames,writeRoutes} from './routes.mjs';
 import {Pack,X,Y,Z,O,add,mul,unit as norm,sub,lerp,box,beam,pipe,face,grid,mix,random,seedForest,PI,tau,cos,sin,min,max} from './geometry.mjs';
 
 export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,ground,label}){
+ writeRoutes();
  for(const name of Object.keys(routes)){
   const port=name==='harbour',path=routes[name],count=path.length,world=new Pack();
   const alpine=name==='alpine',gp=['verde','sakura','marina','quay'].includes(name),night=name==='marina';
@@ -20,14 +21,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
   const steel=m('zinc',[.228,.247,.263,.39,.64]),concrete=m('plinth',[.33,.341,.359,.87]),glass=m('glass',[.018,.048,.084,.168,.52]);
   const glow=m('lamps',[.96,.764,.543,.24,0,night?1.8:port?1.35:1.05,64]),neon=m('guide',port?[.055,.47,.62,.33,0,.57,64]:night?[.046,.39,.96,.22,0,1.02,64]:[1,.324,.054,.23,0,.54,64]);
   const red=m('beacons',[1,.037,.014,.22,0,.95,64]);
-  const at=i=>path[(i+count)%count];
-  const frames=path.map(([x,z],i)=>{
-   const [a,b]=at(i-1),[c,d]=at(i+1),f=norm([c-a,0,d-b]);
-   return {p:[x,0,z],f,r:[f[2],0,-f[0]]};
-  });
-  const point=(i,u,y=0,t=0)=>{
-   const {p,f,r}=frames[(i+count)%count];return add(add(p,mul(r,u)),add(mul(Y,y),mul(f,t)));
-  };
+  const {frames,point}=roadFrames(path);
   const strip=(group,i,a,b,y)=>face(group,point(i,a,y),point(i,b,y),point(i+1,b,y),point(i+1,a,y),Y);
   const file=alpine?'kestrel':'kestrel_'+name;
   let xml=header.replace('name="kestrel"','name="'+file+'"').replace('Kestrel proving ground',venue.title);
@@ -67,6 +61,19 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
     const v=(j,y,r=9.93)=>point(i+j,side*r,y);
     const a=v(0,.491),b=v(1,.491),delta=sub(b,a),len=Math.hypot(...delta);
     beam(i%8<2?accent:concrete,a,b,.512,.994);
+    if(i%5===1){
+      // A recessed joint and two anchor plates on the exposed rail face.
+      const panel=(g,h,r,width,height)=>{
+        const corner=(u,t)=>point(i,side*r,h+t*height/2,u*width/2);
+        face(g,corner(-1,-1),corner(1,-1),corner(1,1),corner(-1,1),mul(frames[i].r,-side));
+      };
+      panel(black,.47,9.662,.046,.83);
+      for(const h of [.31,.85])panel(steel,h,9.641,.17,.103);
+    }
+    if(i%9===3){
+      const chip=(d,w)=>lerp(point(i,side*w,.038),point(i+1,side*w,.038),d);
+      face(concrete,chip(.23,8.01),chip(.28,8.17),chip(.31,8.04),chip(.37,8.01),Y);
+    }
     beam(black,v(0,1.005),v(1,1.005),.528,.057);
     beam(port||night?neon:paint,v(0,.725,9.666),v(1,.725,9.666),.031,.059);
     box(i%4===0?red:steel,v(0,1.062),[.161,.092,.14]);
@@ -170,6 +177,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
      }
    }
    // A sandstone arch and eroded spurs frame the first sweeper.
+   const underside=m('arch recess',[.195,.059,.028,.96]);
    const stoneBridge=(x,z,scale,phase)=>{
      let last;
      for(let i=0;i<=52;i++){
@@ -177,13 +185,15 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
        const w=scale*(.147+.23*(1-e)+.023*cos(16*a));
        const h=scale*(.94*e-.04)+sin(a*12)*1.2;
        const ring=Array.from({length:12},(_,k)=>{
-         const t=tau*k/12,r=w*rand(.89,1.08);
+         const t=tau*k/12;
+         const fracture=1+.13*sin(9*a+phase)*cos(3*t)+.06*cos(27*a+t);
+         const r=w*rand(.89,1.08)*fracture;
          const u=span+r*cos(t)*cos(a),v=r*1.37*sin(t);
          return [x+u*cos(phase)-v*sin(phase),h+e*r*cos(t),z+v*cos(phase)+u*sin(phase)];
        });
        if(last)for(let k=0;k<12;k++){
          const l=(k+1)%12;
-         face(strata[k<3||k>8?3:k===4||k===8?1:0],last[k],ring[k],ring[l],last[l],sub(ring[k],[x+span*cos(phase),h,z+span*sin(phase)]));
+         face(k>=5&&k<=6?underside:strata[k<3||k>8?3:k===4||k===8?1:0],last[k],ring[k],ring[l],last[l],sub(ring[k],[x+span*cos(phase),h,z+span*sin(phase)]));
        }
        last=ring;
      }
@@ -265,10 +275,10 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
      }
      const columns=kind===1?3:5;
      for(let k=7;k<h-1;k+=4){
-       const lit=random()<(office?.76:.384);
+       const lit=random()<(office?.47:.21);
        if(k%16===7)box(steel,[x,k,z],[w+.37,.38,d+.41]);
        for(const side of [-1,1])for(let j=0;j<columns;j++){
-         const color=random()<warm&&lit?windowA:random()<.65?windowB:glass;
+         const color=random()<warm&&lit?windowA:random()<.33?windowB:glass;
          if(color===glass&&office)continue;
          const a=(j+.5)/columns-.5;
          const q=(l,y)=>[x+w*(a+l/columns),k+y,z+side*(d*.5+.074)];
@@ -287,22 +297,22 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    for(let j=0;j<20;j++)tower(rand(-421,-357),-265+j*34,rand(18,29),rand(38,172),22);
    const crane=m('gantry',[.886,.206,.015,.4,.61]);
    for(let j=0;j<8;j++){
-    const z=-184+j*58,x=-64-j%2*43;
+    const z=-184+j*58,x=-64-j%2*43,lift=(j%3-1)*3;
     box(concrete,[x,.566,z],[49,1.16,25]);
     for(const side of [-1,1]){
-     beam(crane,[x-7,0,z+side*8],[x-4,27,z+side*4],1.077);
-     beam(crane,[x+7,0,z+side*8],[x+4,27,z+side*4],1.077);
-     beam(crane,[x+4,27,z+side*4],[x,38,z],.64);
-     beam(steel,[x,38,z],[x+31,27,z+side*3],.144);
-     beam(crane,[x-16,27,z+side*3],[x+31,27,z+side*3],.83);
-     box(amber,[x+31,27,z+side*3],[.84,.88,.812]);
-     beam(steel,[x-16,27,z+side*3],[x-12,31,z+side*3],.19);
-     box(amber,[x+13,26.47,z+side*3],[2.38,.41,.51]);
+     beam(crane,[x-7,0,z+side*8],[x-4,27+lift,z+side*4],1.077);
+     beam(crane,[x+7,0,z+side*8],[x+4,27+lift,z+side*4],1.077);
+     beam(crane,[x+4,27+lift,z+side*4],[x,38+lift,z],.64);
+     beam(steel,[x,38+lift,z],[x+31,27+lift,z+side*3],.144);
+     beam(crane,[x-16,27+lift,z+side*3],[x+31,27+lift,z+side*3],.83);
+     box(amber,[x+31,27+lift,z+side*3],[.84,.88,.812]);
+     beam(steel,[x-16,27+lift,z+side*3],[x-12,31+lift,z+side*3],.19);
+     box(amber,[x+13,26.47+lift,z+side*3],[2.38,.41,.51]);
     }
-    box(red,[x,38.5,z],[.83,.94,.84]);
-    box(black,[x-11,28,z],[9,5,7]);
-    box(glass,[x+6,25,z],[4.93,3.6,4.37]);
-    box(amber,[x+6,23.23,z],[4.98,.154,4.5]);
+    box(red,[x,38.5+lift,z],[.83,.94,.84]);
+    box(black,[x-11,28+lift,z],[9,5,7]);
+    box(glass,[x+6,25+lift,z],[4.93,3.6,4.37]);
+    box(amber,[x+6,23.23+lift,z],[4.98,.154,4.5]);
     for(const side of [-1,1]){
       box(steel,[x+11,1.16,z+side*11],[16.46,.5,.41]);
       box(amber,[x+18.4,1.5,z+side*11],[1.48,.21,.51]);

@@ -5,30 +5,70 @@ export function target(track,car){
 }
 const key=(track,car)=>'kestrel-drive-v1/'+track.id+'/'+car.id;
 const memory=new Map();
-function read(name){
+let denied=false;
+export const sessionOnly=()=>denied||memory.size>0;
+export function read(name){
  if(memory.has(name))return memory.get(name);
- try{return localStorage.getItem(name)}catch{return null}
+ try{return localStorage.getItem(name)}catch{denied=true;return null}
 }
-function save(name,value){
- // Denied storage or quota exhaustion shouldn't interrupt a drive.
- try{localStorage.setItem(name,value);memory.delete(name)}
- catch{memory.set(name,value)}
+export function save(name,value){
+ memory.set(name,value);
+ // Retry outstanding records as well as the current preference.
+ for(const [k,v] of memory){
+   try{localStorage.setItem(k,v);memory.delete(k);denied=false}catch{}
+ }
 }
 function parse(name){
  try{return JSON.parse(read(name))}catch{return null}
 }
 const time=v=>Number.isFinite(v)&&v>0?v:0;
-export function summary(track,car){
- const stats=parse(key(track,car));
+const modes=['drive','timed','cup','crash'];
+const validTimes=a=>Array.isArray(a)&&a.every(t=>time(t));
+function profile(track,car){
+ const data=parse(key(track,car));
  const old=[track.id==='alpine'?'kestrel-ring-v2':'kestrel-v1',track.id,car.id].join('-');
- return {laps:time(stats?.laps),best:time(stats?.best)||time(Number(read(old))),
-   last:time(stats?.last),medal:stats?.medal===true};
+ const records=Object.create(null);
+ if(data?.version===2&&data.records){
+   for(const [id,r] of Object.entries(data.records)){
+     if(time(r?.best)&&validTimes(r.splits)&&r.splits.length===3&&
+       r.splits[0]<r.splits[1]&&r.splits[1]<r.best&&r.splits[2]===r.best)records[id]=r;
+   }
+ }
+ return {version:2,records,laps:Number.isSafeInteger(data?.laps)?time(data.laps):0,
+   last:time(data?.last),medal:data?.medal===true,
+   legacy:time(data?.version===2?data.legacy:data?.best)||time(Number(read(old)))};
+}
+export function summary(track,car,settings){
+ const {records,laps,last,medal,legacy}=profile(track,car);
+ const best=settings?records[rules(track,car,settings)]?.best:
+   Object.values(records).reduce((a,r)=>!a||r.best<a?r.best:a,0);
+ return {laps,best:best||0,last,medal,legacy};
 }
 export const medals=(tracks,car)=>tracks.map(track=>summary(track,car).medal);
+export function nextCup(tracks,car){
+ const ratios=tracks.map(t=>{
+   const data=profile(t,car);
+   if(!data.medal)return Infinity;
+   const times=Object.entries(data.records).filter(([id])=>id.includes('/cup/')).map(([,r])=>r.best);
+   return times.length?Math.min(...times)/target(t,car):1;
+ });
+ return ratios.indexOf(Math.max(...ratios));
+}
 export function history(track,car){
  const list=parse(key(track,car)+'/history');
- return Array.isArray(list)?list:[];
+ return Array.isArray(list)?list.filter(r=>time(r?.at)&&modes.includes(r.mode)&&
+   Number.isFinite(r.duration)&&r.duration>=0&&Number.isSafeInteger(r.laps)&&r.laps>=0&&
+   r.settings&&typeof r.settings==='object'&&!Array.isArray(r.settings)&&validTimes(r.times)&&
+   (r.practice===undefined||Array.isArray(r.practice)&&r.practice.every(p=>typeof p?.reason==='string'&&time(p.time)))).slice(0,32):[];
 }
+// Each revision has fixed daylight, grip and weather. Keep comparisons within a class.
+function rules(t,c,p){
+ return [t.id,t.revision??1,c.id,p.mode??'drive',p.simulation?'sim':'arcade',
+   +!!p.manual,+(p.abs!==false),+(p.tc!==false),+(p.stability!==false),p.conditions??'default'].join('/');
+}
+// Metres along the centreline. The third split is the finish line.
+export const gates={alpine:[757,1466],mesa:[468,1125],harbour:[522,1130],verde:[1081,1926],
+ sakura:[1170,2075],marina:[1417,3040],quay:[684,1290]};
 
 // At 15 Hz, 1560 samples cover 104 seconds. Halve the sampling rate whenever
 // the buffer fills so even long drives include the start and the final frame.
@@ -69,27 +109,31 @@ function recorder(ghost){
      }
      write(view,count++*size,s,ghost);
    },
-   pack(s){
+   pack(s,recordId,end=duration){
      // The extra frame is reserved for the exact finish or exit time.
+     if(ghost&&count>1&&(count-1)*period>=end-1e-8)count--;
      write(view,count*size,s,ghost);
      const data=bytes.subarray(0,(count+1)*size);
      let str='';
      for(let i=0;i<data.length;i+=4096)str+=String.fromCharCode(...data.subarray(i,i+4096));
      const offset=Math.max(0,(s.trafficTime||0)-duration);
-     return JSON.stringify([duration,period,btoa(str),offset]);
+     return JSON.stringify([end,period,btoa(str),offset,recordId,count+1,2]);
    }
  };
 }
 const empty=()=>null;
-function player(track,packed,ghost){
+function player(track,packed,ghost,id,best){
  if(!packed)return empty;
  let duration,period,bytes,offset;
  try{
    const row=JSON.parse(packed);
    if(!time(row[0])||!time(row[1])||typeof row[2]!=='string'||row[2].length>43000)return empty;
    [duration,period]=row;
+   if(ghost&&(row[6]!==2||row[4]!==id||duration!==best||
+     (row[5]-2)*period>=duration||duration>(row[5]-1)*period+.02))return empty;
    offset=time(row[3]);
    bytes=Uint8Array.from(atob(row[2]),ch=>ch.charCodeAt(0));
+   if(ghost&&row[5]*7!==bytes.length)return empty;
  }catch{return empty}
  const size=ghost?7:20,count=bytes.length/size;
  if(!Number.isInteger(count)||count<2||count>capacity+1)return empty;
@@ -132,50 +176,104 @@ export const replay=(track,car)=>player(track,read(key(track,car)+'/replay'),fal
 export const hasReplay=(track,car)=>replay(track,car)!==empty;
 
 export function begin(track,car,settings={}){
- const id=key(track,car),stats=summary(track,car);
- const setup={};
- for(const [k,v] of Object.entries(settings)){
-   if(['boolean','number','string'].includes(typeof v))setup[k]=v;
+ const id=key(track,car),stats=profile(track,car);
+ const setup=Object.fromEntries(Object.entries(settings).filter(([,v])=>['number','string','boolean'].includes(typeof v)));
+ const mode=setup.mode??'drive';
+ const log={at:Date.now(),mode,settings:setup,duration:0,laps:0,best:0,last:0,times:[],practice:[]};
+ const session=recorder(false),length=track.length;
+ let playback,finished=false,current,ref,ghost,signature,reason,prior,peak,clock,splits,crossed,carry;
+ function restart(distance=0,elapsed=0){
+   signature=rules(track,car,settings);
+   ref=stats.records[signature];
+   ghost=player(track,ref?.ghost,true,signature+'/'+ref?.best,ref?.best);
+   reason=mode!==(settings.mode??'drive')?'Event changed':mode==='crash'?'Crash test':!modes.includes(mode)?'Playback':'';
+   prior=peak=distance;clock=elapsed;splits=[];crossed=false;
+   current=recorder(true);
  }
- const log={at:Date.now(),mode:setup.mode||'drive',settings:setup,
-   duration:0,laps:0,best:0,last:0,times:[]};
- const session=recorder(false);
- let current=recorder(true),bestGhost=player(track,read(id+'/ghost'),true);
- let playback,finished=false;
+ restart();
+ function invalidate(why){reason||=why}
  function checkpoint(s){
    save(id+'/replay',session.pack(s));
    log.duration=Math.round(session.duration*100)/100;
-   const rows=history(track,car).filter(row=>row?.at!==log.at);
+   const rows=history(track,car).filter(row=>row.at!==log.at);
    save(id+'/history',JSON.stringify([log,...rows].slice(0,32)));
  }
  return {
+   get reason(){return reason},
+   get missingGhost(){return !!ref&&ghost===empty},
+   invalidate,
    tick(s,dt){
-     if(finished||log.mode==='replay')return;
-     s.ghost=settings.ghost?bestGhost(s.time):null;
+     if(finished||mode==='replay')return;
+     if(rules(track,car,settings)!==signature)invalidate('Rules changed');
+     if(s.crashTest||s.playback)invalidate('Practice mode');
+     s.ghost=settings.ghost&&!reason?ghost(s.time):null;
      if(!s.started&&!session.duration&&Math.abs(s.speed)<.2)return;
+     if(!time(dt)||dt>.125||!Number.isFinite(s.distance+s.x+s.z+s.yaw+s.steer+s.speed)){
+       invalidate('Interrupted');return;
+     }
      session.tick(s,dt);
-     if(s.started)current.tick(s,dt);
+     if(!s.started){if(clock)invalidate('Reset');return}
+     current.tick(s,dt);
+     const d=s.distance,wrap=prior>length*.95&&d<length*.05;
+     const end=d+(wrap?length:0),advance=end-prior;
+     const segment=track.segments?.[s.nearest];
+     const along=d-segment?.distance;
+     if(!segment||along<-.01||along>segment.length+.01||
+        Math.hypot(s.x-segment.x-along*segment.dx,s.z-segment.z-along*segment.dz)>10||
+        !(length>0)||d<0||d>length||Math.abs(advance)>dt*100+2)invalidate('Missed checkpoint');
+     if(end<peak-5)invalidate('Wrong way');
+     if(crossed)invalidate('Missed finish');
+     const gate=gates[track.id]?.[splits.length];
+     if(!reason&&prior<gate&&end>=gate){
+       const t=clock+dt*(gate-prior)/advance;
+       const delta=ref?t-ref.splits[splits.length]:0;
+       splits.push(t);
+       s.notice='S'+splits.length+'  '+t.toFixed(2)+' s'+(ref?'  '+(delta>0?'+':'')+
+         delta.toFixed(2)+(delta>0?' BEHIND':delta<0?' AHEAD':' EVEN'):'');
+       s.noticeTime=2.5;
+     }
+     clock+=dt;peak=Math.max(peak,end);prior=d;
+     if(wrap){
+       if(advance<=0||s.speed<=0)invalidate('Wrong way');
+       crossed=true;carry=advance>0?dt*d/advance:0;
+     }
    },
    lap(result,s){
-     if(finished||!time(result)||!current.duration)return;
-     stats.laps++;log.laps++;
-     stats.last=log.last=result;
-     log.times.push(result);
-     if(log.times.length>32)log.times.shift();
-     if(!log.best||result<log.best)log.best=result;
-     if(log.mode==='cup'&&result<=target(track,car))stats.medal=true;
-     if(!stats.best||result<stats.best){
-       stats.best=result;
-       const packed=current.pack(s);
-       save(id+'/ghost',packed);
-       bestGhost=player(track,packed,true);
+     if(finished||mode==='replay'||!current.duration)return null;
+     if(!crossed||splits.length!==2||!s.started||s.distance!==prior||s.speed<=0)invalidate('Missed checkpoint');
+     if(rules(track,car,settings)!==signature)invalidate('Rules changed');
+     if(s.crashTest||s.playback)invalidate('Practice mode');
+     if(!time(result)||Math.abs(result-clock)>.001)invalidate('Invalid time');
+     const elapsed=reason?clock:result-carry;
+     const outcome={reason,time:elapsed,best:ref?.best||0,medal:false,pb:false};
+     if(reason){
+       log.practice=[...log.practice.slice(-31),{reason,time:elapsed}];
+     }else{
+       stats.laps++;log.laps++;
+       stats.last=log.last=elapsed;
+       log.times=[...log.times.slice(-31),elapsed];
+       if(!log.best||elapsed<log.best)log.best=elapsed;
+       if(mode==='cup'&&elapsed<=target(track,car)+1e-8){
+         outcome.medal=!stats.medal;stats.medal=true;
+       }
+       outcome.sectors=[splits[0],splits[1]-splits[0],elapsed-splits[1]];
+       if(!ref||elapsed<ref.best){
+         outcome.pb=true;outcome.best=elapsed;
+         stats.records[signature]={best:elapsed,splits:[...splits,elapsed],
+           ghost:current.pack(s,signature+'/'+elapsed,elapsed)};
+       }
+       // Commit the score and its ghost in one atomic localStorage replacement.
+       save(id,JSON.stringify(stats));
      }
-     save(id,JSON.stringify(stats));
      checkpoint(s);
-     current=recorder(true);
+     if(crossed){s.time=carry;restart(s.distance,carry)}
+     return outcome;
    },
    finish(s){
-     if(!finished&&session.duration>0)checkpoint(s);
+     if(!finished&&session.duration>0){
+       if(clock>.1)log.practice.push({reason:reason||'Interrupted',time:clock});
+       checkpoint(s);
+     }
      finished=true;
    },
    playback(elapsed){

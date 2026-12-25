@@ -16,6 +16,26 @@ const host=http.createServer((req,res)=>{
  const f=path.resolve(root,'.'+n);
  if(!f.startsWith(root+path.sep)||!fs.statSync(f,{throwIfNoEntry:false})?.isFile())return res.writeHead(404).end();
  res.setHeader('Content-Type',({'.js':'text/javascript','.json':'application/json'})[path.extname(n)]||'application/octet-stream');
+ if(task==='panels'&&n==='/render.js'){
+   // Expose diagnostic materials only in the isolated local test server.
+   res.end(fs.readFileSync(f,'utf8')+"\n"+`
+     const inspection={
+       solid:new T.MeshStandardMaterial({color:0xb6b8bf,roughness:.5}),
+       normal:new T.MeshNormalMaterial(),
+       wire:new T.MeshBasicMaterial({wireframe:true,color:0xfee8c9})
+     };
+     export function inspect(mode,low,angle){
+       direction.set(Math.sin(angle),.8,-Math.cos(angle)).normalize();
+       for(const mesh of body.children){
+         mesh.userData.stock??=mesh.material;
+         mesh.material=inspection[mode]??mesh.userData.stock;
+         detail(mesh,low);
+       }
+       renderer.render(scene,cam);
+     }
+   `);
+   return;
+ }
  fs.createReadStream(f).pipe(res);
 });
 await new Promise(resolve=>host.listen(0,'127.0.0.1',resolve));
@@ -89,7 +109,46 @@ try{
  const select=(id,car)=>page.evaluate(([i,n,m])=>window.pick(i,n,m),[id,venues[id],car]);
  const shot=async(name,f=0,v=0,garage=false,angle=.72,q=1)=>write(name,await page.evaluate(args=>window.snap(...args),[f,v,garage,angle,q]));
  const scores={};
- if(cal){
+ if(task==='panels'){
+   for(const car of cars){
+     await select('alpine',car);
+     for(const low of [false,true])for(const mode of ['solid','normal','wire','stock']){
+       for(const angle of [-.7,0,.7]){
+         const data=await page.evaluate(([mode,low,angle])=>{
+           window.snap(0,0,true,angle,1);
+           r.inspect(mode,low,angle);
+           return document.querySelector('#scene').toDataURL('image/jpeg',.97);
+         },[mode,low,angle]);
+         write([car,low?'low':'full',mode,angle].join('-'),data);
+       }
+     }
+     console.log('panel views',car);
+   }
+ }else if(task==='review'){
+   const sections={alpine:780,mesa:140,harbour:522,verde:1725,sakura:1775,marina:3040,quay:502};
+   for(const [id,distance] of Object.entries(sections)){
+     await select(id,'berlinetta');
+     const length=await page.evaluate(()=>track.length);
+     await shot(id+'-grid');
+     for(const range of [100,25,5])await shot(id+'-'+range,(distance-range)/length);
+     console.log('approach',id);
+   }
+   for(const [id,metres] of [['marina',0],['sakura',0],['sakura',248],['alpine',780],['harbour',522]]){
+     await select(id,'berlinetta');
+     for(const view of [0,1,2])for(const sign of [1,-1]){
+       for(let i=0;i<24;i++){
+         const frame=await page.evaluate(([start,view,sign,i])=>{
+           if(!i){s.cut=true;r.setQuality(1)}
+           window.pose((start+(i-12)*sign*.75)/track.length,sign*45);
+           r.draw(s,1/60,false,view);
+           return document.querySelector('#scene').toDataURL('image/jpeg',.96);
+         },[metres,view,sign,i]);
+         write([id,metres,view,sign,String(i).padStart(2,'0')].join('-'),frame);
+       }
+     }
+     console.log('motion',id,metres);
+   }
+ }else if(cal){
    for(const car of cars){
      await select('alpine',car);
      for(const [view,angle] of Object.entries({front:0,side:1.57,rear:Math.PI,hero:.73}))await shot(car+'-'+view,0,0,true,angle);

@@ -59,7 +59,7 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
     assert(groups.some(g=>g[0]==='livery'),'missing number panel');
   }
   if(model.startsWith('forged'))assert(total<14000,model+' wheel budget');
-  if(['alpine','verde','sakura','marina','quay'].includes(model))assert(total<400000,'course geometry budget');
+  if(['alpine','mesa','harbour','verde','sakura','marina','quay'].includes(model))assert(total<400000,'course geometry budget');
   console.log(model,total,'triangles, reduced index set',low);
 }
 

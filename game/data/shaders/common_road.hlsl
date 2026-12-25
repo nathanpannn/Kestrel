@@ -633,7 +633,7 @@ void road_apply_aaa_detail(
     // Crack groove wall tilt
     float3 crack_slope = float3(w.slope.x, 0.0f, w.slope.y);
     crack_slope -= geometric_normal * dot(crack_slope, geometric_normal);
-    normal = normalize(combined_normal - crack_slope);
+    normal = normalize(combined_normal - crack_slope * detail_fade);
 
     // 9. Occlusion & final height_map for puddles/rain
     float agg_ao = lerp(1.0f, det_ao, 0.80f * detail_fade);

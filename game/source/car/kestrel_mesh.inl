@@ -120,7 +120,7 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         }
         if(p.style&8) grain.apply(*mat,.32f,4.f,false);
         if(name.starts_with("ridge") || name.starts_with("foothill") || name=="limestone" || name=="plinth")
-            grain.apply(*mat,.63f,name.starts_with("ridge") ? .029f : .39f,true);
+            grain.apply(*mat,.49f,name.starts_with("ridge") ? .19f : .39f,true);
         if(name.starts_with("spruce") || name.starts_with("juniper"))
         {
             mat->SetProperty(MaterialProperty::SubsurfaceScattering,.29f);
@@ -129,7 +129,8 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
             mat->SetProperty(MaterialProperty::SubsurfaceColorG,1.f);
             mat->SetProperty(MaterialProperty::SubsurfaceColorB,.26f);
         }
-        if(name=="bark" || name=="basalt" || name=="limestone bank")
+        if(name=="bark" || name=="basalt" || name=="limestone bank" ||
+           name=="arch recess" || name=="sand drift" || name=="pine litter")
             grain.apply(*mat,.56f,.53f,true);
         if(name=="brick" || name=="shoulder" || name=="kerb" || name=="ice" || name=="zinc")
             grain.apply(*mat,name=="ice"?.18f:name=="zinc"?.12f:.32f,name=="brick"?.37f:1.38f,true);

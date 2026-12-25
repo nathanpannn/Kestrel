@@ -144,8 +144,11 @@ function powertrain(s,car,manual,v){
 // loads. Travel direction and body angle stay independent throughout a slide.
 export function step(s,track,car,keys,dt,options={}){
  const {simulation=false,abs=true,tc=true,stability=true,manual=false}=options;
- const gas=keys.has('gas'),brake=keys.has('brake'),hand=keys.has('hand');
- const input=Number(keys.has('right'))-Number(keys.has('left'));
+ const pad=keys.pad;
+ const gas=keys.has('gas')?1:pad?.gas||0,brake=keys.has('brake')?1:pad?.brake||0;
+ const hand=keys.has('hand')||!!pad?.hand;
+ const digital=Number(keys.has('right'))-Number(keys.has('left'));
+ const input=digital||pad?.steer||0;
  const v=Math.abs(s.speed);
  s.noticeTime-=dt;
  s.shiftTime=Math.max(0,s.shiftTime-dt);
@@ -158,19 +161,19 @@ export function step(s,track,car,keys,dt,options={}){
  const pace=track.segments[s.nearest].pace;
  const excess=!simulation&&s.speed>0&&!hand&&!brake?v-pace:-10;
  const assistBrake=clamp(excess*5,0,7.8);
- s.cornerAssist=assistBrake>0||gas&&excess>-2;
+ s.cornerAssist=assistBrake>0||!!gas&&excess>-2;
  s.braking=brake&&!s.reverse||hand||assistBrake>.5;
  const surface=s.ice?.54:1;
  const grip=car.grip*surface;
  const engine=powertrain(s,car,manual,v);
- const request=gas&&!brake?engine*clamp(-excess/2,0,1):0;
+ const request=gas&&!brake?gas*engine*clamp(-excess/2,0,1):0;
  const drivenGrip=grip*clamp(.73-Math.abs(s.lateralG)*.22,.36,.73);
  const wheelspin=clamp(request/drivenGrip-1,0,1);
  s.tcActive=tc&&wheelspin>0;
  const drive=Math.min(request,drivenGrip)*(tc?1:1-.26*wheelspin);
  const foot=brake&&!s.reverse;
  const fade=clamp(1-(s.brakeTemp-520)/800,.55,1);
- const brakeForce=foot?16*fade:assistBrake;
+ const brakeForce=foot?brake*16*fade:assistBrake;
  const lock=brakeForce>grip*1.1&&v>2;
  s.absActive=lock&&abs;
  const decel=Math.min(brakeForce,grip*1.1)*(lock&&!abs?.78:1);
@@ -179,7 +182,7 @@ export function step(s,track,car,keys,dt,options={}){
  const handForce=hand?(pulling?4.6:8.6)*surface:0;
  const friction=Math.max(decel,handForce);
  const drag=.16+.005*v+.44*v*v/car.mass+Math.abs(s.slip)*.027;
- const next=clamp(s.speed+(s.reverse?-3.95*surface:drive)*dt,-10,76);
+ const next=clamp(s.speed+(s.reverse?-3.95*brake*surface:drive)*dt,-10,76);
  s.speed=Math.sign(next)*Math.max(0,Math.abs(next)-(drag+friction)*dt);
  // Kinetic energy absorbed by the discs, with speed-dependent air cooling.
  s.brakeTemp=clamp(s.brakeTemp+dt*(friction*v*car.mass/18000
@@ -189,7 +192,7 @@ export function step(s,track,car,keys,dt,options={}){
  // speed. A sustained press reaches the tyre limit, including in hairpins.
  const counter=input*s.slip<0&&Math.abs(s.slip)>5;
  const rate=counter?23:input===0?18:simulation?9:12;
- s.input=approach(s.input,input,rate,dt);
+ s.input=approach(s.input,input,rate*(digital?keys.keyRate||1:1),dt);
  const latLimit=grip*(simulation?1:1.34)*(lock&&!abs?.24:1)
    *(1-(simulation?.5:.22)*decel/(grip*1.1));
  const angle=Math.min(.58,Math.atan(1.13*car.wheelbase*latLimit/Math.max(v*v,1)));

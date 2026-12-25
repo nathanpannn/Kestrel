@@ -43,12 +43,19 @@ function berlinetta(type='berlinetta'){
    const n=unit([s,.237,(width(z-.001)-width(z+.001))*500]);
    for(let j=0;j<3;j++)group.v[k+3+j]=n[j];
  };
+ // End the side and hood at the same section. The remaining nose is
+ // generated from the actual boundaries of the three fascia bands below.
  const deckTop=paint.v.length;
- grid(paint,54,94,(u,t)=>deckPoint(-cos(PI*u),mix(-2.105,2.101,t)),Y);
+ grid(paint,54,94,(u,t)=>deckPoint(-cos(PI*u),mix(-2.105,1.86,t)),Y);
  for(let j=0;j<=94;j++)for(const side of sides)
-   shoulderNormal(paint,deckTop+8*(j*55+(side<0?0:54)),side,mix(-2.105,2.101,j/94));
+   shoulderNormal(paint,deckTop+8*(j*55+(side<0?0:54)),side,mix(-2.105,1.86,j/94));
  // Each stripe follows the hood rather than intersecting it at a fixed height.
- const stripe=(part,x0,x1,z0,z1)=>grid(part,5,18,(u,v)=>add(deckPoint(mix(x0,x1,u),mix(z0,z1,v)),[0,.004,0]),Y);
+ const nose=(x,y,d=0)=>[x,y,2.137-.193*pow(abs(x)/.929,3)-.016*pow((y+.17)/.24,2)+d];
+ const bonnet=(u,t)=>lerp(deckPoint(u,1.86),nose(.808*u,-.012),t);
+ const stripe=(part,x0,x1,z0,z1)=>grid(part,5,18,(u,v)=>{
+   const a=mix(x0,x1,u),z=mix(z0,z1,v);
+   return add(z<=1.86?deckPoint(a,z):bonnet(a,(z-1.86)/.277),[0,.004,0]);
+ },Y);
  if(shooting){
    for(const s of sides)stripe(creamStripe,s*.509,s*.528,1.243,2.088);
  }else if(swift){
@@ -68,7 +75,7 @@ function berlinetta(type='berlinetta'){
  // Seal the underside away from the moving tire envelopes.
  box(dark,[0,-.285,0],[1.31,.242,3.87]);
  for(const s of sides){
-   for(const pair of [[-2.105,-1.722],[-1.722,-.928],[-.928,.928],[.928,1.722],[1.722,2.101]]){
+   for(const pair of [[-2.105,-1.722],[-1.722,-.928],[-.928,.928],[.928,1.722],[1.722,1.86]]){
     const [a,b]=pair;
     const n=b-a>1?48:32,start=paint.v.length;
     grid(paint,n,13,(u,v)=>spine(s,mix(a,b,u),v),mul(X,s));
@@ -404,17 +411,22 @@ function berlinetta(type='berlinetta'){
    }
  }
  // Front fascia, air intakes, projector lenses and the lower splitter.
- const nose=(x,y,d=0)=>[x,y,2.137-.193*pow(abs(x)/.929,3)-.016*pow((y+.17)/.24,2)+d];
- across(paint,nose,-.082,-.012,.871,.808);
- across(piano,nose,-.299,-.079,.832,.881);
- across(trim,nose,-.374,-.288,.819,.817,.011);
- across(dark,nose,-.366,-.049,.818,.855,-.058);
- for(const s of sides)grid(trim,8,4,(u,v)=>lerp(
-   nose(s*.819,mix(-.366,-.259,v),.012),
-   spine(s,1.846,1-.29*v),u),[s,0,1]);
+ // The inlet and splitter are intentionally recessed between the lamps.
+ // Adjacent bands share a complete row, including their end vertices.
+ const bands=[[trim,-.374,-.299,.819,.832],[piano,-.299,-.082,.832,.871],[paint,-.082,-.012,.871,.808]];
+ for(const band of bands)across(band[0],nose,...band.slice(1));
+ grid(paint,54,6,(u,v)=>bonnet(-cos(PI*u),v),Y);
  for(const s of sides){
-  grid(paint,16,5,(u,v)=>lerp(nose(s*.822*u,-.016),deckPoint(s*u,1.905),v),Y);
-  grid(paint,12,9,(u,v)=>lerp(nose(s*mix(.817,.844,v),mix(-.318,-.042,v)),spine(s,1.86,1-.8*v),u),[s,0,1]);
+  for(const [material,y0,y1,w0,w1] of bands){
+    const edge=v=>nose(s*mix(w0,w1,v),mix(y0,y1,v));
+    const a=material===trim?1:material===piano?10/13:2/13;
+    const b=material===trim?10/13:material===piano?2/13:0;
+    grid(material===trim?trim:paint,10,5,(u,v)=>{
+      const p=lerp(edge(v),spine(s,1.86,mix(a,b,v)),u);
+      p[0]+=s*.014*sin(PI*u)*sat((-.012-p[1])/.07);
+      return p;
+    },[s,0,1]);
+  }
   // LED housings deliberately differ in aperture, optic count and brow.
   const projector=(x,y,r)=>{
     const a=nose(s*x,y,.024);

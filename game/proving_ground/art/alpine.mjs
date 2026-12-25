@@ -35,7 +35,9 @@ export function ridges({name,m}){
      const a=tau*i/N,t=j/H,h=(at(i,j)[1]+at(i+1,j+1)[1])*.5;
      const line=(alpine?148:163)+9*sin(a*14)+5*cos(a*31);
      const band=t+.13*sin(a*7+phase)+.038*cos(a*43+3*t);
-     const shade=(alpine||sakura)&&h>line?4:(alpine||sakura)&&h>.83*line?3:band>.64?2:band>.24?1:0;
+     // Shelves retain snow below the snowline. Steep outcrops stay exposed.
+     const slope=Math.abs(normals[i][j][1]);
+     const shade=alpine&&slope<.49?2:(alpine||sakura)&&h>line+(alpine?44*(.73-slope):0)?4:(alpine||sakura)&&h>.83*line?3:band>.64?2:band>.24?1:0;
      const g=rocks[shade],map=maps[shade];
      const vertex=(u,v)=>{
        const k=(u%N)*(H+1)+v;
@@ -107,9 +109,9 @@ export function alpinePark(ctx){
    const root=at(0);
    if(ctx.reserved(root[0],root[2],w))continue;
    pipe(trunk,at(-.2),at(h*.88),.23,.07,5);
-   const tiers=5+i%3,N=r<441?9:6,base=i%4===0?.184:.1;
+   const tiers=5+i%3,N=r<441?9:6,base=.154+.069*sin(i*1.72);
    for(let j=0;j<tiers;j++){
-     const t=j/(tiers-1),lift=h*(base+(.78-base)*t),width=w*(1-.73*t);
+     const t=j/(tiers-1),lift=h*(base+(.78-base)*t),width=w*(1-.73*t)*(1+.12*cos(i*3+j*2));
      const pts=Array.from({length:N},(_,k)=>{
        const theta=tau*k/N+.76*j+a;
        const size=width*rand(.84,1.21);

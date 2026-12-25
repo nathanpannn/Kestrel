@@ -14,6 +14,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "world/components/physics.h"
 #include "world/world.h"
 #include "car/car.h"
+#include "car/kestrel_session.h"
 #include "car/car_physics.h"
 #include "car/car_simulation.h"
 #include "world/components/render.h"
@@ -250,6 +251,8 @@ string Sequencer::DriveCommand(const string& action, const string& name, optiona
 
         Engine::SetFlag(EngineMode::Paused, true);
         d.take.actors.Begin(car);
+        kestrel::session.invalidate("Replay");
+        kestrel::session.reviewing=true;
         d.reviewing = true;
         d.view = drive_take::View::Timeline;
         d.last = -1;
@@ -385,6 +388,7 @@ void Sequencer::LeaveDrive()
     if (!d.reviewing) return;
     if (m_render_status.active) StopRender();
     Save();
+    kestrel::session.reviewing=false;
     d.reviewing = false;
     m_playing = false;
     RestoreTracks();
@@ -429,6 +433,7 @@ void Sequencer::OnWorldUnloading()
     }
     m_drive->take.actors.End();
     m_drive->camera = m_drive->player = m_drive->driver = 0;
+    kestrel::session.reviewing=false;
     m_drive->recording = m_drive->reviewing = false;
 }
 

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget,renderProfile} from './budget.js?v=1.3.0';
+import {FrameBudget,renderProfile} from './budget.js?v=1.4.0';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -103,7 +103,7 @@ const [grain,normals]=noiseMaps();
 // The atlas is shared across all venues and loaded only when needed.
 let foliage,loading;
 async function canopyTexture(){
- const res=await fetch('./assets/foliage.bin?v=1.3.0');
+ const res=await fetch('./assets/foliage.bin?v=1.4.0');
  if(!res.ok)throw Error('Missing foliage');
  const data=await inflate(res);
  if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
@@ -119,7 +119,7 @@ async function canopyTexture(){
 }
 let decals,decalLoad;
 async function markings(){
- const res=await fetch('./assets/decals.bin?v=1.3.0');
+ const res=await fetch('./assets/decals.bin?v=1.4.0');
  if(!res.ok)throw Error('Missing decal atlas');
  const rgba=new Uint8Array(await inflate(res));
  if(rgba.length!==4194304)throw Error('Incomplete decal atlas');
@@ -253,7 +253,7 @@ async function inflate(res){
  return buf;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=1.3.0');
+ const res=await fetch('./assets/'+id+'.bin?v=1.4.0');
  if(!res.ok)throw Error('Missing '+id);
  const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);
@@ -879,7 +879,9 @@ function cull(x,z){
    mesh.visible=!!far||kind==='skywheel'||d2<(limitDist+r+(mesh.visible?9:0))**2;
    if(!mesh.visible)continue;
    mesh.castShadow=caster&&d2<(shadowExtent*1.56+r)**2;
-   if(lod)detail(mesh,!high&&(far||d2>(r+74-load*8+(mesh.userData.coarse?-6:6))**2));
+   // Stagger foliage tiles deterministically without moving the far limit.
+   const stagger=kind==='trees'||kind==='canopy'?7*Math.sin(c.x*.31+c.z*.71):0;
+   if(lod)detail(mesh,!high&&(far||d2>(r+74+stagger-load*8+(mesh.userData.coarse?-6:6))**2));
  }
 }
 function resize(){
@@ -973,7 +975,7 @@ export function draw(s,dt,inGarage,camIndex){
  else if(cut)vehicleDetail();
  if(change)lightingMode();
  elapsed+=dt;shadowAge+=dt;
- windTime.value=elapsed;windStrength.value=profile.effects?1:0;
+ windTime.value=elapsed;windStrength.value=profile.effects&&!stable?1:0;
  const {yaw,speed,steer}=s;
  car.position.set(garage?0:s.x,0,garage?0:-s.z);
  car.rotation.y=garage?0:-yaw;

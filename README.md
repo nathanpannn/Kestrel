@@ -2,13 +2,23 @@
 
 Drive four original cars across seven circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the Swift 1.6.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.3.0/Kestrel-v1.3.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.3.0/Kestrel-v1.3.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.4.0/Kestrel-v1.4.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.4.0/Kestrel-v1.4.0-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
 
-## Inside v1.3.0
+## Inside v1.4.0
 
-Take a lap past Sakura's lantern walk or race from the gold promenade to the yacht club under Marina's floodlights. The [circuit guide](VISUALS.md) maps 28 stretches of trackside scenery. The [comparison gallery](screenshots/v130/README.md) includes matched drives, Windows and mobile views, performance measurements and lighting tests.
+The [v1.4.0 comparison views](screenshots/v140/README.md) show how the road repair patches now cover their full footprint. The four cars have revised front corners, and all seven venues have new roadside details. Look for crane silhouettes at Port Azure, wet concrete and tyre fenders at the breakwater, and exposed rock between snow shelves on Alpine Ring.
+
+A scored lap needs two ordered sector gates and a forward finish under the same rules. A reset, wrong-way shortcut or assist change ends eligibility. Crash tests and replay cannot award medals. Previous unclassified times appear as legacy records. A missing ghost can be replaced by setting a new best. **Session only** means progress has not reached local storage.
+
+Finish a Cup lap to see the gap to target and your next event. On Windows, use **R** to retry, **Enter** for the suggested event or **F2** for the garage. After all seven wins, the suggestion is the circuit with the smallest percentage margin. On web and Android use the result buttons. The garage remembers your last selection.
+
+For controller calibration and high-contrast timing, press **C** inside Windows Setup or open **Car & controls** on web and Android. A standard gamepad uses the left stick, right trigger for gas, left trigger for braking and the east button for the handbrake. Keyboard steering has its own setting. Disconnecting a controller pauses the drive.
+
+## Studio and circuit guide
+
+Take a lap past Sakura's lantern walk or race from the gold promenade to the yacht club under Marina's floodlights. The [circuit guide](VISUALS.md) maps 28 stretches of trackside scenery. The [v1.3.0 comparison gallery](screenshots/v130/README.md) includes matched drives, Windows and mobile views, performance measurements and lighting tests.
 
 The garage now has a separate studio with a satin floor and soft lighting. Try the new rims, look for the individual car numbers and compare the finishes under the same lights. Press **Q** for another angle, **L** to show reference materials and **F6** for an unobstructed view. Use **Z** for a steadier camera.
 
@@ -32,7 +42,7 @@ Open **Setup** in the garage to change handling, automatic or manual gears, ABS,
 | Ghost and replays | Set a best lap to race a ghost. F4 controls Drive Replay recording. | Your last drive is recorded automatically. Return to the garage, then open Setup → Sessions → Replay. Reuse prior setups from the last 32 sessions per car and circuit. |
 | Gearbox | Hold Left Shift for the clutch when starting in manual. Use Page Up and Page Down to shift. | Assisted clutch and reverse, with Page Up and Page Down or on-screen + and − buttons. |
 | Rendering and physics | DirectX 12, optional ray tracing, PhysX, weather, wear and damage. | WebGL 2, mobile lighting and a lighter tyre and braking model. |
-| Storage | Keep the progress and ghost text files with the game when moving an installation. | Browser or Android app storage. The APK includes the full site for offline play. |
+| Storage | Keep kestrel-active.txt and both generations of progress and ghost text files with the game when moving an installation. | Browser or Android app storage. The APK includes the full site for offline play. |
 
 Records stay on the current device and installation. If local storage is blocked or full, changes may only last until the game closes. The Cup is a solo time challenge. The traffic on Alpine Ring is separate from Cup scoring.
 
@@ -40,7 +50,7 @@ Records stay on the current device and installation. If local storage is blocked
 
 ## Windows
 
-Download **Kestrel-v1.3.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.4.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -66,7 +76,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.3.0/Kestrel-v1.3.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.4.0/Kestrel-v1.4.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All four cars and seven circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
@@ -154,7 +164,7 @@ This repository contains a game overlay on [SpartanEngine at 080ede9](https://gi
 
 On Windows with Git, PowerShell 7.3+, Node.js 20+, MSVC x64 Desktop development with C++ and a Windows SDK, run `pwsh -File Build.ps1`. It checks out the pinned engine under `build/SpartanEngine`, copies the game overlay, bakes the meshes, checks the track barriers, generates the DirectX 12 project and creates a Windows release in `dist/`. Use a fresh output folder when rebuilding.
 
-To serve the phone edition locally, use `python -m http.server 8000 --directory docs` and open http://localhost:8000. The web assets are already baked. Run `npm ci --ignore-scripts` to install the build-only meshoptimizer dependency. After editing the PC meshes, run `node --max-old-space-size=4096 web/bake.mjs build/SpartanEngine` to regenerate them. Three.js 0.170.0 is included locally. Run `node web/test.mjs` to exercise driving, lap completion and guardrail containment across all circuits. Run `node web/handling.test.mjs` and `node web/session.test.mjs` for steering, drift, assist, ghost and Cup tests. Run `node web/performance.test.mjs` and `node web/render-profile.test.mjs` for asset, thermal and frame-time checks.
+To serve the phone edition locally, use `python -m http.server 8000 --directory docs` and open http://localhost:8000. The web assets are already baked. Run `npm ci --ignore-scripts` to install the build-only meshoptimizer dependency. After editing the PC meshes, run `node --max-old-space-size=4096 web/bake.mjs build/SpartanEngine` to regenerate them. Three.js 0.170.0 is included locally. Run `node game/proving_ground/check_patches.mjs` to validate road geometry. Run `node web/test.mjs` to exercise driving, lap completion and guardrail containment across all circuits. Run `node web/handling.test.mjs` and `node web/session.test.mjs` for steering, drift, assist, ghost and Cup tests. Run `node web/performance.test.mjs` and `node web/render-profile.test.mjs` for asset, thermal and frame-time checks.
 
 ## Credits
 

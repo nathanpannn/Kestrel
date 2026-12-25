@@ -9,8 +9,21 @@ const child=spawn_engine(path.join(engine_root,'spartan_d3d12.exe'),engine_root,
   '--headless','--kestrel-menu','--headless-size=1920x1080','--mcp-control','--mcp-port='+port,'--no-steam','--proving-ground','-game','--world','worlds/kestrel.world']);
 const client=new EngineClient({host,port,timeout_ms:30000});
 const call=(op,args={})=>client.command(op,args,op==='screenshot_take'?90000:30000);
-const name='visual_'+Date.now();
+const preset=process.argv.includes('--quality')?'quality':'performance';
+const name='visual_140_'+preset+'_'+Date.now();
+const metadata={preset,build:process.env.KESTREL_BUILD,driver:process.env.KESTREL_DRIVER,
+ gpu:process.env.KESTREL_GPU,output:[1920,1080],captures:[]};
 const capture=async(label)=>{
+  const profile=await call('profiler_snapshot');
+  const car=await call('vehicle_get');
+  const settings={};
+  for(const name of ['resolution_scale','rt_half_res','ssao_half_res','ray_traced_reflections',
+    'ray_traced_local_shadows','ray_traced_gi','motion_blur','bloom','antialiasing_upsampling','grade.exposure']){
+    const value=await call('cvar_get',{name:'r.'+name});
+    settings[name]=value.value??null;
+  }
+  metadata.captures.push({label,settings,car,profile});
+  await fs.writeFile(path.join(engine_root,name+'.json'),JSON.stringify(metadata,null,2));
   const r=await call('screenshot_take',{path:name+'_'+label+'.png'});
   console.log('view',r.path??r.error);
   if (!r.ok) throw Error(String(r.error));
@@ -45,7 +58,7 @@ try{
     ready=(stats.shaders_compiling+stats.pipelines_compiling===0)?ready+1:0;
   }
   if(ready<4) throw Error('Renderer warm-up timed out');
-  await capture('menu130');
+  await capture('menu140');
   const press=async(keys,duration=.12,ms=720)=>{
     const result=await call('input_inject',{keys,duration});
     if(!result.ok)throw Error(result.error); await wait(ms);
@@ -61,6 +74,11 @@ try{
       await wait(500)
     }
     await wait(2000);
+    const scale=await call('cvar_get',{name:'r.resolution_scale'});
+    if(!scale.ok)throw Error('Missing internal resolution');
+    if((Number(scale.value)>=.99)!==(preset==='quality'))await press(['F5'],.15,2500);
+    const actual=await call('cvar_get',{name:'r.resolution_scale'});
+    if(Math.abs(Number(actual.value)-(preset==='quality'?1:.67))>.01)throw Error('Unexpected resolution scale');
   };
   if(process.argv.includes('--marina')){
     // Isolate the night venue, with the same Vela R and three identical starts.
@@ -103,13 +121,14 @@ try{
       if(id==='marina'){await press(['F2']);for(let j=0;j<3;j++)await press(['W'],.12,460)}
     }
   }else if(process.argv.includes('--laps')){
-    await press(['L']);await capture('reference130');await press(['L']);
-    await press(['F6']);await capture('hero130');await press(['F6']);
+    await press(['L']);await capture('reference140');await press(['L']);
+    await press(['F6']);await capture('hero140');await press(['F6']);
     for(const id of ['alpine','mesa','harbour','verde','sakura','marina','quay']){
       if(id!=='alpine'){await press(['F2'],.12,1000);await press(['S'])}
       if(id==='marina'){await press(['A'],.12,1060);await press(['A'],.12,1060)}
       if(id==='quay')await press(['D'],.12,1060);
       await enter();
+      await capture('grid-'+id);
       const values=[];
       await press(['W'],5,700);
       for(let n=0;n<10;n++){
@@ -121,16 +140,16 @@ try{
       await wait(1100)
     }
   }else{
-    await press(['L']); await capture('reference130');
-    await press(['Q']);await press(['F6']);await capture('side130');await press(['F6']);
-    await press(['A'],.12,1150);await press(['Q']);await capture('swift130');
-    await press(['Tab']);await capture('setup130');await press(['Tab']);
+    await press(['L']); await capture('reference140');
+    await press(['Q']);await press(['F6']);await capture('side140');await press(['F6']);
+    await press(['A'],.12,1150);await press(['Q']);await capture('swift140');
+    await press(['Tab']);await capture('setup140');await press(['Tab']);
     await enter();await stats('alpine');
-    await press(['W'],4.2,3150);await capture('power130');
+    await press(['W'],4.2,3150);await capture('power140');
     const v=await call('vehicle_get');console.log('move',v.speed_kmh,v.position);
     if(!v.ok||v.speed_kmh<9)throw Error(v.error||'No acceleration');
-    await press(['Q']);await press(['W','D','Space'],.92,470);await capture('high130');
-    await wait(500);await press(['F2'],.13,1500);await capture('return130');
+    await press(['Q']);await press(['W','D','Space'],.92,470);await capture('high140');
+    await wait(500);await press(['F2'],.13,1500);await capture('return140');
   }
   console.log('Windows driving OK');
 } finally {

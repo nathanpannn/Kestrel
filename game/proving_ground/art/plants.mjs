@@ -76,7 +76,8 @@ export function nursery(ctx){
        const d=h*rand(.102,.22);
        const end=add(tip,radial(t,d,h*rand(.125,pine?.178:.29)));
        const normal=radial(t,.62,.72);
-       spray(group,pink?0:1,start,end,radial(t+1.57,breadth,h*rand(-.09,.09)),normal,k%2===0);
+       const leaves=pink&&k===1&&j%2===0;
+       spray(leaves?foliage[2]:group,pink&&!leaves?0:1,start,end,radial(t+1.57,breadth*(pink?.87:1),h*rand(-.09,.09)),normal,k%2===0);
        if(close&&k===0){
          const knot=lerp(start,end,.48);
          pipe(wood,start,knot,.054,.014,3);
