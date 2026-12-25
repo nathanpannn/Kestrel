@@ -1,0 +1,49 @@
+param([Parameter(Mandatory)][string]$EnginePath,[Parameter(Mandatory)][string]$Destination,[switch]$StageOnly)
+$ErrorActionPreference='Stop'
+$source=Split-Path -Parent $PSScriptRoot
+$target=Join-Path $Destination 'Kestrel'
+if(Test-Path -LiteralPath $target){throw 'Choose a fresh output directory.'}
+$null=New-Item -ItemType Directory -Force -Path $target
+function Copy-KestrelFile([string]$from,[string]$to){
+    $full=Join-Path $target $to
+    $null=New-Item -ItemType Directory -Force -Path (Split-Path -Parent $full)
+    Copy-Item -LiteralPath $from -Destination $full
+}
+Copy-KestrelFile "$EnginePath/spartan_d3d12.exe" 'Kestrel.exe'
+foreach($item in 'game.xml','START HERE.txt'){Copy-KestrelFile "$PSScriptRoot/$item" $item}
+foreach($item in 'CREDITS.md','license.md','license_faq.md'){Copy-KestrelFile "$source/$item" $item}
+Copy-Item -LiteralPath "$source/notices" -Recurse -Destination "$target/notices"
+foreach($folder in 'data','resources/kestrel') {
+    Get-ChildItem -LiteralPath "$EnginePath/$folder" -Recurse -File | Where-Object {
+        $_.Name -notlike 'Calibri*' -and $_.Extension -notin '.pdb','.log','.bak','.tmp'
+    } | ForEach-Object {
+        Copy-KestrelFile $_.FullName ([System.IO.Path]::GetRelativePath($EnginePath,$_.FullName))
+    }
+}
+foreach($item in 'kestrel','kestrel_mesa','kestrel_harbour'){
+    Copy-KestrelFile "$EnginePath/worlds/$item.world" "worlds/$item.world"
+}
+foreach($item in 'dxcompiler.dll','libxess.dll','nvngx_dlss.dll','amd_fidelityfx_dx12.dll','amd_fidelityfx_loader_dx12.dll','amd_fidelityfx_upscaler_dx12.dll','d3d12/D3D12Core.dll'){
+    Copy-KestrelFile "$EnginePath/third_party/$item" "third_party/$item"
+}
+Copy-KestrelFile "$EnginePath/third_party/libraries/dxil.dll" 'third_party/dxil.dll'
+foreach($model in 'alpine','mesa','harbour','berlinetta','meridian','vela','forged','touring'){
+    if(!(Test-Path "$target/resources/kestrel/meshes/$model.ksm")){throw "Missing mesh $model"}
+}
+Add-Type -AssemblyName System.Drawing
+$card=[System.Drawing.Bitmap]::new(1280,720)
+$draw=[System.Drawing.Graphics]::FromImage($card)
+$draw.Clear([System.Drawing.Color]::FromArgb(9,14,21))
+$draw.TextRenderingHint='AntiAliasGridFit'
+$draw.DrawString('///', [System.Drawing.Font]::new('Arial',[single]61,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::OrangeRed,95,209)
+$draw.DrawString('K E S T R E L', [System.Drawing.Font]::new('Arial',[single]56,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::White,183,214)
+$draw.DrawString('M O T O R S P O R T     /     1.0.0', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
+$draw.DrawString('Spartan Engine     |     NVIDIA® DLSS     ·     NVIDIA® NGX     ·     NVIDIA® Real-Time Denoisers', [System.Drawing.Font]::new('Arial',[single]15),[System.Drawing.Brushes]::LightGray,107,480)
+$card.Save("$target/data/textures/loading.bmp",[System.Drawing.Imaging.ImageFormat]::Bmp)
+$draw.Dispose()
+$card.Dispose()
+if(!$StageOnly){
+    $zip=Join-Path $Destination 'Kestrel-v1.0.0-Windows-x64.zip'
+    [IO.Compression.ZipFile]::CreateFromDirectory($target,$zip,[IO.Compression.CompressionLevel]::Optimal,$true)
+    Get-FileHash -Algorithm SHA256 -LiteralPath $zip
+}

@@ -1,0 +1,40 @@
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.0.0
+
+Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
+Keep data, resources, worlds, third_party and game.xml beside the executable.
+Shader compilation takes longer on first launch. No Steam login is required.
+
+Use a recent 64-bit Windows 10 or 11 PC, an AVX2 processor, a DirectX 12
+graphics card and a current graphics driver. Ray tracing requires compatible
+hardware. Performance and memory usage depend on the PC and circuit.
+
+GARAGE
+A / D or Left / Right    Select a car
+W / S or Up / Down       Select a circuit
+Enter                    Start drive
+
+DRIVING
+W / S       Accelerate / brake. Stop, release and press S again to reverse.
+A / D       Steer. The arrow keys work too.
+Space       Handbrake
+R           Reset and repair
+F2          Return to the garage
+F3          Telemetry
+F5          Performance / Quality
+F6          Toggle instruments
+V / C       Change camera / recenter
+Y / T       Change weather / time of day
+G           Alpine Ring modes
+Alt + F4    Quit
+
+For the first Alpine Ring hairpin, start braking before the turn. Try
+55-60 km/h on dry asphalt. Cross the start line to begin a timed lap.
+
+CREDITS
+Kestrel is a modified game built with Spartan Engine by Panos Karabelas.
+Graphics technology includes NVIDIA® DLSS, NVIDIA® NGX, NVIDIA® Real-Time
+Denoisers, NVIDIA® PhysX®, Intel® XeSS and AMD FidelityFX™.
+Read CREDITS.md, license.md and the notices folder for acknowledgments
+and terms for the components.
+
+https://github.com/nathanpannn/Kestrel

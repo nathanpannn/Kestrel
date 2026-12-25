@@ -1,0 +1,14 @@
+<Material>
+ <thickness>0</thickness>
+ <normal>0</normal>
+ <is_road_paint>0</is_road_paint>
+ <metalness>0</metalness>
+ <emissive_from_albedo>0</emissive_from_albedo>
+ <color_r>0.113</color_r>
+ <color_g>0.098</color_g>
+ <color_b>0.073</color_b>
+ <color_a>1</color_a>
+ <roughness>0.95</roughness>
+ <terrain_blend>0</terrain_blend>
+ <is_road_surface>0</is_road_surface>
+</Material>

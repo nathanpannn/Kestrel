@@ -1,0 +1,197 @@
+// Original baked geometry from proving_ground/art. KSM1 uses little-endian
+// floats in metres, RGB in linear space, uint32 triangle indices per group.
+#include "kestrel_materials.inl"
+struct Piece
+{
+    char name[32];
+    uint32_t style,vertices,indices,range;
+    float x,y,z,r,g,b,roughness,metalness,emission;
+};
+static_assert(sizeof(Piece)==84);
+static bool mount(Entity* parent,const char* path,bool moving)
+{
+    std::ifstream file(path,std::ios::binary);
+    uint32_t magic=0,count=0;
+    auto get=[&](void* into,size_t n){return bool(file.read(static_cast<char*>(into),n));};
+    if(!get(&magic,4) || magic!=0x314d534b || !get(&count,4) || !count || count>1024) return false;
+    std::vector<Piece> pieces(count);
+    struct Vertex { float x,y,z,nx,ny,nz,u,v; };
+    auto mesh=std::make_shared<Mesh>();
+    mesh->SetObjectName(std::string("kestrel geometry ")+std::to_string(parent->GetObjectId()));
+    mesh->SetDynamic(true);
+    mesh->SetFlag(static_cast<uint32_t>(MeshFlags::PostProcessSkipCache),true);
+    mesh->SetFlag(static_cast<uint32_t>(MeshFlags::PostProcessMeshletsScan),true);
+    mesh->ReserveSubMeshes(count);
+    size_t budget=160*1024*1024;
+    for(uint32_t i=0;i<count;++i)
+    {
+        Piece& p=pieces[i];
+        if(!get(&p,sizeof(p)) || p.name[31] || !p.vertices || !p.indices || p.indices%3) return false;
+        const size_t bytes=sizeof(Vertex)*p.vertices+sizeof(uint32_t)*p.indices;
+        if(bytes>budget) return false;
+        budget-=bytes;
+        std::vector<Vertex> raw(p.vertices);
+        std::vector<uint32_t> indices(p.indices);
+        if(!get(raw.data(),sizeof(Vertex)*p.vertices) || !get(indices.data(),sizeof(uint32_t)*p.indices)) return false;
+        for(auto index:indices) if(index>=p.vertices) return false;
+        std::vector<RHI_Vertex_PosTexNorTan> vertices;
+        vertices.reserve(raw.size());
+        for(auto& v:raw)
+        {
+            Vector3 n(v.nx,v.ny,v.nz);
+            if(!n.IsFinite() || !std::isfinite(v.x+v.y+v.z+v.u+v.v) || n.LengthSquared()<.5f) return false;
+            Vector3 t=Vector3::Cross(std::abs(n.y)>.96f ? Vector3::Forward : Vector3::Up,n).Normalized();
+            vertices.emplace_back(Vector3(v.x,v.y,v.z),math::Vector2(v.u,v.v),n,t);
+        }
+        mesh->AddGeometry(vertices,indices,i);
+    }
+    mesh->CreateGpuBuffers();
+    SurfaceGrain grain;
+    for(uint32_t i=0;i<count;++i)
+    {
+        const Piece& p=pieces[i];
+        Entity* e=node(parent,p.name,{p.x,p.y,p.z});
+        auto mat=std::make_shared<Material>();
+        mat->SetObjectName(std::string("ks_")+std::to_string(e->GetObjectId()));
+        mat->SetPersistent(false);
+        Color color(p.r,p.g,p.b,1);
+        if(p.style&1) mat->ApplyPaintPreset(MaterialPaintPreset::Metallic,color,false);
+        else if(p.style&2) mat->ApplySurfacePreset(MaterialSurfacePreset::GlassClear,false);
+        else
+        {
+            if(p.style&4) mat->ApplySurfacePreset(MaterialSurfacePreset::CarbonFiber,false);
+            if(p.style&8) mat->ApplySurfacePreset(MaterialSurfacePreset::RubberTire,false);
+            mat->SetColor(color);
+        }
+        mat->SetProperty(MaterialProperty::Roughness,p.roughness);
+        mat->SetProperty(MaterialProperty::Metalness,p.metalness);
+        if(p.emission>0) mat->SetProperty(MaterialProperty::EmissiveFromAlbedo,p.emission);
+        if(p.style&16) mat->SetProperty(MaterialProperty::IsRoadPaint,1.f);
+        if(p.style&32) mat->SetProperty(MaterialProperty::IsRoadSurface,1.f);
+        const std::string_view name(p.name);
+        if(p.style&1)
+        {
+            // The dielectric clear layer uses the renderer's Fresnel term over the metallic base.
+            mat->SetProperty(MaterialProperty::Clearcoat,.96f);
+            mat->SetProperty(MaterialProperty::Clearcoat_Roughness,.134f);
+            if(name=="Rosso vulcano") grain.apply(*mat,.062f,6.f,false);
+        }
+        if(p.style&8) grain.apply(*mat,.32f,4.f,false);
+        if(name.starts_with("ridge") || name.starts_with("foothill") || name=="limestone" || name=="plinth")
+            grain.apply(*mat,.63f,name.starts_with("ridge") ? .029f : .39f,true);
+        if(name.starts_with("spruce") || name.starts_with("juniper"))
+        {
+            mat->SetProperty(MaterialProperty::SubsurfaceScattering,.29f);
+            mat->SetProperty(MaterialProperty::SubsurfaceRadius,.013f);
+            mat->SetProperty(MaterialProperty::SubsurfaceColorR,.44f);
+            mat->SetProperty(MaterialProperty::SubsurfaceColorG,1.f);
+            mat->SetProperty(MaterialProperty::SubsurfaceColorB,.26f);
+        }
+        auto* draw=e->AddComponent<Render>();
+        draw->SetOwnedMesh(mesh,i);
+        draw->SetMaterial(mat);
+        draw->SetFlag(RenderFlags::ExcludeFromTerrainBlend);
+        if(moving || (p.style&128)) draw->SetSpatiallyDynamic(true);
+        if(p.style&64) draw->SetFlag(RenderFlags::CastsShadows,false);
+        if(p.range)
+        {
+            draw->SetMaxRenderDistance(float(p.range));
+            draw->SetMaxShadowDistance(std::min(400.f,float(p.range)));
+        }
+        if(p.style&256)
+        {
+            e->AddTag("vehicle_panel");
+            auto* d=e->AddComponent<Destructible>();
+            d->SetSupportAnchored(false);
+            d->SetMaxDepth(1);
+            d->SetSeed(1931+(p.name[5]-'0'));
+            d->SetChunkCount(14);
+            d->SetDebrisLifetime(9);
+            d->SetDebrisMass(7);
+            d->SetExplosionImpulse(.65f);
+        }
+    }
+    SP_LOG_INFO("Kestrel mounted %s, %u material groups",path,count);
+    return true;
+}
+
+static void landscape()
+{
+    if(World::GetEntityById(770121))
+    {
+        auto* anchor=World::GetEntityById(770121);
+        if(!anchor->GetChildByName("Ridgeline"))
+        {
+            auto* land=node(anchor,"Ridgeline",Vector3::Zero);
+            const std::string path=std::string("resources/kestrel/meshes/")+kestrel::courses[kestrel::session.track].asset+".ksm";
+            if(!mount(land,path.c_str(),false))
+                SP_LOG_WARNING("Missing Kestrel scenery. Regenerate with node proving_ground/build_world.mjs");
+            for(int j=0;j<5;++j)
+                if(auto* driver=World::GetEntityById(770110+j))
+                {
+                    auto* shell=node(driver,"touring",Vector3::Zero);
+                    shell->SetScaleLocal({1.f/1.8f,1.f/.76f,1.f/4.25f});
+                    if(mount(shell,"resources/kestrel/meshes/touring.ksm",true))
+                    {
+                        if(auto* r=driver->GetComponent<Render>()) r->SetRenderActive(false);
+                        if(auto* skin=shell->GetChildByName("skin"))
+                            if(auto* r=skin->GetComponent<Render>())
+                            {
+                                const Color cars[]={{.081f,.16f,.31f,1},{.74f,.75f,.78f,1},{.51f,.021f,.015f,1},{.04f,.17f,.15f,1},{.9f,.48f,.02f,1}};
+                                r->GetMaterial()->SetColor(cars[j]);
+                            }
+                    }
+                }
+        }
+    }
+}
+
+static void animate(Entity* body,car::Simulation& sim)
+{
+    const auto& g=sim.proving;
+    const float brake=std::clamp(sim.get_brake(),0.f,1.f);
+    const float speed=std::abs(sim.get_speed_kmh());
+    // Fade the daytime running lights with the same clock that moves the sun.
+    const float night=car::ground::ramp(g.weather.day,.56f,.727f);
+    auto emission=[](Entity* group,const char* name,float intensity)
+    {
+        if(auto* e=group->GetChildByName(name))
+            if(auto* r=e->GetComponent<Render>())
+                r->GetMaterial()->SetPropertyRuntime(MaterialProperty::EmissiveFromAlbedo,intensity);
+    };
+    emission(body,"brakelight",(.48f+brake*3.1f)*(1.f-.94f*night));
+    emission(body,"tail signature",1.76f-1.67f*night);
+    emission(body,"driving lights",2.43f-2.22f*night);
+    if(auto* e=body->GetChildByName("aerofoil"))
+    {
+        float demand=car::ground::ramp(speed,70,138);
+        float airbrake=brake*car::ground::ramp(speed,35,92);
+        float dt=std::clamp(float(Timer::GetDeltaTimeSec()),0.f,.1f);
+        float lift=e->GetPositionLocal().y;
+        float desired=.283f+.132f*demand+.084f*airbrake;
+        lift+=(desired-lift)*(1.f-std::exp(-dt*5.2f));
+        e->SetPositionLocal({0,lift,-1.888f});
+        e->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.044f+2.35f*(lift-.283f)));
+        if(auto* struts=body->GetChildByName("actuator")) struts->SetPositionLocal({0,lift-.078f,-1.888f});
+    }
+    auto gauge=[&](const char* name,float value)
+    {
+        if(auto* needle=body->GetChildByName(name))
+            needle->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Forward,.69f-4.52f*std::clamp(value,0.f,1.f)));
+    };
+    gauge("tach needle",sim.get_current_engine_rpm()/std::max(1.f,sim.get_redline_rpm()*1.16f));
+    gauge("speed needle",speed/280.f);
+    if(auto* e=body->GetChildByName("handwheel"))
+        e->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.29f)*
+            Quaternion::FromAxisAngle(Vector3::Forward,-sim.get_steering()*4.2f));
+    if(auto* anchor=World::GetEntityById(770121))
+        if(auto* land=anchor->GetChildByName("Ridgeline"))
+        {
+            emission(land,"LEDs",1.48f-1.406f*night);
+            emission(land,"green LED",1.4f-1.32f*night);
+            emission(land,"red LED",1.6f-1.48f*night);
+            for(int i=0;i<4;i++)
+                if(auto* rotor=land->GetChildByName("rotor"+std::to_string(i)))
+                    rotor->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Forward,g.tick*.005f*(.82f+.068f*i)+1.3f*i));
+        }
+}

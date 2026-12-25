@@ -1,0 +1,97 @@
+# generated project files (tools/premake.lua)
+*.sln
+*.slnx
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.xcodeproj/
+*.xcworkspace/
+.DS_Store
+/Makefile
+/*.make
+.vs/
+.vscode/
+.idea/
+
+# build output
+/build/
+/web/
+/spartan_*.exe
+/spartan_vulkan
+/spartan_metal
+/spartan_webgpu
+/spartan_d3d12
+/spartan_*_development
+/spartan_*.exp
+/spartan_*.lib
+/steam_appid.txt
+/tint.exe
+/third_party/*.dll
+/third_party/d3d12/
+/*.so*
+/*.dylib
+/cache/
+/crashes/
+/logs/
+/settings/
+/project_recovery/
+/worlds_backup/
+/screenshot_*.jpg
+/recording_*.mp4
+/recording_*.mp4.notes.xml
+/recordings/
+/sequencer_renders/
+/temporal_captures/
+/project.7z
+/resources/*
+!/resources/kestrel/
+!/resources/kestrel/**
+/resources/kestrel/meshes/*.ksm
+/models/
+/surfaces/
+/scripts/
+/audio/
+/previews/
+/timelines/
+/materials/
+/meshes/
+/textures/
+/terrain/
+/prefabs/
+*.pdb
+*.ilk
+*.obj
+*.pch
+*.log
+*.tmp
+*.bak
+
+# downloaded by tools/macos_dependencies.sh
+/tools/premake5
+
+# downloaded by tools/setup.lua
+/third_party/libraries/
+/third_party/lzma_sdk/bin/
+/third_party/d3d12_agility/
+/third_party/d3d12_agility_extract/
+/third_party/d3d12_agility.nupkg
+
+# legacy asset drop folder
+/assets
+
+# mcp server (tools/mcp)
+node_modules/
+MCP_DEBUG.jsonl*
+**/_session*.jsonl
+
+# overpass downloads (tools/map/osm_roads.py)
+/tools/map/cache/
+/worlds/*.world.bak
+
+# Example XML is versioned here. The separate asset package owns resources/<world>/.
+/worlds/*
+!/worlds/*.world
+!/worlds/README.md
+
+# generated Python bytecode for tools
+/tools/**/__pycache__/

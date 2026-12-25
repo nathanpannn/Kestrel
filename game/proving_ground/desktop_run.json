@@ -1,0 +1,464 @@
+{
+  "engine_commit": "080ede9a937cc82d948b6eb2e5f0cdefee6116ca",
+  "backend": "DirectX 12 x64 development, hidden GPU test",
+  "desktop_hz": 200,
+  "approach_peak_observed_kmh": 75.883011,
+  "after_impact": {
+    "step": 3302,
+    "mode": 2,
+    "weather": 0,
+    "wetness": 0,
+    "fuel_l": 41.9465,
+    "leak_lps": 0,
+    "coolant_c": 86.4327,
+    "brake_c": 28.5954,
+    "clutch_slip_rpm": 1670.79,
+    "last_impact_step": 3149,
+    "energy_j": 300345,
+    "engine_damage": 1,
+    "tank_damage": 0,
+    "fire_risk": 0,
+    "chassis_damage": 0.611878,
+    "synchro_wear": 0.000439647,
+    "oil_c": 77.0837,
+    "intake_c": 37.4421,
+    "exhaust_c": 638.839,
+    "torque_factor": 0.24,
+    "surface": "Dry",
+    "aqua_lift": 0,
+    "grip": 1,
+    "punctures": 3,
+    "panel_mask": 1,
+    "shards": 14,
+    "depth_m": 0
+  },
+  "after_repair_and_storm": {
+    "step": 6981,
+    "mode": 0,
+    "weather": 3,
+    "wetness": 0.807319,
+    "fuel_l": 41.9973,
+    "leak_lps": 0,
+    "coolant_c": 77.7783,
+    "brake_c": 28.4754,
+    "clutch_slip_rpm": 899.937,
+    "last_impact_step": 0,
+    "energy_j": 0,
+    "engine_damage": 0,
+    "tank_damage": 0,
+    "fire_risk": 0,
+    "chassis_damage": 0,
+    "synchro_wear": 0,
+    "oil_c": 73.0042,
+    "intake_c": 19.872,
+    "exhaust_c": 200.614,
+    "torque_factor": 1,
+    "surface": "Dry",
+    "aqua_lift": 0,
+    "grip": 0.878522,
+    "punctures": 0,
+    "panel_mask": 0,
+    "shards": 0,
+    "depth_m": 0.00521017
+  },
+  "drive_replay": {
+    "name": "impact_1798137570985",
+    "frames": 597,
+    "operations": [
+      "record",
+      "stop",
+      "save",
+      "load",
+      "review",
+      "live"
+    ],
+    "decoded_physics_samples": 1750
+  },
+  "course": {
+    "keyboard_acceleration_kmh": 10.354916,
+    "gates_seen_on_hud": 5,
+    "elapsed_seconds_seen_on_hud": 51.315,
+    "samples": [
+      {
+        "z_m": 1,
+        "x_m": 0.0,
+        "speed_kmh": 11.9,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 51,
+        "x_m": -3.69,
+        "speed_kmh": 69.0,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 100,
+        "x_m": -3.88,
+        "speed_kmh": 71.2,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 151,
+        "x_m": -3.46,
+        "speed_kmh": 70.7,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 201,
+        "x_m": -3.13,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 251,
+        "x_m": -3.08,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 301,
+        "x_m": -3.14,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 351,
+        "x_m": -3.23,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 402,
+        "x_m": -3.3,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 452,
+        "x_m": -3.32,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 502,
+        "x_m": -3.31,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 552,
+        "x_m": -3.27,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 602,
+        "x_m": -3.21,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 652,
+        "x_m": -3.17,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 700,
+        "x_m": -3.15,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 751,
+        "x_m": -3.18,
+        "speed_kmh": 70.6,
+        "surface": "Dry",
+        "depth_m": 0.0,
+        "grip_correction": 1.0,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 801,
+        "x_m": -3.22,
+        "speed_kmh": 69.8,
+        "surface": "Ice",
+        "depth_m": 0.0,
+        "grip_correction": 0.125,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 852,
+        "x_m": -3.06,
+        "speed_kmh": 67.9,
+        "surface": "Ice",
+        "depth_m": 0.0,
+        "grip_correction": 0.125,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 902,
+        "x_m": -2.02,
+        "speed_kmh": 67.2,
+        "surface": "Ice",
+        "depth_m": 0.0,
+        "grip_correction": 0.125,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 951,
+        "x_m": -0.53,
+        "speed_kmh": 66.5,
+        "surface": "Ice",
+        "depth_m": 0.0,
+        "grip_correction": 0.125,
+        "impact_j": 0.0
+      },
+      {
+        "z_m": 1002,
+        "x_m": -0.99,
+        "speed_kmh": 66.1,
+        "surface": "Ice",
+        "depth_m": 0.0,
+        "grip_correction": 0.125,
+        "impact_j": 0.0
+      }
+    ]
+  },
+  "performance": {
+    "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "method": "Hidden DirectX 12 drive, rendered frame counts over elapsed wall time after shader warm-up. The original measurement is parked. The accelerated run and continuous first kilometre use Performance.",
+    "original_grid": {
+      "label": "original",
+      "size": "2560x1600",
+      "fps": 29.4,
+      "windows": [
+        28.9,
+        29.3,
+        30.1
+      ],
+      "kmh": 0.002106,
+      "frameGeneration": false,
+      "cpu": 1.642799,
+      "gpu": 33.19796,
+      "render": {
+        "width": 1920,
+        "height": 1200,
+        "dynamic_resolution": false,
+        "path_tracing": false,
+        "restir": false,
+        "rt_gi": true,
+        "rt_reflections": true,
+        "rt_shadows": true
+      }
+    },
+    "acceleration": {
+      "label": "drive",
+      "size": "2560x1600",
+      "fps": 79.1,
+      "windows": [
+        78.2,
+        77.2,
+        78.6,
+        78.6,
+        81.7,
+        80.8,
+        78.7
+      ],
+      "kmh": 87.547165,
+      "frameGeneration": false,
+      "cpu": 1.6817,
+      "gpu": 13.70467,
+      "render": {
+        "width": 1286,
+        "height": 804,
+        "dynamic_resolution": false,
+        "path_tracing": false,
+        "restir": false,
+        "rt_gi": false,
+        "rt_reflections": true,
+        "rt_shadows": true
+      }
+    },
+    "course_average_fps": 84.9,
+    "course_segments": [
+      {
+        "end_m": 50,
+        "fps": 79.7
+      },
+      {
+        "end_m": 100,
+        "fps": 76.9
+      },
+      {
+        "end_m": 150,
+        "fps": 83.0
+      },
+      {
+        "end_m": 200,
+        "fps": 87.9
+      },
+      {
+        "end_m": 250,
+        "fps": 87.5
+      },
+      {
+        "end_m": 300,
+        "fps": 87.8
+      },
+      {
+        "end_m": 350,
+        "fps": 88.8
+      },
+      {
+        "end_m": 400,
+        "fps": 87.7
+      },
+      {
+        "end_m": 450,
+        "fps": 86.4
+      },
+      {
+        "end_m": 500,
+        "fps": 86.6
+      },
+      {
+        "end_m": 550,
+        "fps": 85.1
+      },
+      {
+        "end_m": 600,
+        "fps": 87.0
+      },
+      {
+        "end_m": 650,
+        "fps": 86.4
+      },
+      {
+        "end_m": 700,
+        "fps": 85.9
+      },
+      {
+        "end_m": 750,
+        "fps": 83.9
+      },
+      {
+        "end_m": 800,
+        "fps": 83.8
+      },
+      {
+        "end_m": 850,
+        "fps": 85.1
+      },
+      {
+        "end_m": 900,
+        "fps": 84.2
+      },
+      {
+        "end_m": 950,
+        "fps": 84.2
+      },
+      {
+        "end_m": 1000,
+        "fps": 83.8
+      }
+    ]
+  },
+  "guardrails": [
+    {
+      "side": "right",
+      "position_m": [
+        7.598549,
+        0.62215,
+        33.89447
+      ],
+      "energy_j": 68318.6,
+      "peak_kmh": 50.900204
+    },
+    {
+      "side": "left",
+      "position_m": [
+        -11.40801,
+        0.6694,
+        37.955055
+      ],
+      "energy_j": 89778.6,
+      "peak_kmh": 52.840683
+    },
+    {
+      "side": "outside of north bend",
+      "x_m": 0.106303,
+      "z_m": 1127.08728,
+      "energy_j": 85187.7
+    }
+  ],
+  "keyboard_loop": {
+    "minSpeed": 55.904827,
+    "maxSpeed": 59.637501,
+    "peakOffset": 1.0965337969176971,
+    "presses": 7,
+    "impact": 0
+  },
+  "garage_drives": [
+    {
+      "model": "meridian",
+      "track": "mesa",
+      "kmh": 37.351433
+    },
+    {
+      "model": "vela",
+      "track": "harbour",
+      "kmh": 46.469528
+    },
+    {
+      "model": "kestrel",
+      "track": "alpine",
+      "kmh": 39.162121
+    }
+  ]
+}

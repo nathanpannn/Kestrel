@@ -1,0 +1,38 @@
+{
+  "hz":200,
+  "tests":[
+    {"name":"clear lanes brake like dry asphalt","pass":true,"measured":[34.729023,34.806179]},
+    {"name":"clear track and infield drains","pass":true,"measured":[1,1]},
+    {"name":"90 km/h dry and storm stop m","pass":true,"measured":[34.761257,70.244789]},
+    {"name":"flood and ice stop m","pass":true,"measured":[98.932213,202.2323]},
+    {"name":"aquaplaning lateral peak N at 18 and 33 m/s","pass":true,"measured":[1229.895,22.644361]},
+    {"name":"100 ms key tap vs unfiltered stick","pass":true,"measured":[0.065152533,0.176]},
+    {"name":"parking vs high speed key travel","pass":true,"measured":[0.9224,0.37841433]},
+    {"name":"key symmetry and return to center","pass":true,"measured":[-0.065152876,0]},
+    {"name":"key release from either direction","pass":true,"measured":[0,0]},
+    {"name":"intact vs punctured lane offset m","pass":true,"measured":[2.2977867,1.1208751]},
+    {"name":"standing start slip rpm and heat J","pass":true,"measured":[2070.7644,33687.142]},
+    {"name":"repeated stop brake efficiency peak and hot","pass":true,"measured":[0.97627187,0.6984899]},
+    {"name":"thermal derating C and torque fraction","pass":true,"measured":[214.98152,0]},
+    {"name":"sheltered vs exposed depth m","pass":true,"measured":[0,0.00074995082]},
+    {"name":"weather following acceleration m/s2","pass":true,"measured":[0.43943286,-1.6519763]},
+    {"name":"assists and three differential modes","pass":true,"measured":[1,1]},
+    {"name":"manual stall and restart rpm","pass":true,"measured":[-0.31824428,899.99548]},
+    {"name":"ignition switch off and on","pass":true,"measured":[1,1]},
+    {"name":"56 surface and climate pairs plus largest step","pass":true,"measured":[56,0.00029116869]},
+    {"name":"split ice and snow contact","pass":true,"measured":[0.099626996,0.26328444]},
+    {"name":"ordered gates and elapsed seconds","pass":true,"measured":[5,98]},
+    {"name":"tank rupture just below and above 97 kJ","pass":true,"measured":[0,0.120005]},
+    {"name":"contact order independent side impacts J","pass":true,"measured":[127000,127000]},
+    {"name":"front impact engine and chassis","pass":true,"measured":[1,0.74283087]},
+    {"name":"rear tank mild and severe leak L/s","pass":true,"measured":[0,0.35999998]},
+    {"name":"rear impact replay first divergent step and impact tick","pass":true,"measured":[-1,223]},
+    {"name":"deliberate divergence step and expected step","pass":true,"measured":[300,300]}
+  ],
+  "impacts":[
+    {"speed_mps":23,"step":223,"joules":359273.88,"front":1,"rear":0,"left":0,"right":0,"chassis":0.74283087,"engine":1,"tank":0,"leak_lps":0,"fuel_lost_l":0.000667,"panel_mask":1,"wheels":[{"wheel":1,"tower":1,"punctured":true},{"wheel":1,"tower":1,"punctured":true},{"wheel":0,"tower":0,"punctured":false},{"wheel":0,"tower":0,"punctured":false}]},
+    {"speed_mps":-8,"step":262,"joules":41520.855,"front":0,"rear":0.24529587,"left":0,"right":0,"chassis":0.036713019,"engine":0,"tank":0.13767383,"leak_lps":0,"fuel_lost_l":0.000667,"panel_mask":2,"wheels":[{"wheel":0,"tower":0,"punctured":false},{"wheel":0,"tower":0,"punctured":false},{"wheel":0.098759346,"tower":0.04540946,"punctured":false},{"wheel":0.093102798,"tower":0.040763009,"punctured":false}]},
+    {"speed_mps":-23,"step":223,"joules":359356.16,"front":0,"rear":1,"left":0,"right":0,"chassis":0.74301374,"engine":0,"tank":1,"leak_lps":0.35999998,"fuel_lost_l":0.64506697,"panel_mask":2,"wheels":[{"wheel":0,"tower":0,"punctured":false},{"wheel":0,"tower":0,"punctured":false},{"wheel":1,"tower":1,"punctured":true},{"wheel":1,"tower":1,"punctured":true}]}
+  ],
+  "first_divergent_step":-1,"passed":27,"failed":0
+}

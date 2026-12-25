@@ -1,0 +1,9 @@
+/build/
+/dist/
+/node_modules/
+*.log
+*.zip
+*.pdb
+*.obj
+*.exe
+*.dll

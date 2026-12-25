@@ -1,0 +1,225 @@
+// Main-thread presentation of the last completed simulation step.
+namespace proving_view
+{
+    using math::Vector3;
+    using math::Quaternion;
+
+    static Entity* node(Entity* parent, const char* name, Vector3 pos)
+    {
+        Entity* e=World::CreateEntity();
+        e->SetObjectName(name);
+        if (parent) e->SetParent(parent);
+        e->SetPositionLocal(pos);
+        e->SetTransient(true);
+        return e;
+    }
+
+    static Entity* part(Entity* parent, const char* name, Vector3 pos, Vector3 size, Color tint,
+                        float roughness=.35f, MeshType mesh=MeshType::Cube)
+    {
+        auto* e=node(parent,name,pos);
+        auto mat=std::make_shared<Material>();
+        mat->SetObjectName(std::string("kestrel_")+std::to_string(e->GetObjectId()));
+        mat->SetPersistent(false);
+        mat->SetColor(tint);
+        if (std::string_view(name)=="windshield") mat->ApplySurfacePreset(MaterialSurfacePreset::GlassClear,false);
+        mat->SetProperty(MaterialProperty::Roughness,roughness);
+        if (roughness<.15f) mat->SetProperty(MaterialProperty::EmissiveFromAlbedo,1.4f);
+        auto* render=e->AddComponent<Render>();
+        render->SetMesh(mesh);
+        render->SetMaterial(mat);
+        e->SetScaleLocal(size);
+        return e;
+    }
+    #include "kestrel_mesh.inl"
+    static Entity* wheel()
+    {
+        auto* root=node(nullptr,"hub",Vector3::Zero);
+        if(mount(root,"resources/kestrel/meshes/forged.ksm",true)) return root;
+        auto cylinder=[&](const char* name,float r,float w,Color tint)
+        {
+            auto* e=part(root,name,Vector3::Zero,{r,w,r},tint,.56f,MeshType::Cylinder);
+            e->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Forward,math::pi*.5f));
+        };
+        cylinder("rubber",.326f,.222f,{.017f,.019f,.023f,1});
+        cylinder("alloy",.222f,.231f,{.32f,.35f,.38f,1});
+        cylinder("hubcap",.14f,.235f,{.052f,.059f,.062f,1});
+        for (int i=0;i<4;++i)
+            part(root,"spoke",Vector3::Zero,{.24f,.025f,.422f},{.65f,.68f,.71f,1})
+                ->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,i*math::pi*.25f));
+        return root;
+    }
+
+    static Entity* build(Entity* root, const std::string& file)
+    {
+        Color paint(.94f,.18f,.025f,1), black(.022f,.029f,.042f,1), glass(.044f,.095f,.14f,1);
+        auto* body=node(root,"Kestrel",Vector3::Zero);
+        const int index=file.find("meridian.car")!=std::string::npos ? 1 : file.find("vela.car")!=std::string::npos ? 2 : 0;
+        const std::string mesh=std::string("resources/kestrel/meshes/")+kestrel::models[index].mesh+".ksm";
+        if(mount(body,mesh.c_str(),true))
+        {
+            for(int i=0;i<2;++i)
+            {
+                const float s=i ? 1.f : -1.f;
+                auto* arm=node(body,i?"blade_r":"blade_l",{.332f*s-.154f,.185f,1.249f});
+                node(arm,"root",{.013f,.013f,0});
+                node(arm,"tip",{.537f,.013f,0});
+                part(arm,"blade",{.27f,.013f,0},{.55f,.014f,.013f},black);
+                auto* lamp=node(root,i?"headlight_right":"headlight_left",{s*.624f,-.019f,2.21f});
+                lamp->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.063f));
+                auto* light=lamp->AddComponent<Light>();
+                light->SetLightType(LightType::Spot);
+                if(FileSystem::Exists("proving_ground/headlamp.ies")) light->SetIesProfile("proving_ground/headlamp.ies");
+                light->SetRange(104);
+                light->SetAngle(.41f);
+                light->SetIntensity(0.f);
+            }
+            return body;
+        }
+        part(body,"tub",{0,-.16f,0},{1.51f,.44f,3.83f},black);
+        part(body,"belt",{0,.055f,0},{1.79f,.23f,4.08f},paint);
+        part(body,"dashboard",{0,.185f,.713f},{1.52f,.145f,.412f},black,.78f);
+        part(body,"instrument_bin",{-.307f,.268f,.532f},{.42f,.078f,.22f},black,.69f);
+        part(body,"deck",{0,.223f,-.914f},{1.54f,.15f,.49f},black);
+        part(body,"crash_beam",{0,-.179f,1.939f},{1.54f,.103f,.075f},{.27f,.31f,.35f,1});
+        for (int i=0;i<8;++i)
+            part(body,"cooling_fin",{(i-3.5f)*.115f,-.154f,1.96f},{.024f,.219f,.025f},black);
+        part(body,"hood",{0,.167f,1.656f},{1.766f,.078f,.892f},paint);
+        part(body,"nose",{0,.034f,2.063f},{1.773f,.153f,.053f},black);
+        part(body,"grille",{0,.037f,2.098f},{.45f,.121f,.025f},{.07f,.082f,.11f,1});
+        part(body,"bumper_trim",{0,-.225f,-2.181f},{1.64f,.038f,.019f},black);
+        part(body,"tail_panel",{0,.027f,-2.057f},{1.756f,.175f,.07f},black);
+        for (int i=0;i<6;++i)
+            part(body,"vent",{(i-2.5f)*.068f,.023f,-2.1f},{.029f,.078f,.016f},{.22f,.25f,.28f,1});
+        part(body,"roof",{0,.62f,-.23f},{1.63f,.09f,1.81f},paint);
+        part(body,"rear_glass",{0,.36f,-1.23f},{1.56f,.065f,.72f},glass,.18f)
+            ->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,-.79f));
+        part(body,"windshield",{0,.37f,.95f},{1.53f,.052f,.79f},{.12f,.21f,.3f,.38f},.16f)
+            ->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.65f));
+        for (int i=0;i<2;++i)
+        {
+            const float s=i ? 1.f : -1.f;
+            part(body,"door_glass",{s*.785f,.36f,-.19f},{.03f,.46f,1.79f},glass,.19f);
+            part(body,"seat",{s*.338f,.31f,-.273f},{.46f,.455f,.19f},black,.71f);
+            part(body,"a_pillar",{s*.774f,.37f,.95f},{.065f,.072f,.794f},paint)
+                ->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.65f));
+            auto* arm=node(body,i?"blade_r":"blade_l",{.323f*s-.142f,.188f,1.251f});
+            node(arm,"root",{.013f,.013f,0});
+            node(arm,"tip",{.536f,.013f,0});
+            part(arm,"blade",{.27f,.013f,0},{.55f,.02f,.02f},black);
+            part(body,"pillar",{s*.79f,.376f,-.31f},{.042f,.42f,.093f},black);
+            part(body,"mirror",{s*.957f,.235f,.57f},{.22f,.115f,.16f},black);
+            part(body,"sill",{s*.79f,-.35f,0},{.16f,.09f,1.79f},black);
+            part(body,"tail_light",{s*.58f,.035f,-2.108f},{.53f,.085f,.045f},{1,.018f,.006f,1},.1f);
+            part(body,"running_light",{s*.58f,.032f,2.11f},{.55f,.075f,.044f},{1,.94f,.76f,1},.1f);
+            auto* lamp=node(root,i?"headlight_right":"headlight_left",{s*.61f,.01f,2.22f});
+            lamp->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.064f));
+            auto* light=lamp->AddComponent<Light>();
+            light->SetLightType(LightType::Spot);
+            if (FileSystem::Exists("proving_ground/headlamp.ies")) light->SetIesProfile("proving_ground/headlamp.ies");
+            light->SetRange(97);
+            light->SetAngle(.37f);
+            light->SetIntensity(0.f);
+        }
+        part(body,"spoiler",{0,.24f,-1.96f},{1.82f,.062f,.24f},black);
+        part(body,"rear_valance",{0,-.337f,-2.061f},{1.78f,.112f,.119f},black);
+        part(body,"plate",{0,-.123f,-2.198f},{.44f,.12f,.022f},{.98f,.8f,.36f,1});
+        for (int f=0;f<4;++f)
+        {
+            const float sign=f==0 || f==3 ? 1.f : -1.f;
+            auto* panel=part(body,("panel"+std::to_string(f)).c_str(),
+                f<2 ? Vector3(0,-.16f,sign*2.05f) : Vector3(.84f*sign,-.11f,0),
+                f<2 ? Vector3(1.78f,.29f,.25f) : Vector3(.12f,.43f,1.87f),paint);
+            panel->AddTag("vehicle_panel");
+            auto* d=panel->AddComponent<Destructible>();
+            d->SetSupportAnchored(false);
+            d->SetMaxDepth(1);
+            d->SetSeed(1931+f);
+            d->SetChunkCount(14);
+            d->SetDebrisLifetime(9);
+            d->SetDebrisMass(7);
+            d->SetExplosionImpulse(.65f);
+        }
+        return body;
+    }
+
+    static void command(car::Simulation& sim)
+    {
+        auto& g=sim.proving;
+        using C=car::ground::State;
+        auto edge=[&](KeyCode key,C::Command c) { if (Input::GetKeyDown(key)) g.commands |= c; };
+        if(kestrel::session.track==0)edge(KeyCode::G,C::modes);
+        edge(KeyCode::Y,C::cycle); edge(KeyCode::T,C::dark); edge(KeyCode::U,C::climate);
+        edge(KeyCode::M,C::manual); edge(KeyCode::I,C::ignition); edge(KeyCode::B,C::abs);
+        edge(KeyCode::J,C::tc); edge(KeyCode::K,C::esc); edge(KeyCode::X,C::diff);
+        if (Input::GetKeyDown(KeyCode::F5))
+        {
+            // Match the world defaults on the return trip. Keep sun shadows and
+            // mirror reflections ray traced in both modes.
+            auto& cvars = ConsoleRegistry::Get();
+            const bool quality = cvars.GetAs<float>("r.resolution_scale") < .99f;
+            cvars.SetValueFromString("r.resolution_scale", quality ? "1" : "0.67");
+            cvars.SetValueFromString("r.rt_half_res", quality ? "-1" : "1");
+            cvars.SetValueFromString("r.ssao_half_res", quality ? "-1" : "1");
+            cvars.SetValueFromString("r.ray_traced_local_shadows", quality ? "1" : "0");
+            cvars.SetValueFromString("r.ray_traced_gi", quality ? "1" : "0");
+        }
+        g.clutch_pedal=Input::GetKey(KeyCode::Shift_Left) ? 1.f : 0.f;
+    }
+
+    static void present(Car& car,Entity* body,car::Simulation& sim)
+    {
+        const auto& g=sim.proving;
+        const auto& w=g.weather;
+        landscape();
+        animate(body,sim);
+        const float daylight=kestrel::session.track==2 ? .762f : kestrel::session.track==1 ? .646f : .698f;
+        const float solar_time=daylight+.58f*(w.day-.52f);
+        if (auto* sun=World::GetDirectionalLight())
+        {
+            if (std::abs(World::GetTimeOfDay()-solar_time)>.0002f) sun->SetTimeOfDay(solar_time);
+            if (std::abs(sun->GetRain()-w.value.rain)>.001f) sun->SetRain(w.value.rain);
+            if (std::abs(sun->GetCloudCoverage()-w.value.cloud)>.002f) sun->SetCloudCoverage(w.value.cloud);
+        }
+        Weather::RequestShelter();
+        Weather::SetWetness(w.soaked,w.pools);
+        World::SetWind({w.wind,0,-.21f*w.wind});
+        ConsoleRegistry::Get().SetValueFromString("r.atmosphere.mist_density",std::to_string(.75f+w.value.fog));
+        float spray=0.f;
+        for (const auto& tire:g.tires)
+        {
+            const auto& p=tire.patch;
+            const float runoff=1.f-.63f*car::ground::profiles[int(p.type)].roughness;
+            spray+=.25f*runoff*std::clamp(p.wet+p.depth*180,0.f,1.f);
+        }
+        Weather::driving_spray=std::clamp(sim.get_speed_kmh()/135.f,0.f,1.f)*spray;
+        if (w.lamps() && car.GetHeadlights()==CarHeadlights::Off) car.SetHeadlights(CarHeadlights::Low);
+        for (const char* name : {"headlight_left","headlight_right"})
+            if (auto* e=car.GetRootEntity()->GetChildByName(name))
+                if (auto* light=e->GetComponent<Light>())
+                    light->SetIntensity(car.GetHeadlights()==CarHeadlights::Off ? 0.f : car.GetHeadlights()==CarHeadlights::Low ? 1800.f : 3800.f);
+        for (const char* name : {"blade_l","blade_r"})
+            if (auto* blade=body->GetChildByName(name))
+                blade->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.65f-math::pi*.5f)
+                    *Quaternion::FromAxisAngle(Vector3::Forward,1.9f*std::sin(math::pi*w.wiper)));
+        for (int i=0;i<5;++i)
+            if (auto* driver=World::GetEntityById(770110+i))
+                if (auto* lamps=driver->GetChildByName("traffic_lamps")) lamps->SetActive(w.lamps());
+        for (int f=0;f<4;++f)
+        {
+            auto* panel=body->GetChildByName("panel"+std::to_string(f));
+            auto* fracture=panel ? panel->GetComponent<Destructible>() : nullptr;
+            if (fracture && !(g.damage.detached&(1u<<f)) && fracture->IsFractured())
+            {
+                auto p=panel->GetPositionLocal();
+                auto r=panel->GetRotationLocal();
+                fracture->Reset();
+                panel->SetPositionLocal(p);
+                panel->SetRotationLocal(r);
+            }
+            if (!fracture || !(g.damage.detached&(1u<<f)) || fracture->IsFractured()) continue;
+            const Vector3 normal=(panel->GetPosition()-body->GetPosition()).Normalized();
+            fracture->Fracture(panel->GetPosition(),-normal*std::min(16.f,g.damage.last.speed),2.4f);
+        }
+    }
+}
