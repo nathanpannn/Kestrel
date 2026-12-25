@@ -18,7 +18,7 @@ For subsequent builds from the same account, use the existing key.
 pwsh -File android/Build-Android.ps1
 ```
 
-The script compiles resources and Java, creates DEX bytecode, packages assets, aligns the archive and signs it. The verified APK is written to `dist/`. The app ID is `io.github.nathanpannn.kestrel`. Increase the version code and version name in `AndroidManifest.xml` for new releases.
+The script compiles resources and Java, creates DEX bytecode, packages assets, aligns the archive and signs it. The verified APK is written to `dist/`. The app ID is `io.github.nathanpannn.kestrel`. Run `python packaging/release.py --set-version X.Y.Z` from the repository root before building a new release. This also sets the Android version code.
 
 The default key directory is `$HOME\.android\kestrel`. The PKCS#12 key and Windows DPAPI-protected password stay outside this repository. Keep a secure backup of the signing key and a recoverable copy of its password. The DPAPI file depends on the original Windows account. A newly generated key cannot update an app signed with a different key.
 

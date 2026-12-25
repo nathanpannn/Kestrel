@@ -92,6 +92,15 @@ Race between the floodlit stands and the yachts on the palm-lined waterfront. Th
 
 ![Marina Lights waterfront at night](screenshots/marina.png)
 
+## Matched releases
+
+Windows, web and Android share one version and one [GitHub release](https://github.com/nathanpannn/Kestrel/releases/latest). Each release includes a Windows ZIP, a self-hosted web ZIP and a signed Android APK. GitHub Pages serves the same site files as the web archive.
+
+1. Run `python packaging/release.py --set-version X.Y.Z` to update all three versions and the browser cache keys together.
+2. Build the Windows game, bake the web meshes from that build, and build the APK from the resulting site. Put the Windows ZIP and signed APK in `dist/`.
+3. Run `python packaging/release.py --web dist --verify dist`. Pass `--aapt` with the Android SDK path to `aapt2` when it is outside PATH. This creates the web ZIP and checks all three archives, including their versions, the packaged site files, route coordinates and shared foliage.
+4. Attach all three verified files to a single draft for tag `vX.Y.Z` at the tested commit. Check the uploaded hashes against the tool output before publishing.
+
 ## Build from source
 
 This repository contains a game overlay on [SpartanEngine at 080ede9](https://github.com/PanosK92/SpartanEngine/tree/080ede9a937cc82d948b6eb2e5f0cdefee6116ca). The [game directory](game/) contains the added and modified files, including the [procedural models](game/proving_ground/art/) and [physics tests](game/tools/car_validation/proving_ground_tests.h). Original engine files and prebuilt libraries are obtained during setup. Only the game is distributed here.

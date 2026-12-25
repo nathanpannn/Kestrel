@@ -1,0 +1,139 @@
+"""Prepare and verify a single release for Windows, the website and Android."""
+import argparse
+import gzip
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
+
+root = Path(__file__).resolve().parents[1]
+android = '{http://schemas.android.com/apk/res/android}'
+game = root / 'packaging/game.xml'
+manifest = root / 'android/AndroidManifest.xml'
+site = root / 'docs'
+pages = [site / file for file in ('index.html', 'game.js', 'render.js')]
+
+
+def require(condition, why):
+    if not condition:
+        raise SystemExit(why)
+
+
+def android_code(version):
+    require(re.fullmatch(r'[1-9]\d{0,4}\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)', version),
+            'Expected major.minor.patch with minor and patch below 100.')
+    major, minor, patch = map(int, version.split('.'))
+    return major * 10000 + minor * 100 + patch
+
+
+def align(version):
+    """Stamp the next version once, before building any edition."""
+    code = android_code(version)
+    previous = ET.parse(game).getroot().get('version')
+    require(code >= android_code(previous), 'Version would move backwards.')
+    replacements = {}
+    for f in [game, manifest, root / 'packaging/Package.ps1',
+              root / 'packaging/START HERE.txt', root / 'README.md', *pages]:
+        original = f.read_text(encoding='utf-8')
+        if f.name == 'README.md':
+            updated = original.replace('download/v' + previous + '/', 'download/v' + version + '/')
+            updated = updated.replace('Kestrel-v' + previous + '-', 'Kestrel-v' + version + '-')
+        elif f == manifest:
+            updated = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{version}"', original)
+            updated = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{code}"', updated)
+        elif f in pages:
+            updated = re.sub(r'\?v=[\d.]+', f'?v={version}', original)
+            updated = re.sub(r'application-version" content="[^"]+"',
+                             f'application-version" content="{version}"', updated)
+        else:
+            updated = original.replace(previous, version)
+        if updated != original:
+            replacements[f] = updated
+    for f, data in replacements.items():
+        f.write_bytes(data.encode('utf-8'))
+
+
+def verify_sources(version):
+    info = ET.parse(manifest).getroot()
+    require(info.get(android+'versionName') == version and
+            info.get(android+'versionCode') == str(android_code(version)), 'Android version mismatch')
+    require(f'name="application-version" content="{version}"' in pages[0].read_text(encoding='utf-8'),
+            'Website version mismatch')
+    for f in pages:
+        keys = re.findall(r'\?v=([\d.]+)', f.read_text(encoding='utf-8'))
+        require(set(keys) == {version}, f'Stale web asset references in {f.name}')
+    for f in ['packaging/START HERE.txt', 'packaging/Package.ps1', 'README.md']:
+        require(version in (root / f).read_text(encoding='utf-8'), f'Stale version in {f}')
+
+
+def archive_web(output, version):
+    with ZipFile(output, 'w', compression=ZIP_DEFLATED, compresslevel=5) as z:
+        for f in sorted(site.rglob('*')):
+            if f.is_file():
+                name = 'Kestrel-Web/site/' + f.relative_to(site).as_posix()
+                z.write(f, name, compress_type=ZIP_STORED if f.suffix == '.bin' else ZIP_DEFLATED)
+        for name in ('license.md', 'license_faq.md', 'CREDITS.md'):
+            z.write(root / name, 'Kestrel-Web/' + name)
+        help_text = (root / 'packaging/web-start.txt').read_text(encoding='utf-8')
+        z.writestr('Kestrel-Web/START HERE.txt', help_text.replace('@VERSION@', version))
+
+
+def verify_output(folder, version, aapt):
+    stem = 'Kestrel-v' + version + '-'
+    files = [folder / (stem + suffix) for suffix in ('Windows-x64.zip', 'Web.zip', 'Android.apk')]
+    win, web, apk = files
+    for f in files:
+        require(f.is_file(), f'Missing {f.name}')
+        with ZipFile(f) as z:
+            require(z.testzip() is None, f'Damaged {f.name}')
+    badging = subprocess.check_output([str(aapt), 'dump', 'badging', str(apk)]).decode('utf-8')
+    require(f"versionName='{version}'" in badging and f"versionCode='{android_code(version)}'" in badging,
+            'The packaged Android version is stale.')
+    with ZipFile(win) as w, ZipFile(web) as b, ZipFile(apk) as a:
+        require(ET.fromstring(w.read('Kestrel/game.xml')).get('version') == version,
+                'The packaged Windows version is stale.')
+        require('Kestrel/Kestrel.exe' in w.namelist(), 'Missing Windows game')
+        for f in site.rglob('*'):
+            if not f.is_file():
+                continue
+            key = f.relative_to(site).as_posix()
+            data = f.read_bytes()
+            require(b.read('Kestrel-Web/site/' + key) == data, 'Web mismatch in ' + key)
+            if key != '.nojekyll':
+                require(a.read('assets/game/' + key) == data, 'APK mismatch in ' + key)
+        prefix = 'Kestrel/resources/kestrel/'
+        require(w.read(prefix + 'meshes/foliage.rgba') == gzip.decompress(b.read('Kestrel-Web/site/assets/foliage.bin')),
+                'The shared foliage atlas differs between editions.')
+        routes = {Path(n).stem for n in w.namelist() if n.startswith(prefix+'routes/') and n.endswith('.txt')}
+        require(routes and routes == {p.stem for p in (site / 'assets').glob('*.json')},
+                'The course lists differ between editions.')
+        for name in routes:
+            points = [list(map(float, line.split())) for line in w.read(prefix+'routes/'+name+'.txt').splitlines()]
+            require(points == json.loads(a.read(f'assets/game/assets/{name}.json')), 'Route mismatch on ' + name)
+            require(prefix+'meshes/'+name+'.ksm' in w.namelist() and (site/'assets'/(name+'.bin')).is_file(),
+                    'Missing scenery for ' + name)
+    for f in files:
+        print(hashlib.sha256(f.read_bytes()).hexdigest(), f.name)
+    print(f'Verified one v{version} release with all three editions and {len(routes)} matching courses.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--set-version', metavar='X.Y.Z')
+    parser.add_argument('--web', type=Path, help='Write the web archive into this directory.')
+    parser.add_argument('--verify', type=Path, help='Check all three finished downloads in this directory.')
+    parser.add_argument('--aapt', type=Path, default=Path('aapt2'), help='Path to Android SDK aapt2.')
+    args = parser.parse_args()
+    if args.set_version:
+        align(args.set_version)
+    version = ET.parse(game).getroot().get('version')
+    verify_sources(version)
+    print('Source version v' + version)
+    if args.web:
+        args.web.mkdir(parents=True, exist_ok=True)
+        archive_web(args.web / f'Kestrel-v{version}-Web.zip', version)
+    if args.verify:
+        verify_output(args.verify, version, args.aapt)

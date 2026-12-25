@@ -1,4 +1,4 @@
-import {cars,bakeRoute,reset,step} from './drive.js?v=111';
+import {cars,bakeRoute,reset,step} from './drive.js?v=1.1.1';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -231,10 +231,10 @@ $('wide').onclick=async()=>{
 };
 orientation();
 async function init(){
- render=await import('./render.js?v=111');
+ render=await import('./render.js?v=1.1.1');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=111')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.1.1')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
