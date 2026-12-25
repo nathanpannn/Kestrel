@@ -2,7 +2,7 @@
 
 A driving simulator with three original cars and three closed circuits. Try a timed lap through a mountain pass, follow the sandstone walls of Red Mesa, or take the waterfront bends at dusk.
 
-**[Play on a phone or in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/latest)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.0.2/Kestrel-v1.0.2-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/latest)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
 
@@ -24,6 +24,12 @@ In the garage, use A / D to change cars, W / S to select a circuit and Enter to 
 | G | Free drive, timed sprint and crash test on Alpine Ring |
 
 More controls and simulation details are in the [driving guide](game/proving_ground/README.md).
+
+## Android
+
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.0.2/Kestrel-v1.0.2-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+
+All three cars and circuits work offline. Rotate the phone for landscape or portrait. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
 ## Phone and web
 

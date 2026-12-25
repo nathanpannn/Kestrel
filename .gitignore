@@ -7,3 +7,8 @@
 *.obj
 *.exe
 *.dll
+*.apk
+*.p12
+*.jks
+*.keystore
+*.dpapi
