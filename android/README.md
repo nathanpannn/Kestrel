@@ -1,6 +1,6 @@
 # Kestrel Motorsport for Android
 
-The APK embeds the mobile game in a fullscreen, hardware-accelerated WebView. Its local HTTPS origin serves only files in the packaged game. There is no network permission or local server. The app uses Android's WebView for WebGL 2, ES modules, gzip decompression and origin storage. Keep Android System WebView up to date.
+The APK embeds the mobile game in a fullscreen, hardware-accelerated WebView. The activity requests sensorLandscape so the phone can turn either way in landscape. Its local HTTPS origin serves only files in the packaged game. There is no network permission or local server. The app uses Android's WebView for WebGL 2, ES modules, gzip decompression and origin storage. Keep Android System WebView up to date.
 
 ## Build on Windows
 
@@ -24,4 +24,4 @@ The default key directory is `$HOME\.android\kestrel`. The PKCS#12 key and Windo
 
 ## Smoke test
 
-Install on a suitable Android device. Disable network access and start a new drive on each circuit. Check simultaneous steering and gas, rotation, lap timing and the graphics selector. Back pauses a drive. A second Back returns to the garage. Switching apps during a drive should return to a paused game. The FPS counter measures the device's actual rendering speed.
+Install on a suitable Android device. Disable network access and start a new drive on each circuit. Check simultaneous steering and gas, both landscape orientations, lap timing and the graphics selector. Back pauses a drive. A second Back returns to the garage. Switching apps during a drive should return to a paused game. The FPS counter measures the device's actual rendering speed.

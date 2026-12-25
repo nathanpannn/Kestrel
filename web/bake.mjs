@@ -41,7 +41,7 @@ function reduced(batch,vehicle){
 }
 const byte=x=>Math.max(0,Math.min(255,Math.round(x)));
 const models=['berlinetta','meridian','vela','forged','touring'];
-const tracks=['mesa','harbour','alpine'];
+const tracks=['mesa','harbour','alpine','verde','sakura','marina'];
 for(const id of [...models,...tracks]){
  const landscape=tracks.includes(id), bins=new Map(),batches=[];
  const raw=fs.readFileSync(path.join(base,'resources/kestrel/meshes/'+id+'.ksm'));
@@ -56,7 +56,7 @@ for(const id of [...models,...tracks]){
    const color=[r,g,b].map(x=>byte(Math.sqrt(x)*255));
    const moving=!landscape && id!=='touring';
    const kind=moving?name:name.startsWith('spruce')?'trees':name.startsWith('juniper')||name==='wild grass'?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
-   const far=landscape && (name.startsWith('ridge') && id==='alpine');
+   const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura'].includes(id));
    const keyBase=(far?'far:':'')+kind+':';
    const tiled=landscape && kind!=='road' && kind!=='water';
    const info=[kind,moving?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving?style:0,far?1:0];
@@ -118,7 +118,8 @@ for(const id of [...models,...tracks]){
    // Grid the top of large horizontal slabs, keeping road paint above them.
    if(sy<=1.1 && Math.max(sx,sz)>70){
      const base=name==='track_base'||name==='proving_pad';
-     const tint=name==='track_base'&&id==='mesa'?[.48,.293,.152]:rgb;
+     const terrain={mesa:[.48,.293,.152],alpine:[.097,.153,.081],verde:[.125,.245,.064],sakura:[.108,.19,.096],marina:[.096,.105,.145]};
+     const tint=base&&terrain[id]?terrain[id]:rgb;
      const surface=world.part(base?'floor':kind,tint);
      grid(surface,Math.ceil(sx/38),Math.ceil(sz/38),(u,v)=>[
         x+(u-.5)*sx*c+(v-.5)*sz*s,y+sy/2+lift-(base?.055:0),z+(v-.5)*sz*c-(u-.5)*sx*s

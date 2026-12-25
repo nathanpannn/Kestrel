@@ -91,7 +91,7 @@ void Simulation::tick_proving_ground(float dt)
     float speed=vel.magnitude();
     g.systems(dt,speed,engine_rpm,exhaust_load,engine_running);
     g.wall_enabled=g.mode==ground::Mode::crash;
-    g.clock(pos.x+g.map_x,pos.z+g.map_z);
+    g.clock(ground::LaneGraph::offset(pos.x+g.map_x,pos.z+g.map_z),ground::LaneGraph::station(pos.x+g.map_x,pos.z+g.map_z));
     g.traffic.step(dt,g.weather,pos.x+g.map_x,pos.z+g.map_z,vel.x,vel.z,g.wall_enabled);
     ambient_temperature=g.weather.value.air;
     road_temperature=ambient_temperature + 9*(1-g.weather.value.cloud);

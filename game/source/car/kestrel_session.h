@@ -20,8 +20,12 @@ namespace spartan::kestrel
     inline constexpr Course courses[]={
         {"Alpine Ring","MOUNTAIN  /  MIXED","alpine","worlds/kestrel.world"},
         {"Red Mesa","DESERT  /  DRY","mesa","worlds/kestrel_mesa.world"},
-        {"Port Azure","HARBOUR  /  DUSK","harbour","worlds/kestrel_harbour.world"}
+        {"Port Azure","HARBOUR  /  DUSK","harbour","worlds/kestrel_harbour.world"},
+        {"Corsa Verde","PARKLAND  /  GP","verde","worlds/kestrel_verde.world"},
+        {"Sakura GP","HILLS  /  GP","sakura","worlds/kestrel_sakura.world"},
+        {"Marina Lights","NIGHT  /  GP","marina","worlds/kestrel_marina.world"}
     };
+    inline constexpr int course_count=static_cast<int>(sizeof(courses)/sizeof(courses[0]));
     inline std::string preset(int i)
     {
         const std::string file=models[i].file;
@@ -52,14 +56,14 @@ namespace spartan::kestrel
         bool initialized=false,open=false,launch=false;
         int model=0, mounted=0, course=0, track=0;
         float orbit=0;
-        std::array<Route,3> routes;
+        std::array<Route,course_count> routes;
         const char* error=nullptr;
 
         // Checkpoints follow the centreline in order. Crossing the finish
         // backwards cannot complete the lap. Retain personal bests per pairing.
         size_t next=0;
         int laps=0;
-        float previous_z=0,elapsed=0,last=0,best[3][3]={};
+        float previous_z=0,elapsed=0,last=0,best[course_count][3]={};
         bool running=false;
         void reset()
         {

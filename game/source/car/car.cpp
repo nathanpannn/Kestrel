@@ -599,8 +599,8 @@ namespace spartan
             {
                 garage.initialized=true;
                 garage.open=!Engine::IsHeadless() || Engine::HasArgument("--kestrel-menu");
-                for(int i=0;i<3;++i)garage.routes[i].read(i);
-                for(int i=1;i<3;++i)
+                for(int i=0;i<kestrel::course_count;++i)garage.routes[i].read(i);
+                for(int i=1;i<kestrel::course_count;++i)
                     if(Engine::HasArgument(kestrel::courses[i].world))garage.course=i;
             }
             garage.track=garage.course;

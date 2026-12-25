@@ -24,16 +24,53 @@ function loop(knots){
    return [0,1].map(k=>mix(a[k],b[k],(d-a[2])/(b[2]-a[2])));
  });
 }
-const alpine=[];
-for(let z=0;z<1100;z+=5)alpine.push([0,z]);
-for(let j=0;j<28;j++)alpine.push([40-40*cos(j*PI/28),1100+40*sin(j*PI/28)]);
-for(let z=1100;z>-50;z-=5)alpine.push([80,z]);
-for(let j=0;j<28;j++)alpine.push([40+40*cos(j*PI/28),-50-40*sin(j*PI/28)]);
-for(let z=-50;z<0;z+=5)alpine.push([0,z]);
+// Tangent fillets keep the GP straights straight. Each corner specifies
+// its apex radius in metres, bounded by both adjoining segments.
+function grandPrix(knots){
+ const raw=[];
+ for(let i=0;i<knots.length;i++){
+   const [x,z,r]=knots[i];
+   const direction=([a,b])=>{
+     const len=Math.hypot(a-x,b-z);
+     return [(a-x)/len,(b-z)/len,len];
+   };
+   const a=direction(knots[(i+knots.length-1)%knots.length]),b=direction(knots[(i+1)%knots.length]);
+   const half=Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1])))/2;
+   if(!r||half>PI/2-.001){raw.push([x,z]);continue}
+   const d=Math.min(r/Math.tan(half),.48*a[2],.48*b[2]),radius=d*Math.tan(half);
+   const k=d/(2*Math.cos(half)**2);
+   const cx=x+(a[0]+b[0])*k,cz=z+(a[1]+b[1])*k;
+   const start=Math.atan2(z+d*a[1]-cz,x+d*a[0]-cx);
+   const angle=(PI-2*half)*Math.sign(a[1]*b[0]-a[0]*b[1]);
+   const steps=Math.ceil(Math.abs(angle)*radius);
+   for(let j=0;j<=steps;j++){
+     const t=start+angle*j/steps;
+     raw.push([cx+radius*Math.cos(t),cz+radius*Math.sin(t)]);
+   }
+ }
+ raw.push(raw[0]);
+ const distances=[0];
+ for(let i=1;i<raw.length;i++)distances.push(distances[i-1]+Math.hypot(raw[i][0]-raw[i-1][0],raw[i][1]-raw[i-1][1]));
+ const length=distances.at(-1),n=4*Math.ceil(length/18);
+ let j=1;
+ return Array.from({length:n},(_,i)=>{
+   const s=length*i/n;
+   while(distances[j]<s)j++;
+   const t=(s-distances[j-1])/(distances[j]-distances[j-1]);
+   return [mix(raw[j-1][0],raw[j][0],t),mix(raw[j-1][1],raw[j][1],t)];
+ });
+}
+const alpine=Array.from({length:560},(_,i)=>{
+ const angle=2*PI*i/560;
+ return [400*(1-cos(angle)),400*sin(angle)];
+});
 export const routes={
  alpine,
  mesa:loop([[0,0],[0,147],[-82,286],[-57,378],[59,403],[190,306],[337,374],[419,315],[392,166],[246,90],[212,-55],[123,-147],[27,-113]]),
- harbour:loop([[0,0],[0,123],[53,183],[188,190],[246,260],[332,244],[386,172],[331,107],[178,88],[132,31],[191,-40],[287,-58],[324,-121],[253,-184],[59,-179],[0,-101]])
+ harbour:loop([[0,0],[0,123],[53,183],[188,190],[246,260],[332,244],[386,172],[331,107],[178,88],[132,31],[191,-40],[287,-58],[324,-121],[253,-184],[59,-179],[0,-101]]),
+ verde:grandPrix([[0,0],[0,430,66],[110,500,57],[110,640,94],[360,790,164],[660,700,130],[770,465,120],[690,340,66],[505,360,90],[440,195,69],[630,85,112],[670,-155,120],[390,-290,160],[0,-245,124]]),
+ sakura:grandPrix([[0,0],[0,250,110],[-150,390,66],[20,535,65],[-65,710,81],[235,795,87],[310,565,55],[470,700,84],[695,560,80],[520,310,119],[285,285,73],[255,140,67],[610,-55,98],[570,-290,85],[290,-155,65],[90,-285,62],[0,-190,81]]),
+ marina:grandPrix([[0,0],[0,515,89],[340,515,75],[340,365,57],[160,340,52],[160,200,52],[585,200,72],[680,500,69],[830,460,70],[780,55,85],[420,-30,59],[660,-240,71],[500,-425,85],[335,-290,61],[0,-370,114]])
 };
 fs.mkdirSync('resources/kestrel/routes',{recursive:true});
 for(const [name,points] of Object.entries(routes)){

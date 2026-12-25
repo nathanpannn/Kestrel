@@ -41,7 +41,7 @@ The cars share a platform and wheelbase. Each has its own body mesh, torque curv
 | F6 | Hide or show the compact HUD. Close F3 first. |
 | F7 | Start or pause a slow orbit in chase view while parked. C recentres, or accelerate to drive. |
 
-Keyboard steering uses the 200 Hz physics tick. For Alpine Ring’s first right loop, brake on the straight, enter around 55–60 km/h and ease off D as the car turns toward the return straight. Tap A or D for a small correction and hold for a longer turn. The rack builds up speed gradually, has less travel at high speed, and returns faster on release. Holding both directions requests center. The direct wheel and gamepad retain their own steering paths. The yaw controller can still correct a slide. Damage can still pull the car to one side.
+Keyboard steering uses the 200 Hz physics tick. Use short taps of D to follow the continuous right-hand bend around Alpine Ring. Ease off before the ice at 780 m. Tap A or D for a small correction and hold for a longer turn. The rack builds up speed gradually, has less travel at high speed, and returns faster on release. Holding both directions requests center. The direct wheel and gamepad retain their own steering paths. The yaw controller can still correct a slide. Damage can still pull the car to one side.
 
 ## Alpine track and coupe
 
@@ -53,32 +53,35 @@ The world selects ACES filmic tone mapping, emissive bloom, screen-space ambient
 
 `source/car/kestrel_materials.inl` generates tileable noise at load time and derives the normal, roughness and cavity maps from a common height field. The coupe, tires and selected trackside materials use these maps. The vegetation has a green-weighted subsurface profile.
 
-Two drainage channels behind the infield barriers use film thickness in metres. The water traces a planar mirror ray in the existing DirectX ray-tracing pass. Damp banks keep a rougher reflection. Moving caustics approximate the concentration of refracted sunlight under a shallow ripple field. The caustic pattern fades at distance. Dirt, snow and gravel particles come from each tire's contact patch. Paved surfaces no longer emit gravel dust. A wet film leaves droplets, and deeper water adds a short lateral splash.
+The lake and drainage areas sit behind the guardrails. The water traces a planar mirror ray in the existing DirectX ray-tracing pass. Damp banks keep a rougher reflection. Moving caustics approximate the concentration of refracted sunlight under a shallow ripple field. The caustic pattern fades at distance. Dirt, snow and gravel particles come from each tire's contact patch. Paved surfaces no longer emit gravel dust. A wet film leaves droplets, and deeper water adds a short lateral splash.
 
-The original parametric models live in `proving_ground/art`. The generator writes indexed meshes with local pivots and material data to `resources/kestrel/meshes`. Spartan uploads them on world load. The guardrail meshes and PhysX collision boxes use the same dimensions and bend points from `art/circuit.mjs`. The straight sections use one collider per side. Overlapping boxes close the joints around the curves.
+The original parametric models live in `proving_ground/art`. The generator writes indexed meshes with local pivots and material data to `resources/kestrel/meshes`. Spartan uploads them on world load. The guardrail meshes and PhysX collision boxes use the same dimensions and bend points from `art/circuit.mjs`. Overlapping collision boxes close every joint around each track.
 
 ## Circuits
 
 Each circuit has a timed lap beginning at the start line. Pass the checkpoints in order and cross the line again to see the previous lap and session best for that car and track. R cancels the current lap. Best times last until the game closes.
 
-- **Red Mesa** is a 1.80 km desert circuit with a fast opening section and sweeping bends between sandstone formations.
-- **Port Azure** is a 1.71 km harbour circuit with tighter corners and illuminated barriers beside the water. Both new circuits have a route map and run as solo time trials.
-- **Alpine Ring** keeps traffic, the split-grip section and the original short challenge. The full lap timer runs in Free drive.
+- **Alpine Ring** runs clockwise around a lake for 2.51 km. It includes traffic, a split-grip section and a five-gate sprint. The full lap timer runs in Free drive.
+- **Red Mesa** is a 1.80 km desert circuit with sweeping bends between sandstone formations.
+- **Port Azure** is a 1.71 km harbour circuit with illuminated barriers beside the water.
+- **Corsa Verde** combines a long parkland straight with a chicane and fast curves over 3.32 km.
+- **Sakura GP** links S-bends through cherry groves over 3.70 km.
+- **Marina Lights** follows a waterfront street course with sharp corners and long straights over 4.04 km at night.
+
+The five courses outside Alpine Ring run as solo time trials.
 
 ### Alpine Ring
 
-The first straight runs along +Z near X = 0. The return runs near X = 80. The turns have a 40 m centreline radius. The two-lane circuit is about 2.55 km. The two straights share the following material bands.
+The centreline is a circle with a 400 m radius, centred at X = 400 m and Z = 0. The car starts at the origin pointing along +Z. Road conditions and timing gates use distance along the circle from the grid.
 
-| World Z in metres | Base condition |
+| Distance along the lap | Base condition |
 | --- | --- |
-| Before 250 | Asphalt. The canopy over the outward lane from 92 to 156 m shelters the road. |
-| 250 to 780 | Dry asphalt through Valley and Ridge. The water channels run beyond the inner rails at X = 11.5–17.5 m and X = 62.5–68.5 m. |
-| 780 to 1020 | Ice with a parallel snow strip on the right portion of the outward road. Straddle X = 4 to split the wheel contacts. |
-| After 1020 | Asphalt and the turn pad |
+| Before 250 m | Asphalt. A canopy provides shelter between 92 and 156 m. |
+| 250 to 780 m | Dry asphalt with water beyond the rails. |
+| 780 to 1,020 m | Ice with a snow strip starting 4 m to the right of centre. |
+| After 1,020 m | Asphalt back to the start line. |
 
-The outer shoulders are gravel on the west and dirt on the east. The infield between straights is dirt. A continuous PhysX slab avoids suspension impulses at material seams. Thin surface meshes provide different colours and roughness. Painted lines, markers and service buildings are scenery. The barrier, pillars, pit walls and traffic have collision bodies.
-
-**Free drive** starts with five traffic vehicles. Both straights stay dry in clear weather until the ice section. Rain can still wet the track. **Time challenge** measures five forward crossings at Z = 10, 255, 500, 745 and 990 m within 8 m of the outward centreline. Time starts on the first crossing and freezes at the last. **Crash test** raises a barrier at Z = 68 in the starting lane. Select the mode at rest and press R before each run. Use the MCP command below for repeatable front and rear impacts with a JSON report.
+**Free drive** starts with five traffic vehicles. Rain can wet the asphalt. **Time challenge** measures five forward crossings at 10, 255, 500, 745 and 990 m within 8 m of the centreline. Time starts on the first crossing and freezes at the last. **Crash test** raises a barrier 68 m along the starting lane. Select the mode at rest and press R before each run.
 
 ## Build
 
@@ -89,7 +92,7 @@ pwsh -File proving_ground/build.ps1
 npm ci --prefix tools/mcp/spartan_engine --ignore-scripts --no-audit --no-fund
 ```
 
-The wrapper calls the supplied project generator, Premake and MSBuild. Its first run can fetch the engine's prebuilt dependencies. Use `-Offline` after setup. The build wrapper bakes any missing mesh set. After editing the model scripts run `node proving_ground/build_world.mjs` to replace the generated worlds, route files, materials and eight mesh files.
+The wrapper calls the supplied project generator, Premake and MSBuild. Its first run can fetch the engine's prebuilt dependencies. Use `-Offline` after setup. The build wrapper bakes any missing mesh set. After editing the model scripts run `node proving_ground/build_world.mjs` to replace the generated worlds, route files, materials and eleven mesh files.
 
 ## Validation
 
@@ -121,9 +124,9 @@ node proving_ground/check_track.mjs
 node tools/mcp/spartan_engine/benchmark_kestrel.mjs 2560x1600 --drive
 ```
 
-The second invocation selects the timed challenge, starts from a simulated Up arrow press and supplies steering and pedals with `vehicle_set_input`. It follows the left side of the straight, samples surface names, grip and water depth, checks for collisions and captures the finish. The car drives continuously between sections. With `--turn`, the car continues past the finish into the outside barrier. The `--rails` test drives into each side from a repaired grid start and checks the preset switch. The track checker reads the generated world and verifies that each barrier overlaps exactly two neighbours in one of two closed loops.
+The second invocation selects the timed challenge, starts from a simulated Up arrow press and supplies steering and pedals with `vehicle_set_input`. It follows the outer lane of the ring, samples surface names, grip and water depth, checks for collisions and captures the finish. The car drives continuously between sections. With `--turn`, the car continues past the finish into the outside barrier. The `--rails` test drives into each side from a repaired grid start and checks the preset switch. The track checker reads the generated world and verifies that each barrier overlaps exactly two neighbours in one of two closed loops.
 
-The loop check hands control back to simulated keys after the fifth gate, then steers with A and D through the entire first right turn. The garage tour switches through all three cars and tracks, drives off the line, and returns with F2. Other headless tests bypass the garage.
+The loop check hands control back to simulated keys after the fifth gate, then steers with A and D past the halfway point of the circle. The garage tour switches through all three cars and all six tracks, drives off the line, and returns with F2. Other headless tests bypass the garage.
 
 The benchmark divides rendered frame counts by elapsed wall time. It starts after shader warm-up and samples seven one-second intervals during acceleration with `--drive`. Omit that flag for a three-second grid measurement. Use `--quality` for the original graphics configuration. To measure the first kilometre, run the course test without `--rolling` so screenshot capture time is excluded. Close the interactive game before measuring.
 

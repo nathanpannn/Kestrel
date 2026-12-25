@@ -1,11 +1,14 @@
-import {cars,bakeRoute,reset,step} from './drive.js';
+import {cars,bakeRoute,reset,step} from './drive.js?v=110';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
  {id:'mesa',name:'Red Mesa',type:'Desert'},
- {id:'harbour',name:'Port Azure',type:'Waterfront'}
+ {id:'harbour',name:'Port Azure',type:'Waterfront'},
+ {id:'verde',name:'Corsa Verde',type:'Parkland'},
+ {id:'sakura',name:'Sakura GP',type:'Hills'},
+ {id:'marina',name:'Marina Lights',type:'Night race'}
 ];
-let render,model=0,course=1,mode='garage',ready=false,quality=0,camera=0;
+let render,model=0,course=0,mode='garage',ready=false,quality=0,camera=0;
 let frameCount=0,frameSeconds=0,hudAge=0;
 let state=reset(),best=0,previous=0,bank=0;
 const keys=new Set(),touches=new Map(),keyboard=new Map();
@@ -42,13 +45,13 @@ document.oncontextmenu=e=>e.preventDefault();
 const pad=(n,width=2)=>String(n).padStart(width,'0');
 const stamp=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))+'.'+pad(Math.floor(t*100)%100);
 function mapView(track){
- const p=track.path.map(([x,z])=>track.id==='alpine'?[z,x]:[x,-z]);
+ const p=track.path.map(([x,z])=>[x,-z]);
  const xs=p.map(a=>a[0]),ys=p.map(a=>a[1]);
  const x=Math.min(...xs),y=Math.min(...ys);
  const w=Math.max(...xs)-x,h=Math.max(...ys)-y;
  const scale=Math.min(118/w,100/h);
  track.xy=([a,b])=>{
-   const [u,v]=track.id==='alpine'?[b,a]:[a,-b];
+   const [u,v]=[a,-b];
    return [70+(u-x-w*.5)*scale,61+(v-y-h*.5)*scale];
  };
  const points=track.path.map(pt=>track.xy(pt).map(v=>v.toFixed(1)).join(',')).join(' ');
@@ -57,6 +60,7 @@ function mapView(track){
 async function load(){
  ready=false;
  const car=cars[model],track=tracks[course];
+ $('distance').textContent=' / '+(track.length/1000).toFixed(2)+' KM';
  $('index').textContent=pad(model+1)+' OF 03';
  $('name').textContent=car.name;
  $('class').textContent=car.body.toUpperCase();
@@ -85,7 +89,7 @@ $('quality').onclick=()=>{
  $('quality').textContent='Graphics · '+['Auto','High','Performance'][quality];
  render.setQuality(quality);
 };
-const recordKey=()=>['kestrel-v1',tracks[course].id,cars[model].id].join('-');
+const recordKey=()=>[tracks[course].id==='alpine'?'kestrel-ring-v2':'kestrel-v1',tracks[course].id,cars[model].id].join('-');
 function change(next){
  mode=next;release();bank=previous=hudAge=frameCount=frameSeconds=0;
  if(next==='race')$('fps').textContent='';
@@ -95,7 +99,7 @@ function change(next){
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur();
 }
 function start(){
- if(!ready)return;
+ if(!ready||!$('rotate').hidden)return;
  change('race');
  state=reset();
  $('map').innerHTML=tracks[course].map+'<circle id="marker" r="6" stroke="#fff" stroke-width="2" fill="#ff5522"/>';
@@ -157,8 +161,8 @@ function hud(){
  label('time',stamp(s.time));
  label('title',track.name.toUpperCase()+' · LAP '+pad(s.lap));
  label('record',best?'BEST  '+stamp(best):'BEST  --:--.--');
- const hairpin=track.id==='alpine'&&((s.z>980&&s.z<1095&&s.x<15)||(s.z<50&&s.z>-45&&s.x>65));
- label('message',s.noticeTime>0?s.notice:hairpin&&speed>64?'BRAKE  ·  60 KM/H':s.ice?'ICE':'');
+ const approachingIce=track.id==='alpine'&&s.distance>=685&&s.distance<780;
+ label('message',s.noticeTime>0?s.notice:approachingIce?'ICE AHEAD':s.ice?'ICE':'');
 }
 function lap(result){
  const pb=!best||result<best;
@@ -172,7 +176,7 @@ function frame(now){
  const elapsed=previous?(now-previous)/1000:0;
  const dt=Math.min(.125,elapsed);
  previous=now;
- if(ready&&mode!=='pause'&&!document.hidden){
+ if(ready&&mode!=='pause'&&!document.hidden&&$('rotate').hidden){
    if(mode==='race'){
      bank+=dt;
      while(bank>=1/120){
@@ -199,11 +203,38 @@ function fail(error){
  $('error').hidden=false;
  $('error').textContent='Kestrel could not load. Check your connection and reload in a recent version of Safari or Chrome with WebGL 2 enabled.';
 }
+// Browsers that disallow orientation lock keep the game paused until
+// the phone turns sideways. Desktop windows can still be freely resized.
+const portrait=matchMedia('(orientation: portrait)');
+const handheld=matchMedia('(pointer: coarse)');
+function orientation(){
+ const blocked=portrait.matches&&(handheld.matches||navigator.maxTouchPoints>0);
+ $('rotate').hidden=!blocked;
+ if(blocked){
+   release();
+   if(mode==='race')pause();
+ }
+ previous=bank=0;
+}
+portrait.addEventListener('change',orientation);
+handheld.addEventListener('change',orientation);
+addEventListener('resize',orientation);
+$('wide').hidden=!(document.fullscreenEnabled&&screen.orientation?.lock);
+$('wide').onclick=async()=>{
+ try{
+   if(!document.fullscreenElement)await document.documentElement.requestFullscreen();
+   await screen.orientation.lock('landscape');
+ }catch{
+   $('wide').hidden=true;
+   $('rotate').querySelector('p').textContent='Enable auto-rotate and turn your device sideways to play.';
+ }
+};
+orientation();
 async function init(){
- render=await import('./render.js?v=2');
+ render=await import('./render.js?v=110');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=110')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){

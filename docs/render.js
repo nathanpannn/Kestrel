@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget} from './budget.js?v=2';
+import {FrameBudget} from './budget.js?v=110';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -42,6 +42,9 @@ const sky=new T.Mesh(new T.SphereGeometry(2300,36,24),skyMat);sky.renderOrder=10
 const lighting={
  mesa:[0x517fc5,0xffdfba,0xffdbab,0xe2b594,.00155,3.65,1.74,.55,.62,-.87],
  alpine:[0x4674b2,0xffead3,0xffe0ae,0xc6cbd0,.00138,3.5,1.69,.58,.42,-.89],
+ verde:[0x356ea5,0xffedcc,0xffe7c2,0xc9d0b4,.0016,3.66,1.82,-.52,.73,-.67],
+ sakura:[0x6c81bf,0xffc4aa,0xffd2bb,0xe7bdc2,.0018,3.11,1.71,.84,.37,-.75],
+ marina:[0x101834,0x563b71,0xc3d2ff,0x45385c,.0023,1.09,1.39,.4,.29,-.87],
  harbour:[0x514e99,0xffad99,0xffac81,0xd996aa,.00248,1.85,1.16,-.65,.184,-.9]};
 const direction=V();
 function light(id){
@@ -50,11 +53,11 @@ function light(id){
  skyMat.uniforms.direction.value.copy(direction);
  skyMat.uniforms.upper.value.setHex(top);skyMat.uniforms.horizon.value.setHex(horizon);
  scene.fog=new T.FogExp2(haze,density);
- ambient.color.setHex(id==='harbour'?0xcbc9ff:0xe5efff);
+ ambient.color.setHex(id==='marina'?0xbfcaff:id==='harbour'?0xcbc9ff:0xe5efff);
  ambient.groundColor.setHex(id==='mesa'?0xd59a6a:0x988992);
  ambient.intensity=fill;
  sun.color.setHex(warm);sun.intensity=power;
- renderer.toneMappingExposure=id==='harbour'?1.33:1.12;
+ renderer.toneMappingExposure=id==='marina'?1.54:id==='harbour'?1.33:1.12;
 }
 function noiseMaps(){
  const size=256,buf=new Uint8Array(size*size*4),normal=buf.slice();
@@ -114,7 +117,7 @@ function material(kind,rough,metal,emit,flags,moving){
  materialCache.set(key,m);return m;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=2');
+ const res=await fetch('./assets/'+id+'.bin?v=110');
  if(!res.ok)throw Error('Missing '+id);
  let buf=await res.arrayBuffer();
  if(new Uint8Array(buf)[0]===31){
@@ -181,14 +184,14 @@ const flares=new T.Group();scene.add(flares);
 const plate=new T.Mesh(new T.PlaneGeometry(15.7,1.76),new T.MeshBasicMaterial({transparent:true,depthWrite:false}));
 plate.position.set(0,6.31,-5.67);scene.add(plate);
 function gantry(){
- plate.visible=stage.id!=='alpine';if(!plate.visible)return;
+ plate.visible=true;
  const c=document.createElement('canvas');c.width=1536;c.height=176;
  const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';
  g.fillStyle='#f8faff';g.font='bold 100px Inter, Arial, sans-serif';
  g.fillText(stage.name.toUpperCase().split('').join(' '),768,94);
  for(const side of [-1,1])for(let i=0;i<3;i++){
    const x=768+side*(525+i*64);
-   g.fillStyle=i?'#fff':stage.id==='mesa'?'#ff672d':'#00efff';
+   g.fillStyle=i?'#fff':({mesa:'#ff672d',alpine:'#ff5522',verde:'#22d688',sakura:'#ff5295'})[stage.id]||'#00efff';
    g.beginPath();g.moveTo(x-40,137);g.lineTo(x-5,39);g.lineTo(x+40,39);g.lineTo(x+5,137);g.fill();
  }
  plate.material.map?.dispose();plate.material.map=new T.CanvasTexture(c);
@@ -215,8 +218,8 @@ function capture(){
 function paintLights(id){
  for(const f of flares.children)f.material.dispose();
  flares.clear();
- if(id==='harbour')for(let i=0;i<6;i++){
-   const [x,z]=stage.path[i*9];
+ if(id==='harbour'||id==='marina')for(let i=0;i<6;i++){
+   const [x,z]=stage.path[i*(id==='marina'?7:9)];
    for(const side of [-1,1])flares.add(glow(x+side*7.63,7.6,-z,0xffd1ad,2.83));
  }
 }

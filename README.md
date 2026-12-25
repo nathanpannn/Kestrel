@@ -1,14 +1,14 @@
 # Kestrel Motorsport
 
-A driving simulator with three original cars and three closed circuits. Try a timed lap through a mountain pass, follow the sandstone walls of Red Mesa, or take the waterfront bends at dusk.
+A driving simulator with three original cars and six circuits. Hold a steady line around Alpine Ring, link the sweeping bends of Red Mesa or chase the clock on three new Grand Prix courses.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.0.2/Kestrel-v1.0.2-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/latest)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.0/Kestrel-v1.1.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.0/Kestrel-v1.1.0-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
 
 ## Windows
 
-Download **Kestrel-v1.0.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The first launch compiles shaders and can take several minutes. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.1.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The first launch compiles shaders and can take several minutes. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 In the garage, use A / D to change cars, W / S to select a circuit and Enter to drive. The arrows and mouse also work.
 
@@ -27,18 +27,18 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.0.2/Kestrel-v1.0.2-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.1.0/Kestrel-v1.1.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
-All three cars and circuits work offline. Rotate the phone for landscape or portrait. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
+All three cars and six circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
 ## Phone and web
 
-Open **[Kestrel on the web](https://nathanpannn.github.io/Kestrel/)** in a current Safari or Chrome browser with WebGL 2 and gzip decompression support. Choose your car using the arrows, tap a circuit, then tap **Drive**. Landscape gives you a wider view. Portrait works too.
+Open **[Kestrel on the web](https://nathanpannn.github.io/Kestrel/)** in a current Safari or Chrome browser with WebGL 2 and gzip decompression support. Choose your car using the arrows, tap a circuit, then tap **Drive**. Hold your phone in landscape. If your browser cannot lock the screen, the game pauses in portrait. Turn the device sideways again and tap **Resume**.
 
 - Hold the left or right arrow with your left thumb and use **Gas**, **Brake** or **E-Brake** with your right. Slide between buttons to switch. After stopping, release the brake and press it again to reverse.
 - **Cam** cycles through three views. **↻** resets the car and lap. Pause to resume or return to the garage. Best laps are saved locally per car and circuit if storage is available.
 - On a keyboard, use WASD or the arrow keys, Space for the handbrake, V for views, R to restart, P or Esc to pause and F2 for the garage.
-- Tap **Graphics** to cycle through Auto, High and Performance. Auto targets 60 FPS by adjusting the 3D resolution, distant detail and shadow workload. It keeps the touch controls at native resolution. The FPS readout under the lap timer measures actual rendered frames. The phone, browser, temperature and power-saving settings can limit the frame rate. High increases the shadow resolution and draw distance. Performance starts at a lower pixel count and adapts on slower phones. Red Mesa loads first. Alpine Ring streams about 27 MB on first selection.
+- Tap **Graphics** to cycle through Auto, High and Performance. Auto targets 60 FPS by adjusting the 3D resolution, distant detail and shadow workload. It keeps the touch controls at native resolution. The FPS readout under the lap timer measures actual rendered frames. The phone, browser, temperature and power-saving settings can limit the frame rate. High increases the shadow resolution and draw distance. Performance starts at a lower pixel count and adapts on slower phones. Alpine Ring loads first. Each circuit streams on demand.
 
 ![Touch controls on the Port Azure circuit](screenshots/web.png)
 
@@ -52,9 +52,11 @@ The silent browser edition uses the same vehicle meshes and circuit layouts, com
 | Meridian GT | Shooting brake | 390 Nm | 1,510 kg |
 | Vela R | Open speedster | 360 Nm | 1,210 kg |
 
-### Alpine Ring · 2.55 km
+## Choose a circuit
 
-Watch for the ice section. A dry entry speed of about 55–60 km/h works well for the first hairpin.
+### Alpine Ring · 2.51 km
+
+Follow a continuous right-hand bend around a mountain lake. The circle has a 400 m radius. Ease off before the ice at 780 m and keep the steering steady.
 
 ![Alpine Ring](screenshots/alpine.png)
 
@@ -69,6 +71,24 @@ Long sweeping corners through the sandstone formations.
 Tighter turns, dockside cranes and illuminated barriers at sunset.
 
 ![Port Azure](screenshots/harbour.png)
+
+### Corsa Verde · 3.32 km
+
+Carry speed down the parkland straight, brake for the chicane and use the full width of the sweeping bends.
+
+![Corsa Verde pit straight](screenshots/verde.png)
+
+### Sakura GP · 3.70 km
+
+Link the S-bends past the cherry trees. A tidy exit sets up the next change of direction.
+
+![Sakura GP grandstand and Ferris wheel](screenshots/sakura.png)
+
+### Marina Lights · 4.04 km
+
+Race alongside the sailboats at night. The long waterfront straight leads into a series of tight street corners.
+
+![Marina Lights waterfront at night](screenshots/marina.png)
 
 ## Build from source
 

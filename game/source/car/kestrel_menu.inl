@@ -43,7 +43,7 @@ if(garage.open)
         canvas->AddLine(pt(x-direction*3,y-6),pt(x+direction*3,y),color,2.3f*s);
         canvas->AddLine(pt(x+direction*3,y),pt(x-direction*3,y+6),color,2.3f*s);
     };
-    const float left=52, y=H*.43f-130;
+    const float left=52, y=H*.39f-130;
     const auto shade=IM_COL32(9,14,21,237);
     canvas->AddRectFilledMultiColor(pt(0,0),pt(W*.25f,H),base,shade,shade,base);
     canvas->AddRectFilledMultiColor(pt(W*.25f,0),pt(W*.57f,H),shade,fade,fade,shade);
@@ -65,7 +65,7 @@ if(garage.open)
         arrow(x+22,y+9,j?1.f:-1.f,milk);
     }
     garage.model=(garage.model+change+3)%3;
-    garage.course=(garage.course+3+int(key(KeyCode::Arrow_Down)||key(KeyCode::S))-int(key(KeyCode::Arrow_Up)||key(KeyCode::W)))%3;
+    garage.course=(garage.course+kestrel::course_count+int(key(KeyCode::Arrow_Down)||key(KeyCode::S))-int(key(KeyCode::Arrow_Up)||key(KeyCode::W)))%kestrel::course_count;
     const auto& model=kestrel::models[garage.model];
     snprintf(text,sizeof(text),"GARAGE     /     0%d    OF    03",garage.model+1);
     label(left,y,15,orange,text);
@@ -83,20 +83,21 @@ if(garage.open)
         if(click && hover(x,y+243,46,30))garage.model=j;
     }
     if(garage.error)label(left,y+280,16,yellow,garage.error);
-    const float top=H-179, span=(W-left*2-28)/3;
-    label(left,H-210,15,milk,"C I R C U I T");
-    for(int j=0;j<3;j++)
+    const float span=(W-left*2-28)/3;
+    label(left,H-254,15,milk,"C I R C U I T S");
+    for(int j=0;j<kestrel::course_count;j++)
     {
-        const float x=left+(span+14)*j;
-        const bool over=hover(x,top,span,87);
+        const float top=H-229+73.f*(j/3);
+        const float x=left+(span+14)*(j%3);
+        const bool over=hover(x,top,span,65);
         if(over && click)garage.course=j;
         const bool active=garage.course==j;
-        canvas->AddRectFilled(pt(x,top),pt(x+span,top+87),active?IM_COL32(47,45,45,250):over?IM_COL32(42,53,67,250):panel,6*s);
-        canvas->AddRect(pt(x,top),pt(x+span,top+87),active?orange:line,6*s,1.45f*s);
-        outline(j,x+66,top+43,93,55,active?milk:muted,false);
-        label(x+130,top+18,23,active?milk:dim,kestrel::courses[j].name);
+        canvas->AddRectFilled(pt(x,top),pt(x+span,top+65),active?IM_COL32(47,45,45,250):over?IM_COL32(42,53,67,250):panel,6*s);
+        canvas->AddRect(pt(x,top),pt(x+span,top+65),active?orange:line,6*s,1.45f*s);
+        outline(j,x+60,top+32,86,45,active?milk:muted,false);
+        label(x+118,top+9,21,active?milk:dim,kestrel::courses[j].name);
         snprintf(text,sizeof(text),"%s    %.2f km",kestrel::courses[j].type,garage.routes[j].length*.001f);
-        label(x+130,top+52,13,active?orange:muted,text);
+        label(x+118,top+39,13,active?orange:muted,text);
     }
     label(left,H-53,15,dim,"A  /  D     Car         W  /  S     Circuit         F2     Return to garage");
     const float bx=W-left-268;
@@ -109,13 +110,13 @@ if(garage.open)
     arrow(bx+241,H-47,1,base);
     return;
 }
-if(garage.track || (garage.running && g.mode==car::ground::Mode::drive))
-{
-    if(garage.track)
+if(garage.track || g.mode==car::ground::Mode::drive)
     {
         canvas->AddCircleFilled(pt(W-112,143),80*s,IM_COL32(5,10,19,135));
         outline(garage.track,W-112,143,112,123,milk,true);
     }
+if(garage.track || (garage.running && g.mode==car::ground::Mode::drive))
+{
     snprintf(text,sizeof(text),"LAP %02d     %02d:%05.2f",garage.laps+1,int(garage.elapsed)/60,std::fmod(garage.elapsed,60.f));
     label(28,79,18,milk,text);
     if(garage.laps && !g.damage.impacts){

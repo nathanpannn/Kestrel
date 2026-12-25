@@ -200,7 +200,8 @@ namespace road_tests
                 weather.step(.005f,j);
                 float grip=weather.sample(0,34).grip(60,0);
                 max_delta=std::max(max_delta,std::abs(grip-last)); last=grip;
-                graph.step(.005f,weather,0,210,0,0,false);
+                const auto parked=LaneGraph::pose(210,0);
+                graph.step(.005f,weather,parked.x,parked.z,0,0,false);
             }
             check("sheltered vs exposed depth m",weather.sample(0,110).depth==0 && weather.sample(0,34).depth>0 && max_delta<.005f,weather.sample(0,110).depth,weather.sample(0,34).depth);
             auto clear=LaneGraph::idm(15,20,40,13,1,0),storm=LaneGraph::idm(15,20,40,13,.55f,2);

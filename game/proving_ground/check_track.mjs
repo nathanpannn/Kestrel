@@ -1,7 +1,7 @@
 // Read the baked PhysX boxes, including rounded rotations, independently of the mesh generator.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-for(const name of ['alpine','mesa','harbour']){
+for(const name of ['alpine','mesa','harbour','verde','sakura','marina']){
 const world=name==='alpine'?'kestrel':'kestrel_'+name;
 const xml=fs.readFileSync('worlds/'+world+'.world','utf8');
 const route=fs.readFileSync('resources/kestrel/routes/'+name+'.txt','utf8').trim().split(/\r?\n/).map(row=>row.split(' ').map(Number));
@@ -19,7 +19,7 @@ const radius=(box,x,z)=>box.axes.reduce((r,[u,v],i)=>r+box.half[i]*Math.abs(u*x+
 const touches=(a,b)=>[...a.axes,...b.axes].every(([x,z])=>
   Math.abs(x*(a.x-b.x)+z*(a.z-b.z))<radius(a,x,z)+radius(b,x,z)-.002);
 // Each rail overlaps exactly two neighbours. The only connected components
-// must be the outside and inside loops, each extending beyond both straights.
+// must be the outside and inside loops, each extending beyond the entire route.
 const graph=rails.map(a=>rails.filter(b=>a!==b && touches(a,b)));
 const unseen=new Set(rails);
 let loops=0;
@@ -45,12 +45,11 @@ for(const [x,z] of route){
   }
 }
 console.log(name,rails.length,'connected static barriers in two closed loops. Centreline clear.');
-if(name!=='alpine')continue;
-const channels=[...xml.matchAll(/(<Entity [^>]+>)\s*<render [^>]*material_name="(?:bath|wet)" /g)];
-assert.equal(channels.length,6);
-for(const [,entity] of channels){
-  const [x]=values(entity,'position'),[w]=values(entity,'scale');
-  assert(Math.min(x,80-x)-w/2>10.4,'Water crosses into a lane');
+assert.equal(rails.length,2*route.length);
+assert.equal(route.length%4,0,'Checkpoint stride');
+if(name==='alpine'){
+  for(const [x,z] of route)assert(Math.abs(Math.hypot(x-400,z)-400)<.001,'Broken Alpine ring');
+  assert(xml.includes('name="traffic_4"')&&xml.includes('name="impact_wall"'));
+  console.log('400 m circle verified.');
 }
-console.log('Both channels clear the inside rails.');
 }

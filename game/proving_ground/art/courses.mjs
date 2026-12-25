@@ -1,18 +1,21 @@
 import fs from 'node:fs';
+import {venues,buildVenue} from './circuit.mjs';
 import {routes} from './routes.mjs';
 import {Pack,X,Y,Z,O,add,mul,unit as norm,sub,lerp,box,beam,pipe,face,grid,mix,random,seedForest,PI,tau,cos,sin,min,max} from './geometry.mjs';
 
-export function bakeCourses({header,player,entity,physics,xyz,unit,yaw,ground,label}){
- for(const name of ['mesa','harbour']){
+export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,ground,label}){
+ for(const name of Object.keys(routes)){
   const port=name==='harbour',path=routes[name],count=path.length,world=new Pack();
+  const alpine=name==='alpine',gp=['verde','sakura','marina'].includes(name),night=name==='marina';
+  const venue=venues[name];
   const m=(key,material)=>world.part(key,material);
-  seedForest(port?1782:5093);
+  seedForest(venue.seed);
   const rand=(a,b)=>mix(a,b,random());
   const road=m('track',[.081,.093,.105,.805,0,0,32]),rubber=m('tire line',[.035,.041,.044,.91]);
   const paint=m('white line',[.81,.82,.77,.58,.03,0,16]),black=m('graphite',[.044,.053,.069,.6,.27]);
-  const accent=m('kerb',port?[.023,.54,.66,.43]:[.76,.035,.009,.5]),sand=m('stone',[.48,.293,.152,.91]);
+  const accent=m('kerb',[...venue.color,.43]),sand=m('stone',[.48,.293,.152,.91]);
   const steel=m('zinc',[.228,.247,.263,.39,.64]),concrete=m('plinth',[.33,.341,.359,.87]),glass=m('glass',[.018,.048,.084,.168,.52]);
-  const glow=m('lamps',[.96,.764,.543,.19,0,4,64]),neon=m('guide',port?[.015,.68,1,.15,0,3.1,64]:[1,.324,.054,.23,0,.54,64]);
+  const glow=m('lamps',[.96,.764,.543,.19,0,4,64]),neon=m('guide',(port||night)?[.015,.68,1,.15,0,3.1,64]:[1,.324,.054,.23,0,.54,64]);
   const red=m('beacons',[1,.037,.014,.2,0,2.45,64]);
   const at=i=>path[(i+count)%count];
   const frames=path.map(([x,z],i)=>{
@@ -23,14 +26,21 @@ export function bakeCourses({header,player,entity,physics,xyz,unit,yaw,ground,la
    const {p,f,r}=frames[(i+count)%count];return add(add(p,mul(r,u)),add(mul(Y,y),mul(f,t)));
   };
   const strip=(group,i,a,b,y)=>face(group,point(i,a,y),point(i,b,y),point(i+1,b,y),point(i+1,a,y),Y);
-  let xml=header.replace('name="kestrel"','name="kestrel_'+name+'"').replace('Kestrel proving ground',port?'Port Azure':'Red Mesa');
+  const file=alpine?'kestrel':'kestrel_'+name;
+  let xml=header.replace('name="kestrel"','name="'+file+'"').replace('Kestrel proving ground',venue.title);
   xml+=entity(name,'0 0 0',unit,'',770121)+player;
-  xml+=ground('track_base',170,-.51,130,1900,1,1900,port?'gravel':'dirt',true);
+  if(alpine)xml+=traffic;
+  xml+=ground('track_base',gp||alpine?330:170,-.51,130,1900,1,1900,port||night?'gravel':'dirt',true);
+  const ice=m('ice',[.31,.48,.61,.18,.12]),snow=m('snow',[.87,.91,.97,.79]);
+  const length=2*PI*400;
   // Surface and guard rails share a sample frame. The only horizontal
   // collision plane is the continuous track base below the painted ribbon.
   for(let i=0;i<count;i++){
-   strip(road,i,-9.96,9.96,.009);
-   if(i%3===0)strip(paint,i,-.061,.061,.018);
+   const station=(i+.5)*length/count;
+   if(alpine&&station>=780&&station<1020){
+     strip(ice,i,-9.96,4,.009);strip(snow,i,4,9.96,.009);
+   }else strip(road,i,-9.96,9.96,.009);
+   if(!gp&&i%3===0)strip(paint,i,-.061,.061,.018);
    for(const side of [-1,1]){
     strip(paint,i,side*7.79,side*7.95,.02);
     for(const dir of [-1,1]){
@@ -45,24 +55,24 @@ export function bakeCourses({header,player,entity,physics,xyz,unit,yaw,ground,la
     const a=v(0,.491),b=v(1,.491),delta=sub(b,a),len=Math.hypot(...delta);
     beam(i%8<2?accent:concrete,a,b,.512,.994);
     beam(black,v(0,1.005),v(1,1.005),.528,.057);
-    beam(port?neon:paint,v(0,.725,9.666),v(1,.725,9.666),.031,.059);
+    beam(port||night?neon:paint,v(0,.725,9.666),v(1,.725,9.666),.031,.059);
     box(i%4===0?red:steel,v(0,1.062),[.161,.092,.14]);
     xml+=entity('guardrail',xyz(...lerp(a,b,.5)),xyz(.526,1.34,len+.29),physics(),undefined,yaw(Math.atan2(delta[0],delta[2])));
-    if(port){
+    if(port||night){
      if(i%2===0)beam(black,v(0,.95),v(0,2.725),.082);
      for(const h of [1.35,2.04,2.68])beam(steel,v(0,h),v(1,h),.017);
     }
-    if(i%(port?9:19)===0){
+    if(i%(night?7:port?9:19)===0){
      const x=v(0,7.17,10.62),tip=v(0,7.7,7.31);
      pipe(steel,v(0,0,10.62),x,.139,.082,10);
      beam(steel,x,tip,.135);beam(glow,tip,v(0,7.56,8.37),.37,.138);
-     if(port)xml+=entity('lamp',xyz(...tip),unit,'<light flags="0" light_type="2" intensity_photometric="48000" range="32" angle="1.17" color_r=".91" color_g=".92" color_b="1"/>\n',undefined,xyz(Math.SQRT1_2,0,0,Math.SQRT1_2));
+     if(port||(night&&i%21===0))xml+=entity('lamp',xyz(...tip),unit,'<light flags="0" light_type="2" intensity_photometric="48000" range="32" angle="1.17" color_r=".91" color_g=".92" color_b="1"/>\n',undefined,xyz(Math.SQRT1_2,0,0,Math.SQRT1_2));
     }
     const curve=frames[(i+3)%count].f[0]*frames[i].f[2]-frames[(i+3)%count].f[2]*frames[i].f[0];
     if(i%3===0 && side*curve<-.19){
      beam(black,v(0,1),v(0,2.39),.077);
      beam(black,v(0,1.49),v(0,2.53),1.04,.17,frames[i].f);
-     for(const h of [-1,1])beam(port?neon:glow,point(i,side*10.14,2+h*.373,-.136),point(i,side*9.67,2,-.136),.125,.111,Z);
+     for(const h of [-1,1])beam(port||night?neon:glow,point(i,side*10.14,2+h*.373,-.136),point(i,side*9.67,2,-.136),.125,.111,Z);
     }
    }
   }
@@ -78,9 +88,11 @@ export function bakeCourses({header,player,entity,physics,xyz,unit,yaw,ground,la
   }
   box(black,[0,6.31,6],[21.51,1.95,.625]);
   box(neon,[0,5.35,5.62],[21.51,.082,.2]);
-  xml+=label('circuit',0,6,5.65,port?'PORT  AZURE':'RED  MESA',.99);
+  xml+=label('circuit',0,6,5.65,venue.title.toUpperCase(),.99);
   const clearance=(x,z)=>Math.sqrt(Math.min(...path.map(([a,b])=>(a-x)**2+(b-z)**2)));
-  if(!port){
+  if(alpine||gp){
+    buildVenue({name,venue,world,m,frames,point,count,clearance,rand,paint,accent,black,concrete,steel,glass,red,neon,glow});
+  }else if(!port){
    // Sandstone tables, eroded ledges, rock gardens and the desert floor.
    const strata=[[.298,.088,.039],[.445,.141,.056],[.562,.228,.1],[.713,.376,.17],[.403,.126,.047]].map((c,j)=>m('ridge'+j,[...c,.95]));
    const bush=m('juniper',[.16,.214,.081,.84]),stem=m('cacti',[.064,.152,.067,.76]);
@@ -172,6 +184,6 @@ export function bakeCourses({header,player,entity,physics,xyz,unit,yaw,ground,la
    }
   }
   world.save(name);
-  fs.writeFileSync('worlds/kestrel_'+name+'.world',xml+' </Entities>\n</World>\n');
+  fs.writeFileSync('worlds/'+file+'.world',xml+' </Entities>\n</World>\n');
  }
 }

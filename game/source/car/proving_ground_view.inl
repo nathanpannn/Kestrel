@@ -173,7 +173,9 @@ namespace proving_view
         const auto& w=g.weather;
         landscape();
         animate(body,sim);
-        const float daylight=kestrel::session.track==2 ? .762f : kestrel::session.track==1 ? .646f : .698f;
+        constexpr float course_times[]={.698f,.646f,.762f,.61f,.723f,.785f};
+        static_assert(sizeof(course_times)/sizeof(float)==kestrel::course_count);
+        const float daylight=course_times[kestrel::session.track];
         const float solar_time=daylight+.58f*(w.day-.52f);
         if (auto* sun=World::GetDirectionalLight())
         {

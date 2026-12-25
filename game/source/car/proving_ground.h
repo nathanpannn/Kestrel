@@ -108,22 +108,19 @@ namespace car::ground
         }
     };
 
-    // Two directed lanes. Each path has two straights and two half circles.
-    // s is centreline distance so neighbours in either lane share a station.
+    // The ring starts at (0,0), tangent to +Z. Both lanes share the
+    // centreline arc length used for surface sampling and timing gates.
     struct LaneGraph
     {
-        static constexpr float straight=1150, arc=125.663706f, length=2*(straight+arc);
+        static constexpr float radius=400.f, length=6.28318530718f*radius;
         struct Pose { float x, z, yaw; };
         static float wrap(float s) { return s - length*std::floor(s/length); }
+        static float station(float x,float z) { return wrap(radius*std::atan2(z,radius-x)); }
+        static float offset(float x,float z) { return radius-std::hypot(radius-x,z); }
         static Pose pose(float s, float lane)
         {
-            s = wrap(s);
-            const bool returning = s >= straight+arc;
-            if (returning) s -= straight+arc;
-            float theta = (returning ? 3.14159265f : 0) + std::max(s-straight,0.f)/40;
-            float r = 40 - lane*3.65f;
-            float z = returning ? 1100-std::min(s,straight) : -50+std::min(s,straight);
-            return {40-r*std::cos(theta),z+r*std::sin(theta),theta};
+            const float theta=wrap(s)/radius, r=radius-lane*3.65f;
+            return {radius-r*std::cos(theta),r*std::sin(theta),theta};
         }
         struct Driver { float s, lane, speed, desired; int target; float wait=0; };
         std::array<Driver,5> cars{{{165,0,12,14,0},{293,0,9,10,0},{426,1,17,22,1},{930,0,12,16,0},{1630,1,17,21,1}}};
@@ -142,8 +139,7 @@ namespace car::ground
             for (size_t i=0; i<cars.size(); ++i)
             {
                 Driver& d = cars[i];
-                Pose here = pose(d.s,d.lane);
-                auto patch = weather.sample(here.x,here.z);
+                auto patch = weather.sample(d.lane*3.65f,d.s);
                 float mu = patch.grip(60,0) * (1-.52f*ramp(patch.depth,.0001f,.006f));
                 float gap[2]{1000,1000}, speed[2]{}, behind[2]{1000,1000};
                 for (int lane=0; lane<2; ++lane)
@@ -166,7 +162,7 @@ namespace car::ground
                         if (std::abs(dx*b-dz*a)<width) obstacle(dx*a+dz*b,fx*a+fz*b);
                     };
                     test(px,pz,vx,vz,2.25f);
-                    if (barrier) test(0,68,0,0,2.6f);
+                    if (barrier) { const auto wall=pose(68,0); test(wall.x,wall.z,0,0,2.6f); }
                 }
                 int lane = d.target, other=1-lane;
                 d.wait -= dt;
@@ -176,7 +172,7 @@ namespace car::ground
                 }
                 d.lane += std::clamp(d.target-d.lane,-dt*.36f,dt*.36f);
                 float cruise = d.desired*std::sqrt(mu)/(1+.12f*weather.value.fog);
-                if (std::fmod(d.s,straight+arc)>straight-75) cruise=std::min(cruise,12.f*std::sqrt(mu));
+                if (d.s>720 && d.s<1020) cruise=std::min(cruise,14.f*std::sqrt(mu));
                 float a=2;
                 for (int j=0;j<2;++j) if (j==d.target || std::abs(d.lane-j)<.58f)
                     a=std::min(a,idm(d.speed,cruise,gap[j],speed[j],mu,weather.value.fog));

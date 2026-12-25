@@ -1,4 +1,4 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.0.0
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.1.0
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.
@@ -27,8 +27,9 @@ Y / T       Change weather / time of day
 G           Alpine Ring modes
 Alt + F4    Quit
 
-For the first Alpine Ring hairpin, start braking before the turn. Try
-55-60 km/h on dry asphalt. Cross the start line to begin a timed lap.
+Alpine Ring is a continuous right turn. Watch for the ice and snow sector
+780 m into the lap. Cross the start line to begin a timed lap.
+Try Corsa Verde, Sakura GP and Marina Lights for Grand Prix racing.
 
 CREDITS
 Kestrel is a modified game built with Spartan Engine by Panos Karabelas.

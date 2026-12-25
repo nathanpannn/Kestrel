@@ -5,6 +5,9 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 const host='127.0.0.1', port=await find_free_port(host,48810);
+// Match the Alpine centreline in art/routes.mjs. Positive offset is right.
+const offsetAt=(x,z)=>400-Math.hypot(400-x,z);
+const station=([x,,z])=>400*Math.atan2(z,400-x);
 const child=spawn_engine(path.join(engine_root,'spartan_d3d12_development.exe'),engine_root,[
   '--headless',...(process.argv.includes('--garage')?['--kestrel-menu']:[]),...(process.argv.includes('--native')?['--headless-size=2560x1600']:process.argv.includes('--hd')?['--headless-size=1920x1080']:[]),'--mcp-control','--mcp-port='+port,'--no-steam','--proving-ground','-game','--world','worlds/kestrel.world']);
 const client=new EngineClient({host,port,timeout_ms:30000});
@@ -80,10 +83,12 @@ try{
       throw Error('Course load timeout');
     };
     const tour=process.argv.includes('--tour');
-    for(const [name,course] of [['meridian','mesa'],['vela','harbour'],['kestrel','alpine']]){
+    const lineup=[['meridian','mesa'],['vela','harbour'],['kestrel','verde'],
+                  ['meridian','sakura'],['vela','marina'],['kestrel','alpine']];
+    for(const [name,course] of tour ? lineup : lineup.slice(0,3)){
       if(tour)await press('S');
       await press('D',1800);
-      await capture(name);
+      await capture(tour ? name+'_'+course : name);
       if(!tour)continue;
       await press('Enter');
       await readyDrive();
@@ -145,14 +150,14 @@ try{
       await wait(900);
       const initial=await call('vehicle_telemetry',{include_csv:false,include_skeleton:false});
       if(initial.proving_ground?.energy_j!==0)throw Error('Repair failed');
-      const rail=side>0?9.95:13.74;
+      const rail=9.93;
       let steering=0, peak=0, closest=0, contact=0, z=0;
       const limit=performance.now()+12000;
       while(performance.now()<limit){
         const car=await call('vehicle_set_input',{throttle:contact?0:1,brake:contact?1:0,handbrake:0,steering});
         if(!car.ok) throw Error(car.error);
-        const x=side*car.position[0];
-        z=car.position[2];
+        const x=side*offsetAt(car.position[0],car.position[2]);
+        z=station(car.position);
         closest=Math.max(closest,x);
         peak=Math.max(peak,car.speed_kmh);
         if(x>rail || z>85)throw Error('Missed rail at '+car.position);
@@ -205,7 +210,7 @@ try{
     await wait(8100);
     await capture('storm');
   } else if(process.argv.includes('--course')){
-    // Input-only pass. Stay left of the AI lanes and hold about 72 km/h.
+    // Input-only pass. Follow the outer lane and slow before the ice.
     await call('input_inject',{keys:['G'],duration:.2});
     await wait(650);
     const key=await call('input_inject',{keys:['Arrow_Up'],duration:1.2});
@@ -225,14 +230,16 @@ try{
     const fps=(a,b)=>Math.round(10000*(b[1]-a[1])/(b[0]-a[0]))/10;
     const limit=Date.now()+120000;
     let logAt=0;
-    while(Date.now()<limit && car.position[2]<1005){
+    while(Date.now()<limit && station(car.position)<1045){
       await wait(80);
-      const [x,,z]=car.position;
-      const vx=car.linear_velocity[0];
-      const request=Math.max(-.23,Math.min(.23,-.068*(x+3.4)-.145*vx));
+      const [wx,,wz]=car.position, [vx,,vz]=car.linear_velocity;
+      const z=station(car.position), x=offsetAt(wx,wz);
+      const lateralSpeed=((400-wx)*vx-wz*vz)/(400-x);
+      const request=Math.max(-.23,Math.min(.23,.016-.068*(x+2.1)-.145*lateralSpeed));
       const steering=request+.035*Math.sign(request);
-      const throttle=Math.max(0,Math.min(1,.16+.085*(72-car.speed_kmh)));
-      car=await call('vehicle_set_input',{throttle,steering,brake:car.speed_kmh>79?.14:0});
+      const target=z<675?72:38;
+      const throttle=Math.max(0,Math.min(1,.16+.085*(target-car.speed_kmh)));
+      car=await call('vehicle_set_input',{throttle,steering,brake:car.speed_kmh>target+4?.22:0});
       if(!car.ok) throw Error(car.error);
       if(z>=logAt) {
         const state=(await call('vehicle_telemetry',{include_csv:false,include_skeleton:false})).proving_ground;
@@ -253,30 +260,27 @@ try{
     }
     const turn=process.argv.includes('--turn'), loop=process.argv.includes('--loop');
     if(!turn && !loop)await call('vehicle_set_input',{throttle:0,brake:1,steering:0});
-    if(car.position[2]<1000 || !['Dry','Ice'].every(s=>seen.has(s)) || seen.size!==2) throw Error('Incomplete course');
+    if(station(car.position)<1000 || !['Dry','Ice'].every(s=>seen.has(s)) || seen.size!==2) throw Error('Incomplete course');
     console.log('course fps',fps(startFrame,await frames()));
     if(!turn && !loop)await capture('completed');
     console.log('course passed',Array.from(seen));
     if(loop){
-      // Leave analogue control before turn-in. Use discrete key presses and
-      // releases from the approach, around the whole arc and onto the return.
+      // Use discrete key presses from the ice sector to the southbound arc.
       await call('vehicle_enter',{mcp_controlled:false});
-      const deadline=performance.now()+24000;
-      let lastSide=0, lastKey='', lastLog=0, peakOffset=0, apex=false, exit=false;
+      const deadline=performance.now()+48000;
+      let lastSide=0, lastKey='', lastLog=0, peakOffset=0, exit=false;
       let minSpeed=Infinity, maxSpeed=0, presses=0;
       while(performance.now()<deadline){
         car=await call('vehicle_get');
         if(!car.ok || car.mcp_controlled)throw Error('Keyboard did not take control');
         const [x,,z]=car.position,[vx,,vz]=car.linear_velocity;
         const speed=car.speed_kmh;
-        const distance=(x,z)=>Math.hypot(x-40,Math.max(0,z-1100))-40;
-        const offset=distance(x,z);
-        const predicted=distance(x+.65*vx,z+.65*vz);
+        const offset=offsetAt(x,z);
+        const predicted=offsetAt(x+.65*vx,z+.65*vz);
         const keys=[];
         if(speed<58) keys.push('W');
-        else if(speed>64 && z>1025)keys.push('S');
-        const bending=z>=1094;
-        const side=predicted>.18 ? 1 : predicted<(bending?-1.65:-.25) ? -1 : 0;
+        else if(speed>64)keys.push('S');
+        const side=predicted<-.45 ? 1 : predicted>.65 ? -1 : 0;
         if(side) keys.push(side>0?'D':'A');
         if(side>0 && lastSide!==side)presses++;
         lastSide=side;
@@ -289,13 +293,10 @@ try{
           console.log('bend',x.toFixed(1),z.toFixed(1),speed.toFixed(1),car.steering.toFixed(3),lastKey||'coast');
           lastLog=performance.now();
         }
-        if(z>=1100){
-          apex ||= z>1130 && Math.abs(x-40)<6;
-          minSpeed=Math.min(minSpeed,speed); maxSpeed=Math.max(maxSpeed,speed);
-          peakOffset=Math.max(peakOffset,Math.abs(offset));
-        }
+        minSpeed=Math.min(minSpeed,speed); maxSpeed=Math.max(maxSpeed,speed);
+        peakOffset=Math.max(peakOffset,Math.abs(offset));
         if(Math.abs(offset)>7.5)throw Error('Left asphalt at '+car.position);
-        if(apex && x>72 && z<1080 && vz<0){exit=true;break;}
+        if(x>790 && z<-20 && vz<0){exit=true;break;}
         await wait(85);
       }
       await call('input_inject',{release:true});
@@ -306,17 +307,13 @@ try{
     } else if(turn){
       // Continue straight beyond the last gate and impact the curved wall.
       const timeout=performance.now()+15000;
-      let hit=false, maxZ=car.position[2];
+      let hit=false, peakOutward=0;
       while(performance.now()<timeout){
-        // Stabilise the exit from the split-grip surface before the bend.
-        const request=Math.max(-.2,Math.min(.2,-.046*car.position[0]-.153*car.linear_velocity[0]));
-        const steering=hit || car.position[2]>=1097 ? 0 : request+.035*Math.sign(request);
-        car=await call('vehicle_set_input',{throttle:hit?0:.27,brake:hit?1:0,steering});
+        car=await call('vehicle_set_input',{throttle:hit?0:.27,brake:hit?1:0,steering:0});
         if(!car.ok)throw Error(car.error);
         const [x,,z]=car.position;
-        maxZ=Math.max(z,maxZ);
-        if(z<1100 && !hit){ await wait(50); continue; }
-        if(Math.hypot(x-40,z-1100)>54)throw Error('Car escaped the outside curve');
+        peakOutward=Math.max(-offsetAt(x,z),peakOutward);
+        if(peakOutward>9.93)throw Error('Car escaped the outside curve');
         const d=(await call('vehicle_telemetry',{include_csv:false,include_skeleton:false})).proving_ground;
         if(!hit && d.energy_j>0){
           console.log('turn hit',x,z,'energy',d.energy_j);
@@ -325,8 +322,8 @@ try{
         if(hit && Math.abs(car.speed_kmh)<4)break;
         await wait(50);
       }
-      if(!hit || maxZ<1110)throw Error('Expected contact deeper into the bend, maximum Z '+maxZ);
-      console.log('turn passed',maxZ);
+      if(!hit || peakOutward<7)throw Error('Expected outside wall contact, peak offset '+peakOutward);
+      console.log('turn passed',peakOutward);
       await capture('turn');
     }
   } else if(!process.argv.includes('--scene-only') && !process.argv.includes('--keyboard') && !process.argv.includes('--garage')) {

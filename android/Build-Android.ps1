@@ -37,6 +37,7 @@ $assets = @(
     'index.html','game.js','budget.js','drive.js','render.js','garage.css','site.webmanifest','icon.svg',
     'vendor/three.module.min.js','vendor/THREE-LICENSE.txt','assets/OFL.txt',
     'assets/Inter-Regular.ttf','assets/Inter-SemiBold.ttf','assets/alpine.json','assets/harbour.json','assets/mesa.json',
+    'assets/verde.bin','assets/verde.json','assets/sakura.bin','assets/sakura.json','assets/marina.bin','assets/marina.json',
     'assets/alpine.bin','assets/mesa.bin','assets/harbour.bin','assets/berlinetta.bin',
     'assets/forged.bin','assets/meridian.bin','assets/touring.bin','assets/vela.bin'
 )

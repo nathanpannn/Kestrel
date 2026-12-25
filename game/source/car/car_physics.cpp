@@ -662,9 +662,11 @@ namespace spartan
                 // The new circuits use continuous asphalt across the entire road ribbon.
                 if(kestrel::session.track!=0)
                     return climate.sample(0,0,exposure,Weather::SampleWaterDepth(map,false,exposure,climate.value.rain,climate.soaked,climate.pools));
-                const bool porous=map.x < -8 || map.x > 88 || (map.x>8 && map.x<72 && map.z>-50 && map.z<1100);
+                const float lateral=car::ground::LaneGraph::offset(map.x,map.z);
+                const float station=car::ground::LaneGraph::station(map.x,map.z);
+                const bool porous=std::abs(lateral)>8.f;
                 const float depth=Weather::SampleWaterDepth(map,porous,exposure,climate.value.rain,climate.soaked,climate.pools);
-                return climate.sample(map.x,map.z,exposure,depth);
+                return climate.sample(lateral,station,exposure,depth);
             };
         }
         sim.tick(dt);
@@ -681,7 +683,10 @@ namespace spartan
             }
             if (auto* wall=World::GetEntityById(770120))
                 if (auto* actor=wall->GetComponent<Physics>())
-                    actor->DriveKinematic(Vector3(0,g.wall_enabled ? 1.f : -5.f,68),Quaternion::Identity,true);
+                    {
+                    const auto p=car::ground::LaneGraph::pose(68,0);
+                    actor->DriveKinematic(Vector3(p.x,g.wall_enabled ? 1.f : -5.f,p.z),Quaternion::FromAxisAngle(Vector3::Up,p.yaw),true);
+                }
         }
         car_water::tick(*VehicleState().vehicle_simulation, VehicleState().water, GetEntity()->GetObjectId(), dt);
         StampTerrainDeformation(dt);

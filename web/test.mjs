@@ -2,7 +2,7 @@ import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {reset,step,bakeRoute,cars} from '../docs/drive.js';
 const dt=1/120;
-const tracks=['mesa','alpine','harbour'].map(id=>bakeRoute({id,path:JSON.parse(
+const tracks=['mesa','alpine','harbour','verde','sakura','marina'].map(id=>bakeRoute({id,path:JSON.parse(
  readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))}));
 const straight=tracks[1];
 for(const car of cars){
@@ -24,7 +24,7 @@ for(const track of tracks){
    // same five buttons available to players. No pose changes or shortcuts.
    const s=reset(),keys=new Set();
    let result=0,contacts=0;
-   for(let i=0;i<120*260&&!result;i++){
+   for(let i=0;i<120*360&&!result;i++){
      if(i%8===0){
        const [x,z]=track.path[(s.nearest+3)%track.path.length];
        const angle=Math.atan2(x-s.x,z-s.z)-s.yaw;
@@ -51,4 +51,4 @@ for(const track of tracks){
    }
  }
 }
-console.log('Nine full laps and six barrier containment checks passed.');
+console.log('Eighteen full laps and twelve barrier containment checks passed.');

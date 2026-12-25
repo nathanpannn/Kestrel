@@ -93,7 +93,7 @@ export function step(s,track,car,keys,dt){
  const input=Number(keys.has('right'))-Number(keys.has('left'));
  const v=Math.abs(s.speed);
  s.noticeTime-=dt;
- s.ice=track.id==='alpine'&&s.z>780&&s.z<1020&&Math.min(Math.abs(s.x),Math.abs(s.x-80))<8;
+ s.ice=track.id==='alpine'&&s.distance>=780&&s.distance<1020;
  if(gas||!brake){s.hold=false;s.reverse=false}
  if(brake&&s.speed>.05)s.hold=true;
  if(brake&&!s.hold&&!gas&&s.speed<=.05)s.reverse=true;
