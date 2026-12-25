@@ -2,6 +2,8 @@
 // associated roughness and occlusion channels using its normal material path.
 struct SurfaceGrain
 {
+    enum class Profile { Generic, Rock, Bark, Concrete, Enamel };
+    Profile profile = Profile::Generic;
     std::shared_ptr<RHI_Texture> normals, roughness, cavities;
     void apply(Material& mat, float strength, float tile, bool world_space)
     {
@@ -53,7 +55,37 @@ struct SurfaceGrain
                 const float row1=std::lerp(noise(i,j+1,f),noise(i+1,j+1,f),s);
                 h+=std::lerp(row0,row1,t);
             }
-            height[index(x,y)] = h/7.f;
+            // Periodic ridges, grain, pitting and orange peel. Integer
+            // frequencies make both the height and slope tile cleanly.
+            float base = h / 7.f;
+            const float u = 6.2831853f * x / size;
+            const float v = 6.2831853f * y / size;
+            switch (profile)
+            {
+                case Profile::Rock:
+                {
+                    const float bed = .5f + .5f * std::sin(7.f*v + std::sin(2.f*u) + 4.f*base);
+                    base = .8f*base + .17f*bed - .18f*std::max(0.f, 1.f-16.f*bed);
+                    break;
+                }
+                case Profile::Bark:
+                {
+                    const float furrow = .5f + .5f * std::sin(14.f*u + 1.4f*std::sin(v + std::sin(3.f*u)) + 2.f*base);
+                    base = .6f*base + .38f*std::sqrt(furrow);
+                    break;
+                }
+                case Profile::Concrete:
+                {
+                    const float pore = noise(x/2, y/2, 128);
+                    base = .21f + .6f*base - std::max(0.f, (.054f-pore)*3.2f);
+                    break;
+                }
+                case Profile::Enamel:
+                    base = .32f + .24f*base + .06f*noise(x,y,256) + .075f*noise(x/16,y,256);
+                    break;
+                default: break;
+            }
+            height[index(x,y)] = base;
         }
         auto byte=[](float x){ return std::byte(static_cast<unsigned char>(255.f*std::clamp(x,0.f,1.f)+.5f)); };
         for (int y=0;y<size;++y)

@@ -334,3 +334,44 @@ header span{font-size:.6em;letter-spacing:.16em}
 #meter{font-variant-numeric:tabular-nums}
 .contrast #timing,.contrast #message:not(:empty){background:#000;color:white;padding:8px;border-radius:5px;text-shadow:none}
 .contrast #timing *{color:white}
+
+/* Cup debrief, practice and the replay timeline */
+#result>div{width:min(630px,95vw);padding:clamp(12px,3vh,26px)}
+#result>div,#result>div *{touch-action:pan-y}
+#result p{margin:8px 0 14px}
+#resultActions,#splits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#resultActions button{padding:7px}
+#splits:empty,#challenge:empty,#exitHint:empty{display:none}
+#splits button{padding:10px 12px;text-align:left;background:#192535;color:#bccbde}
+#splits button[aria-pressed=true]{border-color:#ff9367;background:#32221e}
+#splits button strong{display:block;color:white;font-size:clamp(16px,3.8vh,22px);margin:3px 0}
+#splits button small{display:block;font-size:12px;letter-spacing:0;color:#e5eaf2}
+#splits button .gain{color:#7fe3be}
+#splits button .loss{color:#ffb391}
+#challenge,#mastery,#clipDetails,#violetNote{font-size:13px;line-height:1.55;color:#cfd9e7}
+#mastery,#violetNote{display:block;margin-bottom:12px}
+#clipLibrary{margin:9px 0}
+#clipDetails button{margin-left:8px;min-height:32px}
+#pauseTrack{display:block;letter-spacing:.06em;color:#ffad86;font-size:13px}
+#swatches button:disabled{opacity:.42;cursor:default}
+#swatches button:disabled:after{content:'×';font-size:20px}
+#transport{position:absolute;bottom:var(--foot);left:50%;transform:translateX(-50%);display:flex;align-items:center;width:min(78vw,550px);padding:6px;gap:6px;background:#08121eed;border-radius:10px}
+#transport input{min-width:40px;flex:1;accent-color:var(--accent)}
+#transport button{min-width:44px;font-size:13px}
+#transport [aria-pressed=true]{background:var(--accent);color:#08121e}
+#race.replaying #rev,#race.replaying #drifting{display:none}
+#exitHint{position:absolute;top:var(--top);left:50%;transform:translateX(-50%);padding:8px 14px;background:#07101dda;border-bottom:2px solid #ffc184;border-radius:5px;font-weight:600;white-space:nowrap;letter-spacing:.045em}
+#exitHint.aligned{border-color:#80f4cb;color:#80f4cb}
+@media (max-width:780px),(max-height:430px){
+ #result small,#result p,#result button{font-size:12px;letter-spacing:0}
+ #resultActions button{min-height:36px;padding:4px}
+ #result h2{margin:5px 0;font-size:21px}
+ #result p{margin:5px 0 8px}
+ #splits button{padding:6px 8px}
+ #splits button small{font-size:11px}
+ #transport{width:93vw}
+ #exitHint{top:calc(var(--top) + 44px);font-size:11px;padding:4px 8px}
+ #message{top:35%;font-size:11px;letter-spacing:0;max-width:60vw;white-space:normal;text-align:center}
+ #swatches{gap:9px}
+ #swatches button{width:34px;height:34px}
+}

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget,renderProfile} from './budget.js?v=1.5.0';
+import {FrameBudget,renderProfile} from './budget.js?v=1.6.0';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -107,7 +107,7 @@ const [grain,normals]=noiseMaps();
 // The atlas is shared across all venues and loaded only when needed.
 let foliage,loading;
 async function canopyTexture(){
- const res=await fetch('./assets/foliage.bin?v=1.5.0');
+ const res=await fetch('./assets/foliage.bin?v=1.6.0');
  if(!res.ok)throw Error('Missing foliage');
  const data=await inflate(res);
  if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
@@ -123,7 +123,7 @@ async function canopyTexture(){
 }
 let decals,decalLoad;
 async function markings(){
- const res=await fetch('./assets/decals.bin?v=1.5.0');
+ const res=await fetch('./assets/decals.bin?v=1.6.0');
  if(!res.ok)throw Error('Missing decal atlas');
  const rgba=new Uint8Array(await inflate(res));
  if(rgba.length!==4194304)throw Error('Incomplete decal atlas');
@@ -192,7 +192,18 @@ function material(kind,rough,metal,emit,flags,moving){
  if(kind==='decals'||kind==='livery'){
    const m=new T.MeshLambertMaterial({vertexColors:true,map:decals,alphaTest:.42,
     alphaToCoverage:true,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-   if(kind==='decals')m.onBeforeCompile=softenDistance;
+   if(kind==='decals')m.onBeforeCompile=s=>{
+     softenDistance(s);
+     // Wear is confined to the first three atlas cells. Keep braking
+     // boards, drain grates, grid IDs and livery sharp at every distance.
+     s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+       #include <map_fragment>
+       #ifdef USE_FOG
+         if(vMapUv.y<0.25 && vMapUv.x<0.75)
+           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.094,.105),.66*smoothstep(14.,55.,vFogDepth));
+       #endif
+     `);
+   };
    materialCache.set(key,m);return m;
  }
  if(kind==='canopy'){
@@ -257,7 +268,7 @@ async function inflate(res){
  return buf;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=1.5.0');
+ const res=await fetch('./assets/'+id+'.bin?v=1.6.0');
  if(!res.ok)throw Error('Missing '+id);
  const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);
@@ -701,7 +712,7 @@ function gantry(){
 const sunHalo=glow(0,0,0,0xffc890,115);
 sunHalo.material.opacity=.285;scene.add(sunHalo);
 let world,body,wheels,stage,traffic,quality=0,garage=true,aspect=1,view=0,spin=0;
-const paints=[0,0x1860ed,0xffc32a,0xeff4fa,0x129463],finishes=[0,0x23262d,0xc68f55];
+const paints=[0,0x1860ed,0xffc32a,0xeff4fa,0x129463,0x893bc7],finishes=[0,0x23262d,0xc68f55];
 let paint=0,finish=0;
 function tint(m,color){
  const stock=!color;

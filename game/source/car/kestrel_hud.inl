@@ -1,7 +1,7 @@
 // Lightweight presentation for the single occupied Kestrel. F3 keeps the full diagnostics.
 static bool hidden = false;
 auto& garage=kestrel::session;
-if(!garage.settings){
+if(!garage.settings&&!kestrel::graphics::editing){
     if(Input::GetKeyDownUnblocked(KeyCode::Z))garage.stable=!garage.stable;
     if(garage.open){
         if(Input::GetKeyDownUnblocked(KeyCode::Q))garage.next_view();
@@ -9,7 +9,7 @@ if(!garage.settings){
         if(Input::GetKeyDownUnblocked(KeyCode::F6))garage.clean=!garage.clean;
         else if(garage.clean && ImGui::IsMouseClicked(ImGuiMouseButton_Left))garage.clean=false;
     }else{
-        if(Input::GetKeyDownUnblocked(KeyCode::Q))garage.high=!garage.high;
+        if(Input::GetKeyDownUnblocked(KeyCode::Q)){garage.high=!garage.high;kestrel::graphics::cut();}
         if(Input::GetKeyDownUnblocked(KeyCode::F6))hidden=!hidden;
     }
 }
@@ -43,24 +43,69 @@ if(!garage.open){
 if(garage.contrast&&!garage.open)canvas->AddRectFilled(pt(15,14),pt(408,157),IM_COL32(0,0,0,255),5*s);
 #include "kestrel_menu.inl"
 if(garage.session_only)label(W*.5f,H-33,17,yellow,"SESSION ONLY",true);
-if(garage.invalid){
+if(garage.changing_grip()){
+    canvas->AddRectFilled(pt(W*.5f-246,66),pt(W*.5f+246,131),dark,5*s);
+    if(garage.invalid)snprintf(text,sizeof(text),"Run invalid   /   %s",garage.invalid);
+    else if(garage.laps==3)snprintf(text,sizeof(text),"Finish    %.2f s     Clean bonus    %s",garage.total,garage.clean_run?"+1":"0");
+    else snprintf(text,sizeof(text),"Lap %d / 3     %s     %.2f s",garage.laps+1,garage.laps==0?"Dry":garage.laps==1?"Rain":"Drying",garage.total+garage.elapsed);
+    label(W*.5f,76,19,milk,text,true);
+    label(W*.5f,104,15,orange,"R    Restart event        F2    Garage",true);
+}else if(garage.drill>=0){
+    canvas->AddRectFilled(pt(W*.5f-254,62),pt(W*.5f+254,131),dark,5*s);
+    std::snprintf(text,sizeof(text),"PRACTICE    /    S%d    %s    %.2f s",garage.drill+1,
+        garage.drill_done?"Finish":garage.drill_running?"Time":"Rolling start",garage.drill_time);
+    label(W*.5f,73,18,yellow,text,true);
+    if(garage.has_reference&&garage.drill_done)
+        std::snprintf(text,sizeof(text),"%+.2f s vs best      R   Retry      Backspace   Return to Cup",
+            garage.drill_time-garage.prior[garage.drill]);
+    else std::snprintf(text,sizeof(text),"R   Retry      Backspace   Return to Cup");
+    label(W*.5f,101,16,milk,text,true);
+}else if(garage.invalid){
     std::snprintf(text,sizeof(text),"PRACTICE    %s",garage.invalid);
     label(W*.5f,73,18,yellow,text,true);
 }else if(garage.notice_time>0){
+    if(garage.result)canvas->AddRectFilled(pt(W*.5f-290,62),pt(W*.5f+290,212),dark,6*s);
     label(W*.5f,73,18,milk,garage.notice,true);
     if(garage.result){
         std::snprintf(text,sizeof(text),"R   Retry      Enter   %s %s      F2   Garage",
             garage.medals()==kestrel::course_count?"Improve":"Next",kestrel::courses[garage.next_cup()].name);
         label(W*.5f,100,16,orange,text,true);
+        for(int sector=0;sector<3;sector++){
+            const float dx=W*.5f+172*(sector-1);
+            const auto ink=sector==garage.worst?yellow:milk;
+            if(garage.has_reference)
+                std::snprintf(text,sizeof(text),"S%d   %.2f  /  %.2f",sector+1,garage.sectors[sector],garage.prior[sector]);
+            else std::snprintf(text,sizeof(text),"S%d   %.2f s",sector+1,garage.sectors[sector]);
+            label(dx,128,16,ink,text,true);
+            canvas->AddLine(pt(dx-82,152),pt(dx+82,152),ink,3*s);
+        }
+        if(garage.has_reference)
+            std::snprintf(text,sizeof(text),"Largest delta    S%d    %+.2f s vs prior best",garage.worst+1,
+                garage.sectors[garage.worst]-garage.prior[garage.worst]);
+        else std::snprintf(text,sizeof(text),"First reference    /    Longest sector    S%d",garage.worst+1);
+        label(W*.5f,159,15,dim,text,true);
+        const char* practice=garage.practice_available()?"Tab   Practise highlighted sector     ":"";
+        std::snprintf(text,sizeof(text),"%sP   Replay%s",practice,garage.clip_failed?"    Clip unsaved":"");
+        label(W*.5f,184,16,yellow,text,true);
     }
 }else if(garage.missing)label(W*.5f,73,15,yellow,"Ghost unavailable. Set a new best.",true);
-const bool quality = ConsoleRegistry::Get().GetAs<float>("r.resolution_scale") >= .99f;
-snprintf(text,sizeof(text),"F5   %s     %.0f FPS",quality ? "Quality 100%" : "Performance 67%",ImGui::GetIO().Framerate);
+snprintf(text,sizeof(text),"F5   %s %d%%    %.0f FPS",kestrel::graphics::names[kestrel::graphics::current.preset],
+    int(100*ConsoleRegistry::Get().GetAs<float>("r.resolution_scale")+.5f),ImGui::GetIO().Framerate);
 label(W-118,25,15,dim,text,true);
 slash(28,25,6,18,orange);
 slash(37,25,6,18,milk);
 label(58,23,20,milk,kestrel::models[garage.mounted].name);
-label(192,25,17,dim,(garage.track || garage.event==3) ? kestrel::courses[garage.track].name : car::ground::mode_names[int(g.mode)]);
+snprintf(text,sizeof(text),"%s   /   %s",garage.forecast?"Changing grip":kestrel::events[garage.event],kestrel::courses[garage.track].name);
+label(192,25,17,dim,text);
+if(!garage.forecast&&garage.event==3&&garage.drill<0&&!garage.running){
+    label(28,78,15,orange,"PRECISION     Clean lap + two marked exits");
+    snprintf(text,sizeof(text),"PACE     Beat %.2f s",garage.pace_target());
+    label(28,102,15,yellow,text);
+    if(garage.active().cup>0){
+        snprintf(text,sizeof(text),"CUP BEST     %.2f s",garage.active().cup);
+        label(28,128,15,milk,text);
+    }
+}
 snprintf(text,sizeof(text),"%s    /    %s    /    %.1f L",car::ground::weather_names[int(g.weather.target)],
     wheel.patch.type==car::ground::Surface::asphalt && wheel.patch.wet>.15f ? "Wet" : car::ground::surface_names[int(wheel.patch.type)],g.fuel);
 label(28,54,15,dim,text);

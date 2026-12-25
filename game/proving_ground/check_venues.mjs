@@ -33,6 +33,7 @@ function checkCourse(id) {
   const { grid, length } = routeGrid(id);
   const data = readFileSync(root + '/meshes/' + id + '.ksm');
   assert.equal(data.readUInt32LE(0), 0x314d534b, id + ' invalid KSM signature');
+  assert(data.readUInt32LE(4) <= 1024, id + ' native material group limit');
   const pivots = new Map();
   let offset = 8, triangles = 0;
   for (let group = 0; group < data.readUInt32LE(4); group++) {
@@ -41,6 +42,10 @@ function checkCourse(id) {
     const origin = [0, 1, 2].map(i => data.readFloatLE(offset + 48 + i * 4));
     const label = id + ' / ' + name;
     assert(name && count && indices && indices % 3 === 0, label + ' malformed group');
+    if (name.startsWith('grass ')) {
+      assert(count % 8 === 0 && indices === count / 8 * 12, label + ' split grass clump');
+      assert(data.readUInt32LE(offset + 32) & 512, label + ' lost canopy material');
+    }
     pivots.set(name, origin);
     triangles += indices / 3;
     offset += 84;

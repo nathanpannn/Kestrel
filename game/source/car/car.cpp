@@ -9,6 +9,10 @@ Commercial use requires written permission and negotiated payment terms.
 #include "pch.h"
 #include "car_physics.h"
 #include "kestrel_session.h"
+#include "kestrel_graphics.h"
+#include "../core/settings.h"
+#include "../rhi/device.h"
+#include "../rhi/vendor_technology.h"
 #include "kestrel_bends.h"
 #include "../core/game_manifest.h"
 #include "../geometry/mesh.h"
@@ -60,6 +64,8 @@ Commercial use requires written permission and negotiated payment terms.
 namespace spartan
 {
     #include "proving_ground_view.inl"
+    #include "kestrel_graphics.inl"
+    #include "kestrel_trace.inl"
     std::vector<Car*> Car::s_cars;
     Car* Car::s_spectated          = nullptr;
     bool Car::s_car_picker_on_foot = false;
@@ -1492,6 +1498,7 @@ namespace spartan
 
     void Car::ResetToSpawn()
     {
+        if(m_definition && m_definition->performance.proving_ground) kestrel::graphics::cut();
         if (!m_vehicle_entity)
         {
             return;
@@ -1628,7 +1635,9 @@ namespace spartan
         m_haptic_initialized = false;
         if (Physics* physics = m_vehicle_entity->GetComponent<Physics>())
         {
-            physics->SetBodyTransform(position, rotation);
+            // Replay moves the existing assembly every frame. Rebuild the suspension
+            // and reset tyre and drivetrain state only for real vehicle resets.
+            physics->SetBodyTransform(position, rotation, !kestrel::session.playback);
             physics->SetLinearVelocity(math::Vector3::Zero);
             physics->SetAngularVelocity(math::Vector3::Zero);
         }
@@ -1948,6 +1957,7 @@ namespace spartan
 
     void Car::ConfigureCameraForView()
     {
+        if(m_definition && m_definition->performance.proving_ground) kestrel::graphics::cut();
         // a script animating the way in or out owns the camera, the view applies once it lets go
         if (m_camera_scripted)
         {
@@ -3444,6 +3454,7 @@ namespace spartan
         if (m_is_drivable && m_definition->performance.proving_ground && IsViewed() && Engine::IsPlayingUnpaused())
         {
             auto& ui=kestrel::session;
+            kestrel::graphics::tick(ui.track);
             auto* physics=m_vehicle_entity->GetComponent<Physics>();
             auto& vehicle=CarPhysics::Get(*physics);
             if(!ui.open&&ui.result&&ui.notice_time>0&&Input::GetKeyDownUnblocked(KeyCode::Enter)){
@@ -3451,7 +3462,7 @@ namespace spartan
             }
             if(!ui.open && Input::GetKeyDownUnblocked(KeyCode::F2))
             {
-                if(auto* sim=vehicle.GetVehicleSimulation()){
+                if(auto* sim=vehicle.GetVehicleSimulation(); sim&&!ui.playback&&ui.drill<0){
                     auto& saved=ui.active();
                     saved.abs_on=sim->get_abs_enabled();
                     saved.tc=sim->get_tc_enabled();
@@ -3459,6 +3470,11 @@ namespace spartan
                     saved.manual=sim->get_manual_transmission();
                     ui.save();
                 }
+                if(ui.changing_grip()){
+                    if(auto* sim=vehicle.GetVehicleSimulation())sim->proving.weather={};
+                    ui.forecast=false;
+                }
+                ui.playback=false;
                 ui.open=true;
                 ui.clean=ui.calibration=false;
                 ui.gallery=0;
@@ -3487,8 +3503,9 @@ namespace spartan
                 }
                 if(ui.launch && !World::IsLoadingFromFile())
                 {
+                    ScopedTimeBlock stage("Kestrel garage launch");
                     ui.launch=false;
-                    ui.save();
+                    if(!ui.playback)ui.save();
                     ui.apply=true;
                     if(ui.course==ui.track)
                     {
@@ -3499,7 +3516,7 @@ namespace spartan
                     }
                     else if(FileSystem::Exists(kestrel::courses[ui.course].world) && World::LoadFromFile(kestrel::courses[ui.course].world))
                         ui.open=false;
-                    else ui.error="Circuit unavailable";
+                    else {ui.error="Circuit unavailable";ui.playback=false;}
                 }
                 if(ui.open)
                 {
@@ -3513,7 +3530,77 @@ namespace spartan
                     return;
                 }
             }
-            if(Input::GetKeyDown(KeyCode::R) || Input::GetKeyDown(KeyCode::Button_South))ui.reset();
+            const auto key=[](KeyCode k){return Input::GetKeyDownUnblocked(k);};
+            const bool retry=Input::GetKeyDown(KeyCode::R)||Input::GetKeyDown(KeyCode::Button_South);
+            if(kestrel::trace::enabled() && key(KeyCode::N)){
+                if(Engine::HasArgument("--kestrel-white")){ui.active().paint=3;proving_view::paint_garage();}
+                SetView(CarView::Chase);
+                kestrel::trace::begin(ui);
+            }
+            if(ui.playback){
+                if(key(KeyCode::Backspace)){
+                    ui.playback=false;ui.reset();ui.apply=true;
+                    ResetToSpawn();SetView(CarView::Chase);kestrel::graphics::cut();
+                    return;
+                }
+                if(key(KeyCode::Space))ui.paused=!ui.paused;
+                if(key(KeyCode::H))ui.half=!ui.half;
+                if(key(KeyCode::V)){
+                    SetView(m_current_view==CarView::Chase?CarView::Hood:CarView::Chase);
+                    kestrel::graphics::cut();
+                }
+                if(key(KeyCode::Enter)&&!ui.pinned){
+                    ui.pinned=ui.write_clip(true);ui.clip_failed=!ui.pinned;
+                }
+                const float end=ui.replay.frames.back().t;
+                if(key(KeyCode::J)||key(KeyCode::K)||retry){
+                    ui.play_time=retry?0.f:ui.replay.gates[key(KeyCode::J)?0:1];
+                    kestrel::graphics::cut();
+                }
+                if(kestrel::trace::enabled())kestrel::trace::step(ui);
+                else if(!ui.paused)ui.play_time=std::min(end,ui.play_time+float(Timer::GetDeltaTimeSec())*(ui.half?.5f:1.f));
+                const auto pose=kestrel::Session::at_time(ui.replay.frames,ui.play_time);
+                vehicle.SetVehicleThrottle(0);vehicle.SetVehicleBrake(0);vehicle.SetVehicleSteering(0,false,true);
+                vehicle.SetVehicleHandbrake(1);
+                PlaceAt(math::Vector3(pose.x,0,pose.z),math::Quaternion::FromAxisAngle(math::Vector3::Up,pose.yaw));
+                proving_view::pace_car(m_vehicle_entity->GetPosition());
+                TickChaseCamera();
+                car_hud::draw_driver_hud(physics,true);
+                return;
+            }
+            if(ui.result&&ui.notice_time>0&&key(KeyCode::P)&&!ui.replay.frames.empty()){
+                ui.start_replay(false);kestrel::graphics::cut();
+                return;
+            }
+            if(ui.drill>=0&&key(KeyCode::Backspace)){
+                ui.reset();ui.apply=true;
+                ResetToSpawn();kestrel::graphics::cut();
+                if(auto* sim=vehicle.GetVehicleSimulation())sim->proving.commands|=car::ground::State::repair;
+                return;
+            }
+            if((ui.drill>=0&&retry)||(ui.result&&ui.notice_time>0&&ui.practice_available()&&key(KeyCode::Tab))){
+                const auto pose=ui.practice_start();
+                const auto rot=math::Quaternion::FromAxisAngle(math::Vector3::Up,pose.yaw);
+                PlaceAt(math::Vector3(pose.x,0,pose.z),rot);
+                constexpr float start_speed=60.f/3.6f;
+                vehicle.SetVehicleHandbrake(0);vehicle.SetVehicleBrake(0);vehicle.SetVehicleSteering(0,false,true);
+                physics->SetLinearVelocity(rot*(math::Vector3::Forward*start_speed));
+                if(auto* sim=vehicle.GetVehicleSimulation()){
+                    sim->proving.commands|=car::ground::State::repair;
+                    for(int i=0;i<4;i++)sim->set_wheel_angular_velocity(i,start_speed/std::max(.1f,sim->get_wheel_radius()));
+                    sim->set_active_gear(3); // reverse and neutral precede first
+                }
+                kestrel::graphics::cut();
+                return;
+            }
+            if(retry)ui.reset();
+            if(ui.changing_grip()){
+                if(auto* sim=vehicle.GetVehicleSimulation()){
+                    auto& state=sim->proving;
+                    if(ui.apply||retry){state.weather={};state.commands|=car::ground::State::repair;}
+                    state.weather.target=ui.laps==1?car::ground::Weather::storm:car::ground::Weather::clear;
+                }
+            }
             const auto p=m_vehicle_entity->GetPosition();
             const auto f=m_vehicle_entity->GetForward();
             if(auto* sim=vehicle.GetVehicleSimulation(); sim && ui.apply){
@@ -3541,9 +3628,10 @@ namespace spartan
                 const int rules=int(g.arcade)+2*int(sim->get_manual_transmission())+4*int(sim->get_abs_enabled())+
                     8*int(sim->get_tc_enabled())+16*int(sim->get_stability_level()>0)+32*int(w.target)+
                     1024*int(w.night)+2048*int(w.automatic)+4096*int(g.mode);
+                ScopedTimeBlock timing("Kestrel lap timing and progress");
                 if(!Input::GetKeyDown(KeyCode::R)&&!Input::GetKeyDown(KeyCode::Button_South))
                     ui.race(p.x,p.z,std::atan2(f.x,f.z),PhysicsWorld::GetStepStatistics().simulated_seconds,
-                        rules,g.mode==car::ground::Mode::drive&&!m_externally_controlled&&!m_camera_scripted);
+                        rules,g.mode==car::ground::Mode::drive&&!m_externally_controlled&&!m_camera_scripted,int(g.damage.impacts));
             }
             proving_view::pace_car(p);
         }
@@ -4405,6 +4493,16 @@ namespace spartan
         {
             float bias=.41f*car::ground::ramp(velocity.Length(),3.f,11.f);
             facing=(facing*(1.f-bias)+velocity.Normalized()*bias).Normalized();
+        }
+        if(circuit&&ui.playback){
+            const auto p=kestrel::Session::at_time(ui.replay.frames,ui.play_time);
+            const math::Vector3 forward(std::sin(p.yaw),0,std::cos(p.yaw));
+            const math::Vector3 position(p.x,0.f,p.z);
+            const auto eye=position-forward*6.4f+math::Vector3::Up*(ui.high?3.9f:2.55f);
+            camera->SetPosition(eye);
+            camera->SetRotation(math::Quaternion::FromLookRotation((position+forward*5.f+math::Vector3::Up*.75f-eye).Normalized(),math::Vector3::Up));
+            if(auto* c=camera->GetComponent<Camera>())c->SetFovHorizontalDeg(85.f);
+            return;
         }
         const bool motion=!circuit || !ui.stable;
         m_chase_camera.Update(m_vehicle_entity->GetPosition(), facing, velocity,

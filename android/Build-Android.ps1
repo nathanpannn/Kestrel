@@ -117,9 +117,9 @@ try {
 }
 $verification = & $java -jar $signer verify --verbose --print-certs "$work\$name"
 $verification
-# Only a signature compatible with the public v1.3.0 APK is suitable for the handoff.
+# Only a signature compatible with the public v1.5.0 APK is suitable for the handoff.
 if ($SignExisting -and !($verification -match 'certificate SHA-256 digest: ebbe82174d733b3dec3b61edabe6cc2fbe8c8d26c20b2106898a997a6d01a5d5$')) {
-    throw 'The signing certificate differs from v1.3.0. Do not distribute this APK.'
+    throw 'The signing certificate differs from v1.5.0. Do not distribute this APK.'
 }
 & $align -c -p 4 "$work\$name"
 Copy-Item -LiteralPath "$work\$name" -Destination "$dist\$name"

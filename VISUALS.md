@@ -1,4 +1,4 @@
-# Kestrel Motorsport circuit guide · v1.5.0
+# Kestrel Motorsport circuit guide · v1.6.0
 
 Each lap has four stretches of distinctive scenery. Use the gaps between them to pick out the next landmark. The ranges below are metres along the centreline from the start of the route. They mark scenery placement, so you may see tall landmarks well before you reach them.
 
@@ -26,11 +26,15 @@ Each lap has four stretches of distinctive scenery. Use the gaps between them to
 - **Cape Sol** starts on the seafront. Look for the striped lighthouse, a terraced village, sails and the stone aqueduct.
 - **Ember Pass** takes you through a covered timber bridge at 130 m. A logging train crosses above the northern straight. Maples and firs line the return to the pits.
 
+See [the v1.6.0 comparisons](screenshots/v160/art/README.md) for the Cedar grove, Blue galleries, lake, working port and customs house. For the earlier comparison see the [v1.4.0 gallery](screenshots/v140/README.md).
+
 ## Motion and performance
 
 Windows moves the flags as a pair of meshes. Web and Android animate flag cloth and leaves in the vertex shader. All three rotate Sakura’s five wheel parts around one hub. On web and Android, turning off effects through the graphics profile also pauses these animations.
 
 The shared 1,024 × 1,024 foliage atlas includes progressively smaller texture levels for distant trees. The web and Android renderer culls vegetation in tiles and can draw fewer triangles per tile at distance. Auto targets 60 FPS. Actual performance depends on the device and scene.
+
+The Windows grass distance setting applies to groups of complete tufts. The default bake uses 128 m cells. Set KESTREL_GRASS_CELL to 0 or 256 before the world bake to test whole groups or larger cells. Recheck all venue and barrier limits after changing the bake.
 
 ## Editing the shared scenery
 
@@ -45,7 +49,7 @@ node proving_ground/check_track.mjs
 node proving_ground/check_venues.mjs
 ```
 
-The venue check reads all nine baked meshes, validates district groups and wheel pivots, and checks vertex clearance near the road. The separate track check verifies collision barriers. Course meshes in this release range from 203,183 to 377,646 triangles before culling, below the 400,000 triangle limit per course.
+The venue check reads all nine baked meshes, validates district groups and wheel pivots, and checks vertex clearance near the road. The separate track check verifies collision barriers. Course meshes in this release range from 203,183 to 378,584 triangles before culling, below the 400,000 triangle limit per course.
 
 From the repository root, refresh and check the assets shared by the web game and Android package.
 

@@ -33,11 +33,11 @@ pwsh -File android/Build-Android.ps1 -Unsigned
 The output filename ends in `-Android-unsigned.apk`. It is aligned for signing and cannot be installed yet. Give the owner this file and its SHA-256 over a trusted channel. The owner should review the corresponding source, verify the hash, and place the APK in `dist/` on the original signing machine. Use the existing Windows signing account and key directory.
 
 ```powershell
-pwsh -File android/Build-Android.ps1 -SignExisting dist/Kestrel-v1.5.0-Android-unsigned.apk
+pwsh -File android/Build-Android.ps1 -SignExisting dist/Kestrel-v1.6.0-Android-unsigned.apk
 python packaging/release.py --verify dist --aapt "$env:ANDROID_HOME/build-tools/36.0.0/aapt2.exe"
 ```
 
-The signing step checks the package ID, version, alignment and signing certificate. The final verification also requires the Windows and web ZIPs. The v1.3.0 certificate SHA-256 is `ebbe82174d733b3dec3b61edabe6cc2fbe8c8d26c20b2106898a997a6d01a5d5`. Keep the keystore and DPAPI file on the signing machine. Test an in-place upgrade from v1.3.0 and verify that records and medals are preserved.
+The signing step checks the package ID, version, alignment and signing certificate. The final verification also requires the Windows and web ZIPs. The v1.5.0 certificate SHA-256 is `ebbe82174d733b3dec3b61edabe6cc2fbe8c8d26c20b2106898a997a6d01a5d5`. Keep the keystore and DPAPI file on the signing machine. Test an in-place upgrade from v1.5.0 and verify that records and medals are preserved.
 
 ## Smoke test
 

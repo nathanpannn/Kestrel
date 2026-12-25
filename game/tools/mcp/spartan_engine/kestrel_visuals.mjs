@@ -4,15 +4,23 @@ import { engine_root } from './project_paths.mjs';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
+const arg=(key,defaultValue)=>process.argv.find(s=>s.startsWith('--'+key+'='))?.split('=')[1]??defaultValue;
+const size=arg('size','1920x1080');
+if(!['1920x1080','2560x1440','3840x2160'].includes(size)) throw Error('Unsupported output size');
+const trace=process.argv.includes('--trace');
+const full=process.argv.includes('--full-lap');
+const flags=[...(process.argv.includes('--uncapped')?['--kestrel-uncapped']:[]),
+             ...(process.argv.includes('--white')?['--kestrel-white']:[]),...(trace?['--kestrel-trace']:[]), ...(full?['--kestrel-full-lap']:[]),
+             ...(process.argv.includes('--raster')?['--safe-mode']:[])];
 const host='127.0.0.1', port=await find_free_port(host,48810);
 const child=spawn_engine(path.join(engine_root,'spartan_d3d12.exe'),engine_root,[
-  '--headless','--kestrel-menu','--headless-size=1920x1080','--mcp-control','--mcp-port='+port,'--no-steam','--proving-ground','-game','--world','worlds/kestrel.world']);
+  '--headless','--kestrel-menu','--headless-size='+size,...flags,'--mcp-control','--mcp-port='+port,'--no-steam','--proving-ground','-game','--world','worlds/kestrel.world']);
 const client=new EngineClient({host,port,timeout_ms:30000});
 const call=(op,args={})=>client.command(op,args,op==='screenshot_take'?90000:30000);
-const preset=process.argv.includes('--quality')?'quality':'performance';
+const preset=process.argv.includes('--quality')?'quality':process.argv.includes('--balanced')?'balanced':'performance';
 const name='visual_'+preset+'_'+Date.now();
 const metadata={preset,build:process.env.KESTREL_BUILD,driver:process.env.KESTREL_DRIVER,
- gpu:process.env.KESTREL_GPU,output:[1920,1080],captures:[]};
+ gpu:process.env.KESTREL_GPU,output:size.split("x").map(Number),flags,captures:[]};
 const capture=async(label)=>{
   const profile=await call('profiler_snapshot');
   const car=await call('vehicle_get');
@@ -58,7 +66,7 @@ try{
     ready=(stats.shaders_compiling+stats.pipelines_compiling===0)?ready+1:0;
   }
   if(ready<4) throw Error('Renderer warm-up timed out');
-  await capture('menu140');
+  await capture('menu');
   const press=async(keys,duration=.12,ms=720)=>{
     const result=await call('input_inject',{keys,duration});
     if(!result.ok)throw Error(result.error); await wait(ms);
@@ -93,12 +101,113 @@ try{
     await wait(2000);
     const scale=await call('cvar_get',{name:'r.resolution_scale'});
     if(!scale.ok)throw Error('Missing internal resolution');
-    if((Number(scale.value)>=.99)!==(preset==='quality'))await press(['F5'],.15,2500);
+    const wanted={quality:1,balanced:.83,performance:.67}[preset];
+    for(let i=0;i<3;i++){
+      const now=await call('cvar_get',{name:'r.resolution_scale'});
+      if(Math.abs(Number(now.value)-wanted)<.01)break;
+      await press(['F5'],.15,1800);
+    }
     const actual=await call('cvar_get',{name:'r.resolution_scale'});
     if(!actual.ok || !Number.isFinite(Number(actual.value)) ||
-       Math.abs(Number(actual.value)-(preset==='quality'?1:.67))>.01)throw Error('Unexpected resolution scale');
+       Math.abs(Number(actual.value)-wanted)>.01)throw Error('Unexpected resolution scale');
   };
-  if(process.argv.includes('--marina')){
+  if(process.argv.includes('--sweep')){
+    for(const id of ['marina','sakura']){
+      if(id!=='marina')await press(['F2']);
+      await choose(id);
+      await enter();
+      await press(['Z']);
+      const scans=[[.67,0,0],[.75,0,0],[.83,0,0],[1,0,0],[.83,1,0],[.83,0,1],[.83,1,1],[.83,0,0,0,1],[.83,0,0,1,0],[.83,0,0,1,1,0],[1,1,1,-1,-1]];
+      for (const [scale,gi,shadow,half=1,ao=1,rt=1] of scans){
+        await press(['R'],.13,400);
+        const vars={resolution_scale:scale,ray_traced_gi:gi,ray_traced_local_shadows:shadow,rt_half_res:half,ssao_half_res:ao,ray_traced_reflections:rt};
+        for(const [k,v] of Object.entries(vars))await set('r.'+k,v);
+        await wait(1600);
+        const applied={};
+        for(const k of Object.keys(vars))applied[k]=Number((await call('cvar_get',{name:'r.'+k})).value);
+        const readings=[];
+        for(let i=0;i<8;i++){const p=await call('profiler_snapshot');readings.push([p.fps,p.gpu_ms,p.cpu_ms,p.render.width,p.render.height,p.frame_generation]);await wait(270)}
+        console.log('scan', JSON.stringify({id,applied,readings}));
+      }
+    }
+  }else if(trace){
+    // Use a clean engine checkout. The engine only enables this path in
+    // headless developer mode. It never writes into a player's replay slots.
+    const tracks=arg('tracks','marina,sakura').split(',');
+    const repeats=Math.min(10,Math.max(1,Number(arg('repeat','1'))));
+    const extra=JSON.parse(arg('settings','{}'));
+    const controls=['resolution_scale','rt_half_res','ssao_half_res','ray_traced_reflections',
+      'ray_traced_local_shadows','ray_traced_gi','motion_blur','bloom','antialiasing_upsampling',
+      'grade.exposure','vsync','dynamic_resolution','ray_traced_sun_shadows'];
+    let run=0;
+    if(process.argv.includes('--graphics')){
+      await press(['G']);await capture('graphics');await press(['G']);
+    }
+    for(const id of tracks){
+      if(run)await press(['F2'],.14,1300);
+      await choose(id);
+      await enter();
+      for(const [key,value] of Object.entries(extra)){
+        if(!controls.includes(key)||!Number.isFinite(value))throw Error('Unknown graphics control '+key);
+        await set('r.'+key,value);
+      }
+      if(process.argv.includes('--rain')){await press(['Y']);await press(['Y']);await wait(8000)}
+      if(process.argv.includes('--uncapped'))await set('r.vsync',0);
+      const settings={};
+      for(const key of controls){
+        const q=await call('cvar_get',{name:'r.'+key});
+        if(!q.ok)throw Error('Cannot read '+key);
+        settings[key]=q.value;
+      }
+      await wait(1800);
+      for(let attempt=0;attempt<repeats;attempt++){
+        const csv=path.join(engine_root,'logs','kestrel_trace_'+(++run)+'.csv');
+        const prior=(await fs.stat(csv).catch(()=>null))?.mtimeMs;
+        const video=process.argv.includes('--video');
+        if(video){
+          const result=await call('video_recording',{action:'start'});
+          if(!result.recording)throw Error(result.error||'Video unavailable');
+        }
+        await press(['N'],.1,150);
+        const samples=[],start=Date.now();
+        let cut=false,misses=0;
+        for(;;){
+          if(Date.now()-start>(full?600000:100000))throw Error('Trace timeout on '+id);
+          const snap=await call('profiler_snapshot');
+          if(!snap.ok){
+            if(child.exitCode!==null||++misses>3)throw Error('Profiler unavailable: '+snap.error);
+            console.warn('Skipped profiler sample',snap.error);
+            await wait(400);continue;
+          }
+          misses=0;
+          const {frame,render,cpu_ms,gpu_ms,fps,frame_generation,vsync,target_hz,memory}=snap;
+          samples.push({frame,render,cpu_ms,gpu_ms,fps,frame_generation,vsync,target_hz,
+            vram:memory?.vram_used_mb,budget:memory?.vram_budget_mb});
+          if(!cut&&process.argv.includes('--cut')&&samples.length>1&&frame-samples[0].frame>=300){
+            await press(['V'],.12,160);cut=true;
+          }
+          const stat=await fs.stat(csv).catch(()=>null);
+          if(stat?.size>0&&stat.mtimeMs!==prior)break;
+          await wait(500);
+        }
+        if(video){
+          const result=await call('video_recording',{action:'stop'});
+          console.log('Recording',result.path,result.error);
+        }
+        const times=(await fs.readFile(csv,'utf8')).trim().split(/\r?\n/).slice(1).map(l=>+l.split(',')[0]);
+        if(times.length<600||times.some(n=>!(n>0)))throw Error('Incomplete frame trace');
+        const sorted=times.slice().sort((a,b)=>a-b);
+        const pct=p=>sorted[Math.ceil(p*times.length)-1];
+        const stats={id,attempt,frames:times.length,p50:pct(.50),p95:pct(.95),p99:pct(.99),
+          over50:times.filter(t=>t>50).length,peakSampleMB:Math.max(...samples.map(s=>s.vram))};
+        console.log('trace',JSON.stringify(stats));
+        metadata.traces??=[];
+        metadata.traces.push({stats,settings,samples,times});
+        await fs.writeFile(path.join(engine_root,name+'.json'),JSON.stringify(metadata,null,2));
+        if(attempt===repeats-1&&!process.argv.includes('--no-stills'))await capture('trace-'+id);
+      }
+    }
+  }else if(process.argv.includes('--marina')){
     // Isolate the night venue, with the same Vela R and three identical starts.
     await choose('marina');await press(['A']);await press(['A'],.12,1150);
     await enter();await wait(3000);
@@ -115,7 +224,7 @@ try{
       console.log('samples',attempt,v.speed_kmh,JSON.stringify(fps));
       if(!v.ok||v.speed_kmh<9)throw Error(v.error||'No acceleration');
       if(attempt===2)await capture('marinaRepeat');
-      await wait(1400);
+      await wait(1500);
     }
   }else if(process.argv.includes('--ab')){
     for(const id of ['marina','harbour']){
@@ -141,8 +250,8 @@ try{
   }else if(process.argv.includes('--laps')||process.argv.includes('--new-courses')){
     const recent=process.argv.includes('--new-courses');
     if(!recent){
-      await press(['L']);await capture('reference140');await press(['L']);
-      await press(['F6']);await capture('hero140');await press(['F6']);
+      await press(['L']);await capture('reference');await press(['L']);
+      await press(['F6']);await capture('hero');await press(['F6']);
     }
     const list=recent?['cape','ember']:courses;
     for(const id of list){
@@ -166,16 +275,16 @@ try{
       await wait(1100)
     }
   }else{
-    await press(['L']); await capture('reference140');
-    await press(['Q']);await press(['F6']);await capture('side140');await press(['F6']);
-    await press(['A'],.12,1150);await press(['Q']);await capture('swift140');
-    await press(['Tab']);await capture('setup140');await press(['Tab']);
+    await press(['L']); await capture('reference');
+    await press(['Q']);await press(['F6']);await capture('side');await press(['F6']);
+    await press(['A'],.12,1150);await press(['Q']);await capture('swift');
+    await press(['Tab']);await capture('setup');await press(['Tab']);
     await enter();await stats('alpine');
-    await press(['W'],4.2,3150);await capture('power140');
+    await press(['W'],4.2,3150);await capture('power');
     const v=await call('vehicle_get');console.log('move',v.speed_kmh,v.position);
     if(!v.ok||v.speed_kmh<9)throw Error(v.error||'No acceleration');
-    await press(['Q']);await press(['W','D','Space'],.92,470);await capture('high140');
-    await wait(500);await press(['F2'],.13,1500);await capture('return140');
+    await press(['Q']);await press(['W','D','Space'],.92,470);await capture('high');
+    await wait(500);await press(['F2'],.13,1500);await capture('return');
   }
   console.log('Windows driving OK');
 } finally {

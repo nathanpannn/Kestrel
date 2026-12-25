@@ -643,6 +643,9 @@ void road_apply_aaa_detail(
     occlusion  = saturate(occlusion);
 
     height_map = saturate(height_map + (det_height - 0.62f) * 0.12f * detail_fade - 0.065f * traffic - 0.22f * w.divot);
+    // Broaden distant grazing highlights where the aggregate falls
+    // below one pixel. Preserve nearby wet streaks and painted lines.
+    roughness += (1.0f - detail_fade) * max(0.0f, 0.61f - roughness) * 0.38f;
     roughness  = clamp(roughness, 0.18f, 0.98f);
 
     // Gravel carried onto the edge of the pavement. Match the shoulder's

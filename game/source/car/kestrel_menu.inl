@@ -21,6 +21,12 @@ const auto outline=[&](int i,float cx,float cy,float w,float h,ImU32 col,bool dr
     }
     if(driving)
     {
+        if(garage.event==3){
+            for(float gate:kestrel::gates[i]){
+                const auto p=r.points[size_t(gate*r.points.size()/r.length)%r.points.size()];
+                canvas->AddCircleFilled(xy(p.x,p.z),3*s,yellow);
+            }
+        }
         const auto carPos=physics->GetEntity()->GetPosition();
         const auto a=xy(carPos.x,carPos.z);
         canvas->AddCircleFilled(a,6*s,IM_COL32(0,0,0,230));
@@ -54,6 +60,7 @@ if(garage.open)
     label(left+53,38,23,milk,"K E S T R E L");
     label(left+223,42,16,muted,"/    MOTORSPORT");
     if(garage.session_only)label(W*.5f,H-25,17,yellow,"SESSION ONLY",true);
+    #include "kestrel_graphics_menu.inl"
     if(garage.settings)
     {
         auto& cfg=garage.selected();
@@ -104,29 +111,38 @@ if(garage.open)
         if(item(3,"Traction control",cfg.tc?"On":"Off"))cfg.tc=!cfg.tc;
         if(item(4,"Stability",cfg.stability?"On":"Off"))cfg.stability=!cfg.stability;
         if(item(5,"Telemetry",cfg.telemetry?"On":"Off"))cfg.telemetry=!cfg.telemetry;
-        if(item(6,"Best lap ghost",cfg.ghost?"On":"Off"))cfg.ghost=!cfg.ghost;
+        if(item(6,"Pace rival",!cfg.ghost?"Off":cfg.faster?"2% faster":"Best lap")){
+            if(!cfg.ghost){cfg.ghost=true;cfg.faster=false;}
+            else if(cfg.faster){cfg.ghost=false;cfg.faster=false;}
+            else cfg.faster=true;
+        }
         const char* events[]={"Free drive","Time trial","Crash test","Cup"};
         if(item(7,"Event",events[garage.event])){
             garage.event=(garage.event+1)%4;
             if(garage.event==2&&garage.course!=0)garage.event=3;
         }
-        const char* paints[]={"Factory","Cobalt","Saffron","Pearl","Emerald"};
+        const char* paints[]={"Factory","Cobalt","Saffron","Pearl","Emerald","Violet"};
         const char* finishes[]={"Factory","Graphite","Bronze"};
-        if(item(8,"Body paint",paints[cfg.paint]))cfg.paint=(cfg.paint+1)%5;
+        if(item(8,"Body paint",paints[cfg.paint]))cfg.paint=(cfg.paint+1)%(garage.unlocked()?6:5);
         const ImU32 samples[]={IM_COL32(253,106,39,255),IM_COL32(38,106,225,255),IM_COL32(255,184,29,255),
-            IM_COL32(238,240,245,255),IM_COL32(32,156,115,255)};
+            IM_COL32(238,240,245,255),IM_COL32(32,156,115,255),IM_COL32(137,59,199,255)};
         canvas->AddCircleFilled(pt(px+218,py+371),8*s,samples[cfg.paint],24);
         if(item(9,"Wheel finish",finishes[cfg.rims]))cfg.rims=(cfg.rims+1)%3;
         label(px+34,py+423,16,dim,cfg.arcade?"Arcade helps with corner speed. Steer and tap Space at speed to start a slide.":"Simulation leaves corner speed to you. Use the handbrake and countersteer.");
         if(cfg.manual)label(px+34,py+448,16,yellow,"Manual gearbox     Shift   Clutch       Page Up / Down   Change gear");
         else label(px+34,py+448,16,dim,garage.course==0?"Try Crash test on Alpine Ring or set target laps in the Cup.":"Crash test is available on Alpine Ring. Cup progress is saved for each car.");
-        snprintf(text,sizeof(text),"CUP   %d / %d     Target %.0f s      %s",garage.medals(),kestrel::course_count,garage.target(),cfg.medal?"WON":"");
+        snprintf(text,sizeof(text),"CUP   %d / %d    Target %.0f s    %s",garage.medals(),kestrel::course_count,garage.target(),cfg.medal?"WON":"");
+        if(cfg.cup>0)snprintf(text,sizeof(text),"CUP   %d / %d    Target %.0f s    Cup best %.2f s",garage.medals(),kestrel::course_count,garage.target(),cfg.cup);
         label(px+34,py+495,18,milk,text);
-        if(cfg.legacy>0){
+        if(garage.event==3){
+            snprintf(text,sizeof(text),"Precision %s    Pace %.2f s %s    %s",cfg.precision?"won":"open",garage.pace_target(),cfg.pace?"won":"open",
+                garage.unlocked()?"Violet unlocked":"Win both to unlock Violet");
+            label(px+34,py+470,14,dim,text);
+        }else if(cfg.legacy>0){
             snprintf(text,sizeof(text),"Legacy best %.2f s    /    %d practice runs",cfg.legacy,cfg.practice);
             label(px+34,py+470,14,dim,text);
         }
-        if(cfg.best>0)snprintf(text,sizeof(text),"%d laps      Best %.2f s      Last %.2f s",cfg.laps,cfg.best,cfg.last);
+        if(cfg.overall>0)snprintf(text,sizeof(text),"%d laps      Overall %.2f s      Last %.2f s",cfg.laps,cfg.overall,cfg.last);
         else snprintf(text,sizeof(text),"Set a lap time to unlock your ghost.");
         label(px+34,py+527,16,dim,text);
         const float done=px+560;
@@ -174,6 +190,22 @@ if(garage.open)
         canvas->AddRectFilled(pt(x,y+258),pt(x+41,y+261),j==garage.model?orange:line);
         if(click && hover(x,y+243,46,30))garage.model=j;
     }
+    if(!garage.bad_clip.empty()){
+        const bool same=garage.bad_clip==garage.clip_path(garage.course,garage.model,false)||
+                        garage.bad_clip==garage.clip_path(garage.course,garage.model,true);
+        if(!same){garage.bad_clip.clear();garage.error=nullptr;}
+        else if(key(KeyCode::U)){
+            if(!garage.discard_confirm){
+                garage.discard_confirm=true;
+                garage.error="U again to discard this replay. Backspace cancels.";
+            }else{
+                std::error_code ec;
+                std::filesystem::remove(garage.bad_clip,ec);
+                garage.error=ec?"Unable to remove the recording.":nullptr;
+                garage.bad_clip.clear();
+            }
+        }else if(key(KeyCode::Backspace)){garage.bad_clip.clear();garage.error=nullptr;}
+    }
     if(garage.error)label(left,y+280,16,yellow,garage.error);
     // Reserve the last cell for the event summary, leaving both rows
     // below the studio car even at 1280 by 720.
@@ -189,6 +221,12 @@ if(garage.open)
         label(x+w*.5f,ty+9,14,on?orange:milk,caption,true);
         return over&&click;
     };
+    const bool latest=galleryKey(832,156,"P   Last replay")||key(KeyCode::P);
+    const bool pin=galleryKey(664,153,"O   Pinned replay")||key(KeyCode::O);
+    if((latest||pin)&&!kestrel::graphics::editing&&!World::IsLoadingFromFile()){
+        if(garage.load_clip(pin)){garage.forecast=false;garage.launch=true;}
+        return;
+    }
     if(galleryKey(499,104,"Q   Angle"))garage.next_view();
     if(galleryKey(387,126,"L   Materials",garage.calibration))garage.reference();
     if(galleryKey(253,134,garage.stable?"Z   Stable":"Z   Dynamic",garage.stable))garage.stable=!garage.stable;
@@ -218,17 +256,25 @@ if(garage.open)
         label(x+inset,top+39,12.f*std::min(1.f,(span-inset-7.f)/width),active?orange:dim,text);
     }
     if(garage.course!=0&&garage.event==2)garage.event=0;
+    if(garage.course!=2)garage.forecast=false;
+    else if(key(KeyCode::B))garage.forecast=!garage.forecast;
     const float infoX=left+(span+gap)*(columns-1);
     const char* names[]={"FREE DRIVE","TIME TRIAL","CRASH TEST","CUP"};
-    label(infoX+10,H-146,15,orange,names[garage.event]);
-    if(garage.event==3)snprintf(text,sizeof(text),"Target %.0f s   /   %d of %d won",garage.target(),garage.medals(),kestrel::course_count);
-    else if(garage.selected().best>0)snprintf(text,sizeof(text),"Personal best   %.2f s",garage.selected().best);
+    label(infoX+10,H-146,15,orange,garage.forecast?"PORT AZURE    /    3 LAPS":names[garage.event]);
+    if(garage.event==3&&garage.selected().cup>0)snprintf(text,sizeof(text),"Best %.2f s   /   Target %.0f s",garage.selected().cup,garage.target());
+    else if(garage.event==3)snprintf(text,sizeof(text),"Target %.0f s   /   %d of %d won",garage.target(),garage.medals(),kestrel::course_count);
+    else if(garage.selected().overall>0)snprintf(text,sizeof(text),"Overall best   %.2f s",garage.selected().overall);
     else snprintf(text,sizeof(text),"Steer + Space to drift");
-    label(infoX+10,H-122,16,milk,text);
+    const char* summary=garage.forecast?"Dry    /    Rain    /    Drying":text;
+    const float summaryWidth=font->CalcTextSizeA(16*s,FLT_MAX,0.f,summary).x/s;
+    label(infoX+10,H-122,16.f*std::min(1.f,(span-16.f)/summaryWidth),milk,summary);
+    if(garage.course==2)label(infoX+10,H-99,14,orange,garage.forecast?"B   Back to selected event":"B   Try changing grip");
     label(left,H-53,15,dim,"A / D   Car      W / S   Circuit      Tab   Setup      F2   Return to garage");
     const float bx=W-left-268;
     const bool over=hover(bx,H-74,268,54);
-    if(!World::IsLoadingFromFile() && ((click && over) || key(KeyCode::Enter)))garage.launch=true;
+    if(!World::IsLoadingFromFile() && ((click && over) || key(KeyCode::Enter))){
+        garage.bad_clip.clear();garage.error=nullptr;garage.launch=true;
+    }
     canvas->AddRectFilled(pt(bx,H-74),pt(bx+268,H-20),over?IM_COL32(255,143,81,255):orange,5*s);
     const char* caption=garage.launch?"LOADING...":"START DRIVE";
     canvas->AddText(font,19*s,pt(bx+30,H-57),base,caption);
@@ -236,21 +282,41 @@ if(garage.open)
     arrow(bx+241,H-47,1,base);
     return;
 }
+if(garage.playback){
+    canvas->AddRectFilled(pt(0,H-92),pt(W,H),dark);
+    const auto& clip=garage.replay;
+    snprintf(text,sizeof(text),"REPLAY    /    %s    /    %s    /    %s      %.2f  /  %.2f s      %s    %s",
+        kestrel::events[(clip.key/65536)%4],kestrel::courses[garage.track].name,kestrel::models[garage.mounted].name,
+        garage.play_time,clip.frames.back().t,garage.paused?"Paused":garage.half?"0.5x":"1x",garage.clip_failed?"Pin failed":garage.pinned?"Pinned":"Enter   Pin");
+    label(W*.5f,H-80,18,milk,text,true);
+    const float w=W-132;
+    canvas->AddLine(pt(66,H-50),pt(W-66,H-50),dim,2*s);
+    canvas->AddLine(pt(66,H-50),pt(66+w*garage.play_time/clip.frames.back().t,H-50),orange,4*s);
+    for(float t:clip.gates)canvas->AddCircleFilled(pt(66+w*t/clip.frames.back().t,H-50),4*s,milk);
+    label(W*.5f,H-34,16,dim,"Space   Pause      J / K   Sectors      H   Speed      V   Camera      R   Replay      Backspace   Drive      F2   Garage",true);
+    return;
+}
 if(garage.track || g.mode==car::ground::Mode::drive)
     {
         canvas->AddCircleFilled(pt(W-112,143),75*s,IM_COL32(5,10,19,124));
         outline(garage.track,W-112,143,104,115,milk,true);
     }
-if(garage.track || (garage.running && g.mode==car::ground::Mode::drive))
+if(garage.drill<0&&(garage.track || (garage.running && g.mode==car::ground::Mode::drive)))
 {
     snprintf(text,sizeof(text),"LAP %02d     %02d:%05.2f",garage.laps+1,int(garage.elapsed)/60,std::fmod(garage.elapsed,60.f));
-    label(28,79,18,milk,text);
-    if(garage.event==3 || (garage.event==1&&garage.track)){
+    if(!garage.forecast&&(garage.running||garage.event!=3))label(28,79,18,milk,text);
+    if(!garage.forecast&&((garage.event==3&&garage.running) || (garage.event==1&&garage.track))){
         snprintf(text,sizeof(text),"%s    %.0f s    %s",garage.event==3?"CUP":"TARGET",garage.target(),garage.event==3&&garage.active().medal?"WON":"");
         label(28,131,16,orange,text);
     }
-    if(garage.laps && !g.damage.impacts){
+    if(!garage.forecast&&garage.running&&garage.active().ghost&&garage.active().best>0&&!garage.missing){
+        snprintf(text,sizeof(text),"%s   %.2f s",garage.active().faster?"RIVAL +2%":"RIVAL PB",garage.active().best/(garage.active().faster?1.02f:1.f));
+        label(28,155,15,dim,text);
+    }
+    if(!garage.forecast&&garage.laps && !g.damage.impacts){
         snprintf(text,sizeof(text),"LAST  %.2f s      BEST  %.2f s",garage.last,garage.active().best);
+        if(garage.event==3&&garage.active().cup>0)
+            snprintf(text,sizeof(text),"LAST  %.2f s      CUP  %.2f s",garage.last,garage.active().cup);
         label(28,105,16,yellow,text);
     }
 }

@@ -210,6 +210,10 @@ function berlinetta(type='berlinetta'){
  }else if(spider){
    // Open cockpit, padded twin hoops and tapered rear fairings.
    box(dark,[0,.153,-.05],[1.419,.081,1.397]);
+   box(trim,[0,.277,-.376],[1.39,.214,.046],.07);
+   beam(piano,[-.694,.385,-.378],[.694,.385,-.378],.025,.032);
+   // A narrow vent in the central bulkhead, between the rollover hoops.
+   for(let j=0;j<4;j++)box(metal,[0,.262+.026*j,-.347],[.132,.006,.02]);
    for(const s of sides){
      const seat=g('saddle suede',[.102,.028,.015,.673,.012]);
      box(seat,[s*.346,.242,-.236],[.442,.433,.159],.14);
@@ -217,6 +221,13 @@ function berlinetta(type='berlinetta'){
      ellipsoid(seat,[s*.346,.442,-.174],[.119,.089,.032],16,7);
      for(const q of sides){
        beam(seat,[s*.346+q*.177,.192,-.091],[s*.346+q*.18,.386,-.145],.069,.094,X);
+       const slot=s*.346+q*.087;
+       box(rim,[slot,.391,-.124],[.091,.052,.025],.14);
+       box(dark,[slot,.391,-.107],[.073,.033,.019],.14);
+       for(let j=0;j<7;j++){
+         const stitch=t=>[s*.346+q*.162,.208+t*.024,-.048-t*.0068];
+         beam(creamStripe,stitch(j),stitch(j+.63),.0035,.004);
+       }
        beam(piano,[s*.346+q*.098,.196,-.12],[s*.346+q*.087,.407,-.15],.034,.016);
        beam(creamStripe,[s*.346+q*.103,.202,-.108],[s*.346+q*.092,.401,-.14],.009,.012);
      }
@@ -285,6 +296,9 @@ function berlinetta(type='berlinetta'){
  }
  }
  grid(g('windshield',[.1,.16,.24,.045,0,0,2]),32,18,(u,t)=>canopy(2*u-1,.756+.244*t),Y);
+ // Moulded gasket follows the exposed upper and lower glass edges.
+ for(const t of [.756,1])
+   line(dark,Array.from({length:25},(_,i)=>canopy(i/12-1,t)),.008,5);
  // Rear valance. The lower crash panel sits between two painted side cheeks.
  const tail=(x,y,off=0)=>[x,y,-2.134+.153*pow(abs(x)/.935,4)+.024*pow((y+.05)/.3,2)-off];
  const across=(grp,fn,y0,y1,w0,w1,off=0)=>grid(grp,46,5,(u,v)=>fn((2*u-1)*mix(w0,w1,v),mix(y0,y1,v),off),fn===tail?[0,0,-1]:Z);
@@ -430,7 +444,9 @@ function berlinetta(type='berlinetta'){
   // LED housings deliberately differ in aperture, optic count and brow.
   const projector=(x,y,r)=>{
     const a=nose(s*x,y,.024);
+    // Reflector cup, polished aperture and domed projector.
     ellipsoid(metal,a,[r*1.31,r,.022],12,6);
+    grid(rim,12,2,(u,v)=>add(a,[r*(1.17-.33*v)*cos(u*tau),r*(.94-.22*v)*sin(u*tau),.015+.009*v]),Z);
     ellipsoid(front,add(a,[0,0,.021]),[r*.84,r*.73,.009],12,5);
   };
   if(swift){
@@ -443,7 +459,8 @@ function berlinetta(type='berlinetta'){
     grid(front,23,2,(u,v)=>nose(s*(.326+.492*u),-.051+.015*u-.016*v,.023),Z);
     for(let i=0;i<5;i++){
       const x=.498+i*.058;
-      grid(front,2,2,(u,v)=>nose(s*(x+.036*u),-.076-.03*v,.023),Z);
+      grid(metal,3,2,(u,v)=>nose(s*(x-.004+.044*u),-.071-.04*v,.022),Z);
+      grid(front,3,2,(u,v)=>nose(s*(x+.036*u),-.076-.03*v,.026+.004*sin(PI*u)),Z);
     }
     line(rim,Array.from({length:16},(_,j)=>nose(s*(.402+.408*j/15),-.142+.02*j/15,.024)),.005,5);
   }else if(spider){
@@ -533,8 +550,8 @@ function word(group,caption,c,h,side){
 // Use one shared mesh per axle pair. Only the caliper follows the upright.
 function wheels(name,spokes,style){
  const model=new Pack();
- const rim=model.part('turbine',steel),tire=model.part('tread',rubber),hub=model.part('graphite',[.046,.052,.065,.31,.66]),rotor=model.part('rotor',[.31,.316,.328,.36,.84]);
- const caliper=model.part('brake_caliper',[[.73,.038,.012],[.062,.242,.72],[.98,.502,.021],[.53,.055,.028]][style].concat(.324,.32));
+ const rim=model.part('turbine',steel),tire=model.part('tread',rubber),hub=model.part('graphite',[.046,.052,.065,.31,.66]),rotor=model.part('rotor',[.34,.346,.357,.43,.89]);
+ const caliper=model.part('brake_caliper',[[.73,.038,.012],[.062,.242,.72],[.98,.502,.021],[.53,.055,.028]][style].concat(.235,.22));
  const axis=[-1,0,0],lip=[.23,.222,.235,.209][style],disc=lip-.046;
  // A rounded shoulder, two tread channels, a bead and raised sidewall ribs.
  // Join the spans of the smooth section so the rubber reflects as one arc.
@@ -549,6 +566,8 @@ function wheels(name,spokes,style){
  lathe(hub,O,axis,[[-.111,lip+.01],[.109,lip+.01],[.115,lip-.002],[.114,lip-.013],[.085,lip-.016],[-.11,lip-.016]],48);
  lathe(rim,O,axis,[[.114,lip+.003],[.116,lip],[.116,lip-.007],[.112,lip-.01]],52);
  lathe(rotor,O,axis,[[.042,disc-.005],[.049,disc],[.064,disc],[.064,.064],[.068,.061]],44);
+ // Turned lip is visually distinct from the rougher swept rotor face.
+ lathe(rim,O,axis,[[.0643,disc],[.0648,disc-.004]],44);
  lathe(hub,O,axis,[[.044,.067],[.091,.067],[.109,.049],[.109,.022],[.112,.0002]],24);
  lathe(rim,O,axis,[[.109,.022],[.114,.019],[.114,.015]],20);
  // Flush perforations on a brushed disc instead of hundreds of solid bolts.

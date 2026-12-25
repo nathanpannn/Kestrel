@@ -61,7 +61,7 @@ export function alpinePark(ctx){
  const trunk=m('bark',[.082,.047,.036,.91]);
  const polar=(a,r,y)=>[400-r*cos(a),y,r*sin(a)];
  // The lake and its shore always finish behind the inner collision rail.
- const damp=m('shingle wet',[.104,.134,.149,.74,.048]);
+ const damp=m('shingle wet',[.089,.119,.134,.49,.068]);
  const rock=m('limestone',[.173,.196,.202,.91]);
  const plants=nursery(ctx);
  // Close the shore against a damp intertidal strip, then pebbled banks.
@@ -73,6 +73,24 @@ export function alpinePark(ctx){
    face(water,[400,.003,0],u,v,null,Y);
    face(damp,u,p(a),p(b),v,Y);
    face(bank,p(a),polar(a,383,.026),polar(b,383,.026),p(b),Y);
+   // Exposed points on the lake lookout. Split slabs meet the
+   // waterline with a dark wet lower edge and a lighter broken cap.
+   if(a>2.98&&a<3.67){
+     for(let j=0;j<3;j++){
+       const t=a+j*.007, r=edge(t)-1.9+2.55*cos(7*i+j*3);
+       const h=.52+.26*sin(i*3.1+j),center=polar(t,r,h);
+       const ring=Array.from({length:6},(_,k)=>{
+         const phi=k*tau/6,dx=2.1*cos(phi),dz=sin(phi);
+         return [polar(t+dz/370,r+dx,-.13),
+           polar(t+.72*dz/370,r+.65*dx,h*(.78+.18*cos(phi+i)))];
+       });
+       for(let k=0;k<6;k++){
+         const [lo,hi]=ring[k],[next,other]=ring[(k+1)%6];
+         face(damp,lo,next,other,hi,sub(hi,center));
+         face(k%3?rock:bank,hi,other,center,null,Y);
+       }
+     }
+   }
    if(i%5!==0){
      const root=polar(a,381+rand(-1,1.6),0);
      plants.tuft(root,rand(.62,1.39),rand(2,4.4),i%7?2:1);

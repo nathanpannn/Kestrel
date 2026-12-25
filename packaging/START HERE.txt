@@ -1,4 +1,4 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.5.0
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.6.0
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.
@@ -21,6 +21,9 @@ hardware. Performance and memory usage depend on the PC and circuit.
 GARAGE
 A / D or Left / Right    Select a car
 W / S or Up / Down       Select a circuit
+G                        Graphics, display and frame cap
+P / O                    Watch last or pinned lap for this car and circuit
+B at Port Azure          Three laps with changing grip (experimental)
 Tab                      Handling, assists, paint, wheels and event
 C in Setup               Controller calibration and timing contrast
 Enter after Cup finish   Next unbeaten event or smallest winning margin
@@ -33,9 +36,19 @@ F6                       Hide controls for a clean view, press again to exit
 Arcade helps with corner speed. Simulation leaves braking to you.
 Set a best lap for a ghost. In Cup mode beat each of the nine circuit
 targets with the same car. Your settings, lap times and ghosts stay in
-the game folder. Keep kestrel-active.txt and both generations of the
-kestrel-progress and kestrel-ghost text files
-when moving to another folder.
+the game folder. Copy all kestrel-*.txt files together when upgrading,
+including the previous version’s files used to recover classified ghosts.
+
+CUP AND REPLAYS
+Compare three sectors at the finish. Beat Pace or stay off the barriers
+and within 3 m of centre at both exits for Precision. Win both to unlock
+Violet. On Sakura GP and Old Quay, Tab starts the highlighted sector at
+60 km/h. R retries it. Backspace returns to the Cup.
+P plays the last lap. Enter pins it. Space pauses, H toggles half speed,
+J and K seek to the gates, V changes camera and R restarts the replay.
+Backspace returns to driving. F2 opens the garage.
+F5 cycles Performance 67%, Balanced 83% and Quality 100%. Change display
+mode in Graphics and press Enter within 15 seconds to keep it.
 
 DRIVING
 Q           Toggle between close and high chase. Z toggles camera motion.
@@ -51,7 +64,7 @@ F8          Grip, slip, brake heat and lateral G
 R           Reset and repair
 F2          Return to the garage
 F3          Telemetry
-F5          Performance / Quality
+F5          Performance / Balanced / Quality
 F6          Toggle instruments
 V / C       Change camera / recenter
 Y / T       Change weather / time of day

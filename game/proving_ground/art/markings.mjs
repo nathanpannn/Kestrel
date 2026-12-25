@@ -28,12 +28,21 @@ export function markings(){
    if(n<3){
      for(let y=0;y<256;y++)for(let x=0;x<256;x++){
        const a=Math.sin(x*.035+y*.097)+.62*Math.sin(y*.27+x*.054);
-       if(n===0 && Math.max(Math.abs(x-128),Math.abs(y-128))<109+6*a+7*random()){
-         const c=76+4*a+20*(random()-.5);pixel(x,y,[c,c+4,c+9]);
+       if(n===0){
+         // Two cutouts in the same tile. The new seal follows a trowelled
+         // outline. The worn patch breaks up towards the feathered edges.
+         const old=x>=128,u=(x%128-64)/48,v=(y-128)/100;
+         const edge=Math.pow(Math.abs(u+.052*a),5)+Math.pow(Math.abs(v+.051*u),5);
+         const depth=1-edge+.06*a+.13*(random()-.5);
+         if(depth>0&&(!old||depth>.45*random())){
+           const rim=!old&&depth<.22;
+           const c=(old?82:rim?55:71)+(old?2:3)*a+14*(random()-.5);
+           pixel(x,y,[c,c+5,c+10]);
+         }
        }
-       if(n===1 && Math.abs(x-128-8*a)<1.4+4*random())pixel(x,y,[44,48,52]);
+       if(n===1 && Math.abs(x-128-8*a)<1.4+4*random())pixel(x,y,[55,59,64]);
        if(n===2 && (Math.abs(y-120-66*Math.sin(x*.024)-a*8)<.75+2*random()||
-          x>143&&Math.abs(y-112+(x-143)*.85-a*3)<1.4))pixel(x,y,[37,42,46]);
+          x>143&&Math.abs(y-112+(x-143)*.85-a*3)<1.4))pixel(x,y,[53,57,62]);
      }
    }else if(n===3){
      rect(11,9,234,238,[111,115,117]);rect(19,18,218,220,ink);
@@ -80,11 +89,30 @@ export function dressRoad({name,m,frames,count,point,steel,black}){
    const c=arc(i-6,12),ahead=arc(i+6,12);
    return Math.max(-4.4,Math.min(4.4,5*c-3.2*ahead))+Math.sin(2*PI*i/count*5)*.38;
  });
- const marked=(tile,a,b,c,d,up)=>{
+ // Rank maintenance sites by corner load and the approach to a drain,
+ // keeping the previous per-course draw budget. No extra faces at the rim.
+ const pressure=k=>smooth((Math.max(Math.abs(curves[k]),Math.abs(curves[(k+10)%count])*.95)-.056)/.51);
+ const quota={cape:91,ember:91,quay:55,alpine:62,mesa:47,harbour:47,verde:87,sakura:98,marina:108};
+ const sites=[];
+ for(let i=0;i<count;i++){
+   const metre=(i+.5)*2*PI*400/count;
+   if(name==='alpine'&&metre>=780&&metre<1020)continue;
+   const drain=urban&&i%4===0;
+   const load=pressure(i);
+   const roll=-Math.log(1-rngLocal())/(.35+load+(drain?.59:0));
+   sites.push({i,roll,load,drain});
+ }
+ const wear=new Map();
+ for(const site of sites.sort((a,b)=>a.roll-b.roll)){
+   if(wear.size>=(quota[name]??Math.round(.12*count)))break;
+   if(!wear.has((site.i+1)%count)&&!wear.has((site.i+count-1)%count))wear.set(site.i,site);
+ }
+ const marked=(tile,a,b,c,d,up,old=false)=>{
    const k=decals.v.length;
    face(decals,a,b,c,d,up);
    for(let j=k;j<decals.v.length;j+=8){
-     decals.v[j+6]=((tile%4)+.056+.888*decals.v[j+6])/4;
+     const u=.056+.888*decals.v[j+6];
+     decals.v[j+6]=((tile%4)+(tile===0?(Number(old)+u)*.5:u))/4;
      decals.v[j+7]=(Math.floor(tile/4)+.056+.888*decals.v[j+7])/4;
    }
  };
@@ -99,17 +127,22 @@ export function dressRoad({name,m,frames,count,point,steel,black}){
  return (i,ice)=>{
    const next=(i+1)%count;
    const q=(t,s,h)=>lerp(point(i,s,h),point(next,s,h),t);
-   const patch=(tile,x,y,width,h,level=.016)=>{
+   const patch=(tile,x,y,width,h,level=.016,old=false)=>{
      const a=x-width/2,b=x+width/2;
-     marked(tile,q(y+h,a,level),q(y+h,b,level),q(y,b,level),q(y,a,level),Y);
+     marked(tile,q(y+h,a,level),q(y+h,b,level),q(y,b,level),q(y,a,level),Y,old);
    };
    if(!ice){
      face(asphalt,point(i,-9.96,.009),point(i,9.96,.009),point(next,9.96,.009),point(next,-9.96,.009),Y);
-     if(i%23===10)patch(0,5.4*(rngLocal()*2-1),.1,1.3+rngLocal()*1.6,.75);
-     else if(i%17===9)patch(2,11*rngLocal()-5.5,.16,2.8,.6);
-     else if(i%49===16)patch(1,-4.8,.03,1.1,.94);
+     const site=wear.get(i);
+     if(site){
+       const side=rngLocal()<.5?-1:1;
+       const x=site.drain?side*7.04:line[i]+side*(.72+1.52*rngLocal());
+       const tile=rngLocal()<.23+.32*site.load?0:rngLocal()<.38?1:2;
+       const width=tile===1?.83:1.26+1.1*rngLocal();
+       const h=.29+.42*rngLocal();
+       patch(tile,x,.06+(.86-h)*rngLocal(),width,h,.016,rngLocal()<.65);
+     }
      // Two faint merged bands spread into the apex, with a gradual taper.
-     const pressure=k=>smooth((Math.max(Math.abs(curves[k]),Math.abs(curves[(k+10)%count])*.95)-.056)/.51);
      const w=pressure(i),v=pressure(next);
      if(w+v>.01)for(const s of [-1,1]){
        const l=line[i]+s*.79,r=line[next]+s*.79,a=.39*w+.007,b=.39*v+.007;

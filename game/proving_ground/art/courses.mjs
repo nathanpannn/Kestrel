@@ -152,12 +152,21 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
      for(const [k,[height,width]] of profile.entries()){
        const row=pts.map(([a,b,weather],n)=>{
          const s=width*(1+weather*cos(phase+5*height));
+         // Offset the same plane on both sides of each fault. Reducing
+         // its throw towards the cap keeps the crest continuous.
+         const fault=j%4===0&&a+.74*b>.21?.041*(1-height):0;
+         const shelf=tilt*a+.015*sin(n*3+phase)+fault;
          return [x+a*r*s+.093*h*height*cos(phase),
-         h*(height+tilt*a+.015*sin(n*3+phase)),z+b*r*s+.112*height*r];
+         h*(height+shelf*(1-.52*height**4)),z+b*r*s+.112*height*r];
        });
        for(let t=0;t<row.length;t++){
          const l=(t+1)%row.length;
-         if(before)face(strata[strataSeq[k]],before[t],row[t],row[l],before[l],sub(row[t],[x,row[t][1],z]));
+         if(before){
+           const ledge=profile[k-1][1]-profile[k][1];
+           const sheltered=pts[t][0]<-.34&&pts[l][0]<-.34;
+           const dust=sheltered&&ledge>.21&&height<.41;
+           face(dust?rust:strata[strataSeq[k]],before[t],row[t],row[l],before[l],sub(row[t],[x,row[t][1],z]));
+         }
          if(k===profile.length-1)face(strata[3],row[t],row[l],top,null,Y);
        }
        before=row;
@@ -256,7 +265,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
   }else{
    // The quay runs along the entire west straight. Beyond it is open water.
    const amber=m('yard amber',[.813,.397,.122,.32,.18,.57,64]),bay=m('loading bay',[.19,.215,.251,.69,.31]);
-   const windowA=m('dock lights',[.786,.454,.207,.41,.11,.431,64]),windowB=m('dock shade',[.158,.236,.318,.322,.31,.119,64]);
+   const windowA=m('dock lights',[.513,.299,.147,.46,.11,.31,64]),windowB=m('dock shade',[.102,.154,.218,.36,.31,.074,64]);
    xml+=ground('dock_water',-168.1,.006,52,312,.014,1040,'bath');
    const tower=(x,z,w,h,d)=>{
      const kind=Math.floor(rand(0,4));

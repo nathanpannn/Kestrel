@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="application-version" content="1.5.0">
+<meta name="application-version" content="1.6.0">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a0f16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kestrel Motorsport</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="garage.css?v=1.5.0">
+<link rel="stylesheet" href="garage.css?v=1.6.0">
 </head>
 <body>
 <canvas id="scene" aria-label="Kestrel race view"></canvas>
@@ -47,15 +47,27 @@
 <div id="pedals"><button data-key="hand" aria-label="Drift or handbrake">DRIFT</button><button data-key="brake">BRAKE</button><button data-key="gas">GAS</button></div>
 <div id="shifts" hidden><button id="down" aria-label="Shift down">−</button><button id="up" aria-label="Shift up">+</button></div>
 <div id="telemetry" hidden><span id="slip"></span><span id="heat"></span><span id="force"></span><div>GRIP <i id="grip"></i></div></div>
+<div id="exitHint" hidden></div>
+<div id="transport" hidden>
+ <button id="restartClip" aria-label="Seek to start">Start</button>
+ <button id="jump1">S2</button><button id="jump2">S3</button>
+ <input id="seek" type="range" min="0" max="1" value="0" step="0.05" aria-label="Replay position">
+ <button id="slow" aria-pressed="false">1×</button><button id="freeze">Hold</button>
+</div>
 <div id="message"></div><div id="drifting" hidden></div>
 </section>
 <aside id="unsaved" role="status" hidden>Session only</aside>
 <section id="result" hidden role="dialog" aria-labelledby="outcome">
  <div><small id="cupStatus"></small><h2 id="outcome"></h2>
- <p id="gap"></p><p id="splits"></p>
- <button id="again">Retry</button><button id="advance"></button><button id="returnGarage">Garage</button></div>
+ <p id="gap"></p><div id="splits" aria-label="Sector comparison"></div>
+ <p id="challenge"></p>
+ <div id="resultActions">
+ <button id="again">Retry</button><button id="advance"></button>
+ <button id="train">Practise sector</button><button id="watchResult">Replay</button>
+ <button id="pinResult">Pin lap</button><button id="returnGarage">Garage</button>
+ </div></div>
 </section>
-<section id="paused" hidden><div><b class="logo"></b> KESTREL<h2>Drive paused</h2><button id="resume">RESUME</button><button data-stable title="Steady horizon and fixed field of view (Z)">Stable camera <b>Off</b></button><button id="leave">BACK TO GARAGE</button></div></section>
+<section id="paused" hidden><div><b class="logo"></b> KESTREL<h2 id="pauseTitle">Drive paused</h2><small id="pauseTrack"></small><button id="resume">RESUME</button><button data-stable title="Steady horizon and fixed field of view (Z)">Stable camera <b>Off</b></button><button id="leave">BACK TO GARAGE</button></div></section>
 <section id="setup" role="dialog" aria-modal="true" aria-labelledby="heading" hidden>
 <div id="sheet">
 <div id="heading"><i class="logo"></i>DRIVE SETUP<button id="done">DONE</button></div>
@@ -67,12 +79,12 @@
 <button data-pref="simulation">Handling <b></b></button><button data-pref="mode">Event <b></b></button>
 <button data-pref="manual">Gearbox <b></b></button><button data-pref="abs">ABS <b></b></button>
 <button data-pref="tc">Traction control <b></b></button><button data-pref="stability">Stability <b></b></button>
-<button data-pref="telemetry">Telemetry <b></b></button><button data-pref="ghost">Best lap ghost <b></b></button>
+<button data-pref="telemetry">Telemetry <b></b></button><button data-pref="ghost">Pace ghost <b></b></button>
 <button data-stable title="Steady horizon and fixed field of view (Z)">Stable camera <b>Off</b></button>
 <button id="inspect">Material reference <b>VIEW</b></button>
 </div><p id="setupNote"></p></div>
 <div id="style" class="setupBody" hidden>
-<div id="swatches">PAINT</div>
+<div id="swatches">PAINT</div><small id="violetNote"></small>
 <div class="choices">
 <button data-pref="rim">Wheels <b></b></button><button data-pref="sound">Tyre sounds <b></b></button>
 <button id="layout">Arrange controls <b>EDIT</b></button><button id="graphics">Graphics <b></b></button>
@@ -88,8 +100,13 @@
 </div>
 <div id="records" class="setupBody" hidden>
 <div id="standing"></div><div id="cupList"></div>
+<div id="mastery"></div>
 <div class="choices"><button id="watch">Last drive <b>REPLAY</b></button><button id="nextEvent">Next Cup event <b>SELECT</b></button></div>
-<div id="history"></div>
+<div id="clipLibrary" class="choices">
+ <button id="watchPinned">Pinned lap <b>REPLAY</b></button>
+ <button id="pin">Save last clean Cup lap <b>PIN</b></button>
+</div>
+<div id="clipDetails"></div><div id="history"></div>
 </div>
 </div></div></section>
 <section id="rotate" hidden aria-label="Landscape mode">
@@ -103,6 +120,6 @@
   <button id="wide" hidden>OPEN LANDSCAPE</button>
 </section>
 <div id="error" hidden role="alert"><span id="errorText"></span><button id="retry">RETRY</button></div>
-<script type="module" src="game.js?v=1.5.0"></script>
+<script type="module" src="game.js?v=1.6.0"></script>
 </body>
 </html>

@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {routes} from './art/routes.mjs';
 for(const name of Object.keys(routes)){
+const baked=fs.readFileSync('resources/kestrel/routes/'+name+'.txt','utf8').trim().split(/\r?\n/);
+assert.deepEqual(baked,routes[name].map(p=>p.map(x=>x.toFixed(3)).join(' ')),name+' centreline differs from current course generator');
 const world=name==='alpine'?'kestrel':'kestrel_'+name;
 const xml=fs.readFileSync('worlds/'+world+'.world','utf8');
-const route=fs.readFileSync('resources/kestrel/routes/'+name+'.txt','utf8').trim().split(/\r?\n/).map(row=>row.split(' ').map(Number));
+const route=baked.map(row=>row.split(' ').map(Number));
 const values=(line,key)=>line.match(new RegExp(key+'="([^"]+)"'))[1].split(' ').map(Number);
 const rails=[];
 for(const [,entity,physics] of xml.matchAll(/(<Entity name="guardrail" [^>]+>)\s*(<physics [^>]+>)/g)){

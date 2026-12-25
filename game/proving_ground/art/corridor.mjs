@@ -99,6 +99,29 @@ export function districts(ctx){
      const [x,,z]=p(12,0);
      if(clearance(x,z)<11.84)continue;
      const local=(g,u,y,t,w,h,d)=>obox(g,p(u,y,t),mul(frames[n].r,w*.5),mul(Y,h*.5),mul(frames[n].f,d*.5));
+     if(title==='Blue galleries'){
+       // Step the window behind deep, load-bearing frames. Diffuse
+       // ceiling panels illuminate the interior instead of the kerb.
+       const pane=m('gallery glass',[.032,.094,.216,.23,.49]);
+       const ceiling=m('gallery ceiling',[.317,.382,.5,.5,.08,.19,64]);
+       const site=p(17,0);
+       if(clearance(site[0],site[2])>16.9){
+         local(black,18,4,0,1.52,8,11.86);
+         for(let j=0;j<2;j++){
+           const h=4*j;
+           local(pane,17.13,h+1.91,0,.24,3.52,11.54);
+           local(concrete,15.87,h+3.89,0,3.58,.27,12.32);
+           for(let k=-2;k<2;k++){
+             const t=2.92*(k+.5);
+             if((Math.floor(station)+j+k)%3!==0)
+               local(ceiling,15.96,h+3.69,t,1.43,.123,2.38);
+             local(steel,16.47,h+1.5,t,.079,.081,2.86);
+             local(paint,16.63,h+.12,t,.65,.14,2.86);
+           }
+         }
+         for(let k=-2;k<=2;k++)local(color,15.83,4,k*2.92,2.21,8.05,.31);
+       }
+     }
      if(title==='North breakwater'){
        const tide=m('tide mark',[.057,.092,.098,.37]);
        local(concrete,13.12,.68,0,1.1,1.41,7.8);
@@ -201,7 +224,31 @@ export function districts(ctx){
      }
    }else if(kind==='cargo'||kind==='warehouse'){
      const brick=m('brick',[.334,.117,.057,.79]);
-     if(kind==='warehouse'){
+     if(title==='Customs house'){
+       // A dark rear wall visible through three shallow arched portals.
+       block(brick,21.98,4.18,0,3.1,8.24,14.1);
+       block(brick,18.3,6.48,0,4.3,3.61,14.12);
+       block(steel,18.31,8.39,0,5.18,.24,14.6);
+       for(let k=-1;k<=1;k++){
+         const t=4.4*k;
+         block(black,20.23,2.39,t,.16,4.36,4.17);
+         block(glass,20.08,2.78,t,.105,2.8,3.86);
+         block(steel,19.94,2.71,t,.14,2.9,.15);
+         block(steel,19.94,2.71,t,.14,.12,3.98);
+         block(concrete,17.86,4.57,t,4.49,.18,4.35);
+         const at=a=>v(16.08,2.54+1.94*sin(a),t+1.98*cos(a));
+         for(let a=0;a<10;a++)beam(concrete,at(a*tau/20),at((a+1)*tau/20),.47,.38,out);
+         for(const s of [-1,1]){
+           block(brick,17.98,1.39,t+2*s,4.24,2.65,.4);
+           block(steel,18.33,.183,t+s*1.09,4.68,.041,.093);
+         }
+         if(k!==1){
+           block(glow,18.2,4.41,t,.32,.11,2.6);
+           block(color,18.19,.71,t-.86,.83,1.14,1.16);
+           for(let l=0;l<3;l++)block(steel,17.75,.69+l*.22,t-.86,.08,.044,.88);
+         }
+       }
+     }else if(kind==='warehouse'){
        block(brick,20,4.14,0,7.1,8.3,14);
        block(steel,19.5,8.34,0,8.29,.41,14.67);
        block(glass,16.31,6.28,0,.29,1.91,13.3);
@@ -213,6 +260,29 @@ export function districts(ctx){
          stencil(paint,sign+k,(a,b)=>v(16.10,2.84+b,t+a*side),1.25,mul(out,-1));
          block(steel,15.63,4.86,t,1.98,.23,4.21);
          block(glow,14.86,4.71,t,.20,.16,2.4);
+       }
+     }else if(title==='Bonded yard'){
+       const seal=m('loading gasket',[.023,.024,.027,.79]);
+       const hazard=m('handling label',[.682,.445,.087,.73]);
+       block(black,21,3.67,0,4.29,7.18,14.38);
+       for(let k=-1;k<=1;k++){
+         const t=k*4.29;
+         block(steel,18.26,5.71,t,3.87,.29,4.35);
+         if(k!==0)block(glow,17.46,5.49,t,.19,.12,2.41);
+         for(const side of [-1,1]){
+           block(concrete,18.16,2.97,t+2.01*side,2.27,5.91,.37);
+           block(seal,18.39,2.62,t+1.76*side,.42,4.94,.19);
+           block(k===0?black:color,18.61,2.61,t+.82*side,.3,4.88,1.58);
+           block(seal,18.42,2.61,t+.052*side,.15,4.88,.085);
+           for(const offset of [.43,1.32]){
+             const dz=t+side*offset;
+             block(steel,18.326,2.66,dz,.085,4.7,.076);
+             for(const h of [.46,2.18,4.86])block(steel,18.32,h,dz,.18,.13,.224);
+           }
+           block(steel,18.26,1.96,t+side*.721,.071,.091,.66);
+         }
+         frontage(hazard,18.425,3.54,t+.81,.59,.48);
+         frontage(black,18.404,3.6,t+.84,.32,.081);
        }
      }else if(title!=='Foundry yard'){
        for(let k=0;k<5;k++){

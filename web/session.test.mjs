@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {bakeRoute,cars,reset,step} from '../docs/drive.js';
-import {begin,hasReplay,replay,summary,target,medals,history,nextCup,sessionOnly} from '../docs/session.js';
+import {bakeRoute,cars,reset,step,rollingStart} from '../docs/drive.js';
+import {clip,pinLap,discardClip,practice,gates,compareSectors,mastery,paceTarget,begin,hasReplay,replay,summary,target,medals,history,nextCup,sessionOnly} from '../docs/session.js';
 
 const tracks=['alpine','mesa','harbour','verde','sakura','marina','quay','cape','ember'].map(id=>bakeRoute({
  id,path:JSON.parse(readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))
@@ -22,7 +22,7 @@ function place(track,s,d){
  s.x=a.x+(d-a.distance)*a.dx;s.z=a.z+(d-a.distance)*a.dz;
  return s;
 }
-function record(track,car,mode,seconds,finish=true){
+function record(track,car,mode,seconds,finish=true,dt=1/120){
  const run=begin(track,car,{mode,manual:true,abs:true,ghost:true,paint:'#ff4500'});
  const s=pose();
  const count=Math.round(seconds/dt);
@@ -91,6 +91,140 @@ assert.equal(rivals.length,4);
 for(const [i,t] of rivals.entries()){
  assert(Math.abs(t.d-(live.rivals[i].d-t.speed))<1);
 }
+files.clear();
+// Both the original seven courses and the expanded Cup use the same v2
+// rules keys and seven-field pose recordings. Load those existing bytes as
+// they were written before checksums and optional mastery were introduced.
+for(const count of [7,tracks.length]){
+ files.clear();
+ for(const t of tracks.slice(0,count)){
+   const id='kestrel-drive-v1/'+t.id+'/'+car.id;
+   const signature=[t.id,1,car.id,'cup','arcade',0,1,1,1,'default'].join('/');
+   const best=target(t,car)-5;
+   const ghost=JSON.stringify([best,best/2,btoa(String.fromCharCode(...new Uint8Array(21))),
+     0,signature+'/'+best,3,2]);
+   const old={version:2,laps:1,last:best,medal:true,legacy:best+2,records:{
+     [signature]:{best,splits:[best/3,2*best/3,best],ghost}
+   }};
+   files.set(id,JSON.stringify(old));
+   const prefs={mode:'cup',ghost:true};
+   assert.equal(summary(t,car,prefs).best,best);
+   assert.equal(summary(t,car,{mode:'drive'}).best,0);
+   const p={...pose(),time:1};
+   begin(t,car,prefs).tick(p,dt);
+   assert(p.ghost);
+   assert(!mastery(t,car,prefs).unlocked);
+   record(t,car,'drive',best-1);
+   assert.equal(summary(t,car,prefs).legacy,best+2);
+   assert.deepEqual(JSON.parse(files.get(id)).records[signature],old.records[signature]);
+ }
+ assert.deepEqual(medals(tracks,car),tracks.map((_,i)=>i<count));
+ if(count<tracks.length)assert.equal(nextCup(tracks,car),count);
+}
+console.log('Existing seven- and nine-course v2 Cup profiles retained their medals, legacy times and ghosts.');
+// Reproduce the review sequence and reverse it. First Cup medals may be
+// slower than Free Drive. Their references still need independent ghosts.
+const free={mode:'drive',manual:true,ghost:true},cup={...free,mode:'cup'};
+for(const sequence of [
+ [['drive',56],['cup',61.6],['cup',64.4],['drive',56.56]],
+ [['cup',61.6],['drive',56],['drive',56.56],['cup',64.4]]
+]){
+ files.clear();
+ for(const [event,time] of sequence)record(track,car,event,time,true,.01);
+ for(const [setup,seconds] of [[free,56],[cup,61.6]]){
+   const resumed=begin(track,car,setup);
+   assert.equal(summary(track,car,setup).best,seconds);
+   const p={...pose(),time:seconds/2};
+   resumed.tick(p,dt);
+   assert(p.ghost);
+   const expected=place(track,pose(),track.length/2);
+   assert(Math.hypot(p.ghost.x-expected.x,p.ghost.z-expected.z)<2);
+   assert.equal(summary(track,car,{...setup,abs:false}).best,0);
+   assert.equal(summary({...track,revision:2},car,setup).best,0);
+ }
+ assert.equal(summary(track,car).best,56);
+ assert(summary(track,car).medal);
+}
+const rival=begin(track,car,{...cup,paceGhost:true});
+const rivalFrame={...pose(),time:61.6*.98/2};
+rival.tick(rivalFrame,dt);
+assert(rivalFrame.ghost&&Math.abs(rivalFrame.ghost.x-place(track,pose(),track.length/2).x)<2);
+assert.equal(summary(track,car,{...cup,paceGhost:true}).best,61.6);
+const compare=compareSectors([31,29,30.8],[31.2,29.3,30]);
+assert.equal(compare.loss,2);
+assert(Math.abs(compare.deltas[2]-.8)<1e-8);
+const stored=JSON.stringify([...files]);
+for(const t of tracks){
+ const bounds=[0,...gates[t.id],t.length];
+ for(let i=0;i<3;i++){
+   const attempt=practice(t,i);
+   const carState=rollingStart(t,attempt.approach);
+   assert.equal(carState.gear,2);
+   assert.equal(carState.speed,60/3.6);
+   assert.deepEqual(carState,rollingStart(t,attempt.approach));
+   let result;
+   for(let j=1;j<20000&&!result;j++){
+     carState.distance=(t.length+attempt.approach+j*31*dt)%t.length;
+     result=attempt.tick(carState,dt);
+   }
+   assert(Math.abs(result.time-(bounds[i+1]-bounds[i])/31)<.00001);
+   assert.equal(attempt.tick(carState,dt),undefined);
+ }
+}
+assert.equal(stored,JSON.stringify([...files]));
+const pin=clip(track,car);
+assert(pin.clean&&pinLap(track,car));
+assert.equal(pin.gates.length,2);
+assert(pin.play(pin.gates[1]).ghost);
+record(track,car,'drive',25,false);
+assert.equal(clip(track,car,true).duration,pin.duration);
+assert.equal(clip(track,car).mode,'drive');
+assert(!pinLap(track,car));
+assert(clip(track,car,true).play(0));
+assert.equal(clip({...track,revision:2},car,true).error,'Different circuit version');
+const slot='kestrel-drive-v1/alpine/berlinetta/pinned',packed=JSON.parse(files.get(slot));
+const changed=structuredClone(packed);
+changed[2]=(changed[2][0]==='A'?'B':'A')+changed[2].slice(1);
+files.set(slot,JSON.stringify(changed));
+assert.equal(clip(track,car,true).error,'Damaged recording');
+packed[4].build='unknown';files.set(slot,JSON.stringify(packed));
+assert.equal(clip(track,car,true).error,'Different game version');
+files.set(slot,'bad');assert.equal(clip(track,car,true).error,'Damaged recording');
+discardClip(track,car,true);
+assert(!hasReplay(track,car,true)&&hasReplay(track,car));
+assert.equal(summary(track,car,cup).best,61.6);
+files.clear();
+function masteryAttempt(barrier,offset,simulation=false){
+ const run=begin(track,car,{mode:'cup',simulation});
+ const s=pose();
+ for(let i=1;i<=600;i++){
+   place(track,s,i===600?0:track.length*i/600);
+   const seg=track.segments[s.nearest];
+   s.x+=offset*seg.dz;s.z-=offset*seg.dx;
+   s.barrier=barrier&&i===5;
+   run.tick(s,.095);
+ }
+ return run.lap(57,s);
+}
+assert(masteryAttempt(true,0).pace);
+assert(!mastery(track,car,cup).precision);
+assert(!masteryAttempt(false,4).precision);
+assert(!mastery(track,car,cup).unlocked);
+assert(masteryAttempt(false,0).unlock);
+assert(mastery(track,car,cup).unlocked);
+assert(!mastery(track,car,{simulation:true}).pace);
+assert(paceTarget(track,car,cup)<target(track,car));
+const limited=globalThis.localStorage.setItem;
+globalThis.localStorage.setItem=(k,v)=>{
+ if(k.endsWith('/berlinetta')&&v.includes('"ghost"'))throw new DOMException('Quota','QuotaExceededError');
+ limited(k,v);
+};
+record(track,car,'cup',60);
+assert.equal(summary(track,car,cup).best,60);
+assert.equal(begin(track,car,cup).missingGhost,true);
+assert(!sessionOnly());
+globalThis.localStorage.setItem=limited;
+console.log('Class references, mastery, all',3*tracks.length,'rolling sectors and pinned recordings passed.');
 files.clear();
 for(const c of cars){
  for(const t of tracks){

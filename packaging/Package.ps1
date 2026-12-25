@@ -2,6 +2,13 @@ param([Parameter(Mandatory)][string]$EnginePath,[Parameter(Mandatory)][string]$D
 $ErrorActionPreference='Stop'
 $source=Split-Path -Parent $PSScriptRoot
 $target=Join-Path $Destination 'Kestrel'
+# An incremental overlay can overwrite generated routes. Refuse to stage
+# a stale centreline even when the meshes themselves were already baked.
+Push-Location -LiteralPath $EnginePath
+try {
+    & node "$source/game/proving_ground/check_track.mjs"
+    if ($LASTEXITCODE) { throw 'Track verification failed. Bake the game world again.' }
+} finally { Pop-Location }
 if(Test-Path -LiteralPath $target){throw 'Choose a fresh output directory.'}
 $null=New-Item -ItemType Directory -Force -Path $target
 function Copy-KestrelFile([string]$from,[string]$to){
@@ -45,13 +52,13 @@ $draw.Clear([System.Drawing.Color]::FromArgb(9,14,21))
 $draw.TextRenderingHint='AntiAliasGridFit'
 $draw.DrawString('///', [System.Drawing.Font]::new('Arial',[single]61,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::OrangeRed,95,209)
 $draw.DrawString('K E S T R E L', [System.Drawing.Font]::new('Arial',[single]56,[System.Drawing.FontStyle]::Bold),[System.Drawing.Brushes]::White,183,214)
-$draw.DrawString('M O T O R S P O R T     /     1.5.0', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
+$draw.DrawString('M O T O R S P O R T     /     1.6.0', [System.Drawing.Font]::new('Arial',[single]17),[System.Drawing.Brushes]::LightGray,195,321)
 $draw.DrawString('Spartan Engine     |     NVIDIA® DLSS     ·     NVIDIA® NGX     ·     NVIDIA® Real-Time Denoisers', [System.Drawing.Font]::new('Arial',[single]15),[System.Drawing.Brushes]::LightGray,107,480)
 $card.Save("$target/data/textures/loading.bmp",[System.Drawing.Imaging.ImageFormat]::Bmp)
 $draw.Dispose()
 $card.Dispose()
 if(!$StageOnly){
-    $zip=Join-Path $Destination 'Kestrel-v1.5.0-Windows-x64.zip'
+    $zip=Join-Path $Destination 'Kestrel-v1.6.0-Windows-x64.zip'
     # Keep the distribution independent of the build machine's GPU. Only
     # include compiler-keyed DXIL, never PSO/driver caches, settings or logs.
     $payload = @(Get-ChildItem -LiteralPath $target -File -Recurse)

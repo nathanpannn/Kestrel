@@ -40,6 +40,16 @@ export function reset(){
    gear:1,rpm:900,shiftTime:0,slip:0,grip:1,lateralG:0,brakeTemp:20,drifting:false,
    tcActive:false,absActive:false,stabilityActive:false,cornerAssist:false};
 }
+// A standing start would bias a short sector. Approach the gate rolling
+// on the centre line with the same speed and gear on every attempt.
+export function rollingStart(track,distance){
+ const s=reset();
+ s.distance=(distance+track.length)%track.length;
+ while(track.segments[s.nearest+1]?.distance<=s.distance)s.nearest++;
+ const seg=track.segments[s.nearest],along=s.distance-seg.distance;
+ return Object.assign(s,{x:seg.x+along*seg.dx,z:seg.z+along*seg.dz,yaw:seg.angle,
+   started:true,speed:60/3.6,gear:2,sector:Math.floor(4*s.distance/track.length)});
+}
 function nearest(track,s){
  const seg=track.segments,n=seg.length;
  let best=Infinity,match;
@@ -61,7 +71,8 @@ function walls(s,track){
  const heading=wrap(s.yaw-r.angle);
  const width=1.07*Math.abs(Math.cos(heading))+2.26*Math.abs(Math.sin(heading));
  const edge=9.46-width;
- if(Math.abs(side)>edge){
+ s.barrier=Math.abs(side)>edge;
+ if(s.barrier){
    const normal=Math.sign(side);
    s.x+=r.dz*(normal*edge-side);s.z-=r.dx*(normal*edge-side);
    const travel=heading-s.slip*Math.PI/180;

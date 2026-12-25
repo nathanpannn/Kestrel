@@ -33,7 +33,7 @@ static std::vector<Finish> finishes;
 static void paint_garage()
 {
     const auto& cfg=kestrel::session.selected();
-    const Color colors[]={{1,1,1,1},{.014f,.12f,.86f,1},{.98f,.55f,.02f,1},{.88f,.91f,.95f,1},{.012f,.34f,.128f,1}};
+    const Color colors[]={{1,1,1,1},{.014f,.12f,.86f,1},{.98f,.55f,.02f,1},{.88f,.91f,.95f,1},{.012f,.34f,.128f,1},{.25f,.044f,.571f,1}};
     const Color alloys[]={{1,1,1,1},{.018f,.019f,.023f,1},{.57f,.275f,.098f,1}};
     std::erase_if(finishes,[&](Finish& f){
         const auto mat=f.material.lock();
@@ -47,8 +47,29 @@ static void paint_garage()
         return false;
     });
 }
+// Keep skyline trees independent of the grass range. Reapply both at
+// mount and on live changes, including unlimited mode for comparison.
+static float grass_distance = 180.f;
+static void apply_grass_range(Render* draw)
+{
+    const float limit = grass_distance > 0.f ? grass_distance : std::numeric_limits<float>::max();
+    draw->SetMaxRenderDistance(limit);
+    draw->SetMaxShadowDistance(limit);
+}
+static void set_grass_distance(float metres)
+{
+    if (metres == grass_distance) return;
+    grass_distance = metres;
+    if (auto* anchor = World::GetEntityById(770121))
+        if (auto* land = anchor->GetChildByName("Ridgeline"))
+            for (auto* piece : land->GetChildren())
+                if (piece->GetObjectName().starts_with("grass "))
+                    if (auto* draw = piece->GetComponent<Render>()) apply_grass_range(draw);
+}
+
 static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
 {
+    ScopedTimeBlock upload("Kestrel mesh upload and materials");
     std::ifstream file(path,std::ios::binary);
     uint32_t magic=0,count=0;
     auto get=[&](void* into,size_t n){return bool(file.read(static_cast<char*>(into),n));};
@@ -85,7 +106,11 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         mesh->AddGeometry(vertices,indices,i);
     }
     mesh->CreateGpuBuffers();
-    SurfaceGrain grain;
+    SurfaceGrain grain, rock, bark, concrete, enamel;
+    rock.profile = SurfaceGrain::Profile::Rock;
+    bark.profile = SurfaceGrain::Profile::Bark;
+    concrete.profile = SurfaceGrain::Profile::Concrete;
+    enamel.profile = SurfaceGrain::Profile::Enamel;
     std::shared_ptr<RHI_Texture> canopy,decals;
     for(uint32_t i=0;i<count;++i)
     {
@@ -119,8 +144,15 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
             if(name=="Rosso vulcano") grain.apply(*mat,.062f,6.f,false);
         }
         if(p.style&8) grain.apply(*mat,.32f,4.f,false);
-        if(name.starts_with("ridge") || name.starts_with("foothill") || name=="limestone" || name=="plinth")
-            grain.apply(*mat,.49f,name.starts_with("ridge") ? .19f : .39f,true);
+        if(name.starts_with("ridge") || name=="limestone" || name=="limestone bank" ||
+            name=="basalt" || name=="arch recess" || name=="shingle wet")
+            rock.apply(*mat,.52f,name.starts_with("ridge") ? .15f : .34f,true);
+        else if(name.starts_with("bark")) bark.apply(*mat,.51f,.72f,true);
+        else if(name=="plinth" || name=="shoulder" || name=="kerb" || name=="stone lintel")
+            concrete.apply(*mat,.39f,.87f,true);
+        else if(name=="zinc" || name=="blue steel" || (!moving && name=="graphite"))
+            enamel.apply(*mat,.19f,1.51f,true);
+        else if(name.starts_with("foothill")) grain.apply(*mat,.41f,.39f,true);
         if(name.starts_with("spruce") || name.starts_with("juniper"))
         {
             mat->SetProperty(MaterialProperty::SubsurfaceScattering,.29f);
@@ -129,11 +161,9 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
             mat->SetProperty(MaterialProperty::SubsurfaceColorG,1.f);
             mat->SetProperty(MaterialProperty::SubsurfaceColorB,.26f);
         }
-        if(name=="bark" || name=="basalt" || name=="limestone bank" ||
-           name=="arch recess" || name=="sand drift" || name=="pine litter")
-            grain.apply(*mat,.56f,.53f,true);
-        if(name=="brick" || name=="shoulder" || name=="kerb" || name=="ice" || name=="zinc")
-            grain.apply(*mat,name=="ice"?.18f:name=="zinc"?.12f:.32f,name=="brick"?.37f:1.38f,true);
+        if(name=="sand drift" || name=="pine litter") grain.apply(*mat,.56f,.53f,true);
+        if(name=="brick" || name=="ice")
+            grain.apply(*mat,name=="ice"?.18f:.32f,name=="brick"?.37f:1.38f,true);
         if(p.style&1024)
         {
             if(!decals)decals=load_atlas(true);
@@ -168,7 +198,8 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         draw->SetFlag(RenderFlags::ExcludeFromTerrainBlend);
         if(moving || (p.style&128) || tag.starts_with("wheel ") || tag=="race flags" || tag=="flag trim") draw->SetSpatiallyDynamic(true);
         if(pace || (p.style&64) || (p.style&1024)) draw->SetFlag(RenderFlags::CastsShadows,false);
-        if(p.range)
+        if(tag.starts_with("grass ")) apply_grass_range(draw);
+        else if(p.range)
         {
             draw->SetMaxRenderDistance(float(p.range));
             draw->SetMaxShadowDistance(std::min(400.f,float(p.range)));

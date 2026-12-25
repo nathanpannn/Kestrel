@@ -19,10 +19,16 @@ export function nursery(ctx){
  const {m,rand}=ctx;
  const leaf=(n,r,g,b)=>m(n,[r,g,b,.89,0,0,512]);
  const flowers=[leaf('cherry dawn',1,.87,.94),leaf('cherry snow',1.03,1.15,1.08),leaf('cherry rose',.94,.59,.72)];
+ const shadeFlowers=leaf('cherry shade',.64,.52,.71);
  const foliage=[leaf('leaf lime',.67,.69,.68),leaf('leaf deep',.24,.38,.48),leaf('leaf laurel',.43,.54,.58)];
  const bark=m('bark',[.087,.048,.032,.93]),pale=m('bark light',[.21,.123,.071,.88]);
  const palmLeaf=leaf('palm',.42,.62,.6),sunPalm=leaf('palm tips',.76,.82,.62);
  const grassy=[leaf('grass sage',.41,.66,.49),leaf('grass gold',.83,.66,.32),leaf('grass reed',.32,.56,.24)];
+ // Only sub-metre blades and grass clumps are range-limited. Each
+ // crossed pair belongs to one cell selected by its root. Zero disables
+ // partitioning for comparisons against the original full-course batches.
+ const cell=Number(process.env.KESTREL_GRASS_CELL??128);
+ if(![0,128,256].includes(cell))throw Error('Use 0, 128 or 256 for KESTREL_GRASS_CELL');
  function tuft(p,h,w,type=0){
    const a=rand(0,tau);
    // Keep the entire tilted grass card out of the race corridor, including
@@ -32,9 +38,11 @@ export function nursery(ctx){
      if(depth<.18)return;
      w=Math.min(w,2*depth);
    }
+   const source=grassy[type];
+   const group=cell?m(source.name+'@'+Math.floor(p[0]/cell)+','+Math.floor(p[2]/cell),source.mat):source;
    for(let j=0;j<2;j++){
      const r=a+j*1.61;
-     spray(grassy[type],3,p,add(p,radial(r+.7,.14*h,h)),radial(r,w),[0,1,0],j===0);
+     spray(group,3,p,add(p,radial(r+.7,.14*h,h)),radial(r,w),[0,1,0],j===0);
    }
  }
  function broad(root,h,pink,close,pine=false){
@@ -77,7 +85,16 @@ export function nursery(ctx){
        const end=add(tip,radial(t,d,h*rand(.125,pine?.178:.29)));
        const normal=radial(t,.62,.72);
        const leaves=pink&&k===1&&j%2===0;
-       spray(leaves?foliage[2]:group,pink&&!leaves?0:1,start,end,radial(t+1.57,breadth*(pink?.87:1),h*rand(-.09,.09)),normal,k%2===0);
+       // Vary clusters by limb. Expose a little of the fork and cool
+       // the shaded underside without changing the layout RNG sequence.
+       const cluster=.81+.12*cos(3*angle+phase);
+       const root=pink&&!leaves?lerp(start,tip,.28):start;
+       const petals=pink&&k===2&&j%3===0?shadeFlowers:group;
+       spray(leaves?foliage[2]:petals,pink&&!leaves?0:1,root,end,radial(t+1.57,breadth*(pink?cluster:1),h*rand(-.09,.09)),normal,k%2===0);
+       if(pink&&close&&k===3&&cluster>.85){
+         const bud=lerp(tip,end,.77);
+         spray(main,0,bud,add(end,radial(t+.43,h*.04,h*.07)),radial(t+1.1,.132*h),normal);
+       }
        if(close&&k===0){
          const knot=lerp(start,end,.48);
          pipe(wood,start,knot,.054,.014,3);
@@ -156,6 +173,19 @@ export function parkland(ctx){
      for(let j=0;j<10;j++){
        const a=base+j*3,b=base+(j+1)%10*3;
        g.i.push(a,a+1,b, b,a+1,b+1, a+1,a+2,b+1, b+1,a+2,b+2, a+2,base+30,b+2);
+     }
+   }
+ }
+ // The mowing bands along Pine Avenue darken under the pines.
+ // Use the surface ribbon for colour, then ramp up to short tufts.
+ if(name==='verde'){
+   const stripe=m('cut grass',[.203,.251,.069,.94]),litter=m('pine litter',[.124,.081,.039,.92]);
+   for(let i=0;i<count-1;i++){
+     if(i/count*3315<808||i/count*3315>1081)continue;
+     const band=(n,k)=>point(n,10.64+1.13*k+.24*cos(.42*n+k),.028);
+     for(let k=0;k<4;k++){
+       const quad=[band(i,k),band(i,k+1),band(i+1,k+1),band(i+1,k)];
+       if(quad.every(([x,,z])=>clearance(x,z)>10.36))face([stripe,moss[1],moss[0],litter][k],...quad,Y);
      }
    }
  }

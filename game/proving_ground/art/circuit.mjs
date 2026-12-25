@@ -34,9 +34,17 @@ function paddock(ctx){
      for(let h=1;h<=8;h++)block(black,-11.23,h*.52,.046,.039,3.7);
      // Alternate open service bays with numbered sectional shutters.
      if((i+11)%5===1){
-       block(black,-11.14,1.835,.126,3.66,3.55);
-       for(const side of [-1,1])block(accent,-11.04,1.66,.154,3.32,.129,1.73*side);
-       block(glow,-10.998,3.63,.226,.093,3.19);
+       const opening=name==='quay'?2.55+.53*((i+11)%3):3.66;
+       block(black,-11.14,opening*.5,.126,opening,3.55);
+       for(const side of [-1,1]){
+         block(accent,-11.04,opening*.5,.154,opening,.129,1.73*side);
+         if(name==='quay')block(steel,-10.59,.046,.99,.065,.09,1.23*side);
+       }
+       block(glow,-10.998,opening-.03,.226,.093,3.19);
+       if(name==='quay'&&opening>3){
+         block(accent,-10.79,.65,.49,1.25,1.03,-.74);
+         for(let row=0;row<4;row++)block(steel,-10.51,.68+row*.16,.081,.048,.84,-.74);
+       }
      }else{
        block(i%3===0?accent:black,-11.092,3.25,.19,1.596,2.57);
        stencil(paint,i+12,(a,b)=>point(i,-10.96,3.25+b,a),1.09,r);
@@ -279,6 +287,14 @@ function skyline(ctx){
    const p=(a,b)=>[-11.4-52*(a+j),.005,-640+43*(b+i)];
    face(lagoon,p(0,0),p(1,0),p(1,1),p(0,1),Y);
  }
+ // Piled timber edge breaks up the reflected roofline at the moorings.
+ const wet=m('pile tide',[.045,.066,.081,.28,.16]);
+ for(let i=0;i<43;i++){
+   const z=-279+i*17.6;
+   if(clearance(-13.04,z)<12.68)continue;
+   pipe(wet,[-13.04,-.31,z],[-13.04,1.61,z],.41,.36,7,true);
+   pipe(steel,[-13.04,1.22,z],[-13.04,1.41,z],.392,.392,7);
+ }
  for(let i=0;i<16;i++){
    const x=-rand(27,115),z=-324+i*53;
    yacht(ctx,x,z,rand(20,31),rand(-.68,.68));
@@ -356,7 +372,9 @@ function skyline(ctx){
        const lit=.47+.42*cos(.79*floor+.33*i);
        const size=towers%2?.131:.215;
        for(let j=-1;j<=1;j++)if(rand(0,1)<pattern*(.47+lit)){
-         const u=j*w*.307,wid=w*size;
+         // Distant towers use a single grouped bank on selected floors.
+         if(d>172&&(j!==0||floor%3===0))continue;
+         const u=j*w*.307,wid=d>172?w*.387:w*size;
          window(stripe,x+u,z+side*(w/2+.078),wid,y,1.68,X,side);
          window(stripe,x+side*(w/2+.078),z+u,wid,y,1.68,Z,side);
        }
@@ -440,6 +458,7 @@ function freightYard(ctx){
    if(clearance(p[0],p[2])<13||ctx.reserved(p[0],p[2],2))continue;
    box(black,[p[0],.36,p[2]],[2.6,.72,2.6]);
    plants.palm(p,rand(5.8,10.2));
+   for(const side of [-1,1])plants.tuft([p[0]+side*.72,.713,p[2]],.49,1.08,0);
  }
  for(const z of [-115,109]){
    for(const x of [-12,12]){

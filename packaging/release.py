@@ -37,13 +37,15 @@ def align(version):
     previous = ET.parse(game).getroot().get('version')
     require(code >= android_code(previous), 'Version would move backwards.')
     replacements = {}
-    for f in [game, manifest, root / 'packaging/Package.ps1',
+    for f in [game, manifest, root / 'game/source/car/kestrel_session.h', root / 'packaging/Package.ps1',
               root / 'packaging/START HERE.txt', root / 'README.md', root / 'android/README.md', root / 'VISUALS.md', *pages]:
         original = f.read_text(encoding='utf-8')
         if f.name == 'README.md':
             updated = original.replace('download/v' + previous + '/', 'download/v' + version + '/')
             updated = updated.replace('Kestrel-v' + previous + '-', 'Kestrel-v' + version + '-')
             updated = updated.replace('## Inside v' + previous, '## Inside v' + version)
+        elif f.name == 'kestrel_session.h':
+            updated = original.replace('"'+previous+'"', '"'+version+'"')
         elif f == manifest:
             updated = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{version}"', original)
             updated = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{code}"', updated)
@@ -60,6 +62,8 @@ def align(version):
 
 
 def verify_sources(version):
+    session = (root / 'game/source/car/kestrel_session.h').read_text(encoding='utf-8')
+    require('replay_version[]="'+version+'"' in session, 'Native replay version mismatch')
     info = ET.parse(manifest).getroot()
     require(info.get(android+'versionName') == version and
             info.get(android+'versionCode') == str(android_code(version)), 'Android version mismatch')
@@ -103,7 +107,7 @@ def verify_output(folder, version, aapt, unsigned=False):
         java = str(Path(os.environ['JAVA_HOME']) / 'bin' / 'java') if os.environ.get('JAVA_HOME') else 'java'
         certificates = subprocess.check_output([java, '-jar', str(signer), 'verify', '--print-certs', str(apk)])
         require(b'certificate SHA-256 digest: ebbe82174d733b3dec3b61edabe6cc2fbe8c8d26c20b2106898a997a6d01a5d5'
-                in certificates, 'Signing certificate differs from v1.3.0')
+                in certificates, 'Signing certificate differs from v1.5.0')
     with ZipFile(win) as w, ZipFile(web) as b, ZipFile(apk) as a:
         require('classes.dex' in a.namelist(), 'Missing Android DEX')
         require("name='io.github.nathanpannn.kestrel'" in badging, 'Unexpected Android package')

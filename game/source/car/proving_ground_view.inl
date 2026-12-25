@@ -249,23 +249,17 @@ static void studio()
         auto& g=sim.proving;
         using C=car::ground::State;
         auto edge=[&](KeyCode key,C::Command c) { if (Input::GetKeyDown(key)) g.commands |= c; };
-        if(kestrel::session.track==0)edge(KeyCode::G,C::modes);
-        edge(KeyCode::Y,C::cycle); edge(KeyCode::T,C::dark); edge(KeyCode::U,C::climate);
+        if(!kestrel::session.open&&kestrel::session.track==0)edge(KeyCode::G,C::modes);
+        if(!kestrel::session.changing_grip()){
+            edge(KeyCode::Y,C::cycle); edge(KeyCode::T,C::dark); edge(KeyCode::U,C::climate);
+        }
         edge(KeyCode::M,C::manual); edge(KeyCode::I,C::ignition); edge(KeyCode::B,C::abs);
         edge(KeyCode::J,C::tc); edge(KeyCode::K,C::esc); edge(KeyCode::X,C::diff);
-        if (Input::GetKeyDown(KeyCode::F5))
+        if (!kestrel::session.open && Input::GetKeyDown(KeyCode::F5))
         {
-            // Keep the full-resolution reference usable on the raster path.
-            // Never enable optional RT effects in a safe-mode session.
-            auto& cvars = ConsoleRegistry::Get();
-            const bool quality = cvars.GetAs<float>("r.resolution_scale") < .99f;
-            cvars.SetValueFromString("r.resolution_scale", quality ? "1" : "0.67");
-            cvars.SetValueFromString("r.rt_half_res", quality ? "-1" : "1");
-            cvars.SetValueFromString("r.ssao_half_res", quality ? "-1" : "1");
-            const bool extra_rt=quality&&!Engine::HasArgument("--safe-mode")&&
-                cvars.GetAs<float>("r.ray_traced_reflections")>0;
-            cvars.SetValueFromString("r.ray_traced_local_shadows", extra_rt ? "1" : "0");
-            cvars.SetValueFromString("r.ray_traced_gi", extra_rt ? "1" : "0");
+            auto profile=kestrel::graphics::current;
+            profile.select(profile.preset==kestrel::graphics::Custom?0:(profile.preset+1)%3);
+            kestrel::graphics::change(profile);
         }
         g.clutch_pedal=Input::GetKey(KeyCode::Shift_Left) ? 1.f : 0.f;
     }
