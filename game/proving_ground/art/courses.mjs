@@ -1,3 +1,4 @@
+import {dressRoad} from './markings.mjs';
 import {nursery} from './plants.mjs';
 import fs from 'node:fs';
 import {venues,buildVenue} from './circuit.mjs';
@@ -12,12 +13,13 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
   const m=(key,material)=>world.part(key,material);
   seedForest(venue.seed);
   const rand=(a,b)=>mix(a,b,random());
-  const road=m('track',[.081,.093,.105,.805,0,0,32]),rubber=m('tire line',[.035,.041,.044,.91]);
+  m('track',night?[.104,.124,.164,.752,0,0,32]:[.084,.094,.105,.823,0,0,32]);
+  m('tire line',night?[.078,.091,.115,.68]:[.058,.062,.071,.685]);
   const paint=m('white line',[.81,.82,.77,.58,.03,0,16]),black=m('graphite',[.044,.053,.069,.6,.27]);
   const accent=m('kerb',[...venue.color,.43]),sand=m('stone',[.48,.293,.152,.91]);
   const steel=m('zinc',[.228,.247,.263,.39,.64]),concrete=m('plinth',[.33,.341,.359,.87]),glass=m('glass',[.018,.048,.084,.168,.52]);
-  const glow=m('lamps',[.96,.764,.543,.19,0,4,64]),neon=m('guide',(port||night)?[.015,.68,1,.15,0,3.1,64]:[1,.324,.054,.23,0,.54,64]);
-  const red=m('beacons',[1,.037,.014,.2,0,2.45,64]);
+  const glow=m('lamps',[.96,.764,.543,.24,0,night?1.8:port?1.35:1.05,64]),neon=m('guide',port?[.055,.47,.62,.33,0,.57,64]:night?[.046,.39,.96,.22,0,1.02,64]:[1,.324,.054,.23,0,.54,64]);
+  const red=m('beacons',[1,.037,.014,.22,0,.95,64]);
   const at=i=>path[(i+count)%count];
   const frames=path.map(([x,z],i)=>{
    const [a,b]=at(i-1),[c,d]=at(i+1),f=norm([c-a,0,d-b]);
@@ -29,25 +31,35 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
   const strip=(group,i,a,b,y)=>face(group,point(i,a,y),point(i,b,y),point(i+1,b,y),point(i+1,a,y),Y);
   const file=alpine?'kestrel':'kestrel_'+name;
   let xml=header.replace('name="kestrel"','name="'+file+'"').replace('Kestrel proving ground',venue.title);
+  // Trim exposure, highlight spread and white balance independently for each venue.
+  const [exposure,bloom,warmth,tint,contrast,saturation]={
+    alpine:[.35,.16,-.047,.003,.021,.98],mesa:[.23,.15,.119,-.019,.039,1.02],
+    harbour:[.46,.17,.105,.095,-.035,.945],verde:[.32,.145,.033,.009,.032,.97],
+    sakura:[.429,.169,.016,.063,.014,.986],marina:[.54,.113,-.093,.041,-.062,.966],
+    quay:[.353,.157,.077,-.026,.038,.96]
+  }[name];
+  xml=xml.replace('r.grade.exposure" value="0.48','r.grade.exposure" value="'+exposure)
+         .replace('r.bloom" value="0.34','r.bloom" value="'+bloom)
+         .replace('</ConsoleVariables>',Object.entries({warmth,tint,contrast,saturation}).map(([k,v])=>
+           '  <Variable name="r.grade.'+k+'" value="'+v+'" />').join('\n')+'\n </ConsoleVariables>');
   xml+=entity(name,'0 0 0',unit,'',770121)+player;
   if(alpine)xml+=traffic;
   xml+=ground('track_base',gp||alpine?330:170,-.51,130,1900,1,1900,port||night||name==='quay'?'gravel':'dirt',true);
-  const ice=m('ice',[.31,.48,.61,.18,.12]),snow=m('snow',[.87,.91,.97,.79]);
+  const ice=m('ice',[.273,.439,.577,.39,.065]),snow=m('snow',[.87,.91,.97,.79]);
   const length=2*PI*400;
+  const surface=dressRoad({name,m,frames,count,point,steel,black});
   // Surface and guard rails share a sample frame. The only horizontal
   // collision plane is the continuous track base below the painted ribbon.
   for(let i=0;i<count;i++){
    const station=(i+.5)*length/count;
-   if(alpine&&station>=780&&station<1020){
+   const icy=alpine&&station>=780&&station<1020;
+   surface(i,icy);
+   if(icy){
      strip(ice,i,-9.96,4,.009);strip(snow,i,4,9.96,.009);
-   }else strip(road,i,-9.96,9.96,.009);
+   }
    if(!gp&&i%3===0)strip(paint,i,-.061,.061,.018);
    for(const side of [-1,1]){
     strip(paint,i,side*7.79,side*7.95,.02);
-    for(const dir of [-1,1]){
-     const r=side*3.45+dir*.78;
-     strip(rubber,i,r-.045,r+.045,.012);
-    }
     for(let j=0;j<2;j++){
      const p=(w,d)=>lerp(point(i,side*w,.035),point(i+1,side*w,.035),d*.5);
      face(j?paint:accent,p(8,j),p(8.87,j),p(8.87,j+1),p(8,j+1),Y);
@@ -63,11 +75,11 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
      if(i%2===0)beam(black,v(0,.95),v(0,2.725),.082);
      for(const h of [1.35,2.04,2.68])beam(steel,v(0,h),v(1,h),.017);
     }
-    if(i%(night?7:port?9:19)===0){
+    if(i%(night?8:port?11:19)===0){
      const x=v(0,7.17,10.62),tip=v(0,7.7,7.31);
      pipe(steel,v(0,0,10.62),x,.139,.082,10);
      beam(steel,x,tip,.135);beam(glow,tip,v(0,7.56,8.37),.37,.138);
-     if(port||(night&&i%21===0))xml+=entity('lamp',xyz(...tip),unit,'<light flags="0" light_type="2" intensity_photometric="48000" range="32" angle="1.17" color_r=".91" color_g=".92" color_b="1"/>\n',undefined,xyz(Math.SQRT1_2,0,0,Math.SQRT1_2));
+     if((port&&i%22===0)||(night&&i%16===0))xml+=entity('lamp',xyz(...tip),unit,'<light flags="0" light_type="2" intensity_photometric="'+(port?22700:32400)+'" range="27" angle="1.18" color_r="1" color_g="'+(port?.72:.91)+'" color_b="'+(port?.43:.875)+'"/>\n',undefined,xyz(Math.SQRT1_2,0,0,Math.SQRT1_2));
     }
     const curve=frames[(i+3)%count].f[0]*frames[i].f[2]-frames[(i+3)%count].f[2]*frames[i].f[0];
     if(i%3===0 && side*curve<-.19){
@@ -98,23 +110,65 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    const strata=[[.298,.088,.039],[.445,.141,.056],[.562,.228,.1],[.713,.376,.17],[.403,.126,.047]].map((c,j)=>m('ridge'+j,[...c,.95]));
    const bush=m('juniper',[.16,.214,.081,.84]),stem=m('cacti',[.064,.152,.067,.76]);
    box(sand,[160,-.101,135],[1830,.19,1820]);
-   for(let j=0;j<420;j++){
+   const mesas={name,venue,world,m,frames,point,count,clearance,rand,paint,accent,black,concrete,steel,glass,red,neon,glow};
+   buildVenue(mesas);
+   const plants=nursery(mesas);
+   const rust=m('clay wash',[.388,.178,.081,.96]),dune=m('sand drift',[.55,.35,.196,.913]);
+   // Steep fins, broad tables and tapering stacks. Bedding planes cant
+   // together, but only some resist erosion enough to form cap rocks.
+   const profiles=[
+     [[-.08,1.12],[.19,.713],[.26,.48],[.75,.305],[.81,.36],[.98,.31],[1,.22]],
+     [[-.09,1.3],[.34,.98],[.39,.81],[.83,.77],[.89,.81],[.93,.72],[1,.64]],
+     [[-.08,1.29],[.18,.78],[.36,.62],[.4,.64],[.58,.51],[.71,.37],[.766,.38],[.931,.31],[1,.27]]
+   ];
+   for(let j=0;j<385;j++){
      const x=rand(-478,811),z=rand(-548,789),d=clearance(x,z);
      if(d<31||Math.hypot(x-59,z-211)<76||Math.hypot(x-494,z+44)<92)continue;
-     const r=min((d-17)*.56,rand(17,89)),h=r*rand(.67,2.13),phase=rand(0,6);
-     const pts=Array.from({length:13},(_,n)=>{const a=n*tau/13,w=rand(.74,1.12);return [cos(a)*w,sin(a)*w]});
+     const r=min((d-16)*.54,rand(17,89)),family=j%3;
+     if(mesas.reserved(x,z,r*1.39))continue;
+     const h=r*rand([1.66,.56,1.22][family],[2.57,1.31,1.89][family]);
+     const phase=rand(0,tau),tilt=rand(-.067,.072),depth=rand(.68,1.08);
+     const pts=Array.from({length:14},(_,n)=>{
+       const a=n*tau/14,u=cos(a),v=sin(a),w=rand(.86,1.09);
+       return [u*w,v*depth*w,rand(-.061,.061)];
+     });
+     const strataSeq=[[0,4,2,1,3,1,2],[0,4,1,2,1,3,2],[0,3,2,1,4,1,3,4,2]][family];
+     const profile=profiles[family],top=[x+.093*h*cos(phase),h*1.014,z+.112*r];
      let before;
-     for(const [k,[height,width]] of [[-.08,1.3],[.27,.87],[.36,.602],[.41,.611],[.54,.492],[.565,.517],[.74,.469],[.765,.392],[.95,.35],[1,.305]].entries()){
-       const row=pts.map(([a,b],n)=>[x+a*r*width+.103*h*height*cos(phase),h*(height+.016*sin(3*n+phase)),z+b*r*width+.125*height*r]);
-       for(let t=0;t<13;t++){
-         const l=(t+1)%13;
-         if(before)face(strata[[0,3,2,1,0,3,1,4,1,2][k]],before[t],row[t],row[l],before[l]);
-         if(k===9)face(strata[3],row[t],row[l],[x+.103*h*cos(phase),h,z+.125*r],null,Y);
+     for(const [k,[height,width]] of profile.entries()){
+       const row=pts.map(([a,b,weather],n)=>{
+         const s=width*(1+weather*cos(phase+5*height));
+         return [x+a*r*s+.093*h*height*cos(phase),
+         h*(height+tilt*a+.015*sin(n*3+phase)),z+b*r*s+.112*height*r];
+       });
+       for(let t=0;t<row.length;t++){
+         const l=(t+1)%row.length;
+         if(before)face(strata[strataSeq[k]],before[t],row[t],row[l],before[l],sub(row[t],[x,row[t][1],z]));
+         if(k===profile.length-1)face(strata[3],row[t],row[l],top,null,Y);
        }
        before=row;
      }
    }
-   const plants=nursery({m,rand});
+   // Shallow windblown fans and weathered stones, alternating between
+   // pale exposed sand and the red clay below the stratified bluffs.
+   for(let i=0;i<count;i++){
+     const side=i%2?1:-1,u=side*rand(15,49);
+     const at=(d,y,t)=>point(i,u+d,y,t);
+     const p=at(0,0,0),d=clearance(p[0],p[2]);
+     const r=min(d-11.34,rand(3.8,15));
+     if(r<2.7||mesas.reserved(p[0],p[2],r))continue;
+     const peak=at(.21*r,.113*r,rand(-2,2));
+     const shade=i%3?dune:rust;
+     const edge=Array.from({length:10},(_,k)=>at(.59*r*cos(tau*k/10),-.128,r*sin(tau*k/10)));
+     for(let k=0;k<10;k++)face(shade,edge[k],edge[(k+1)%10],peak,null,Y);
+     for(let k=0;k<7;k++){
+       const center=lerp(peak,edge[k],rand(.19,.87)),size=rand(.15,.83);
+       if(k%3===1){plants.tuft(center,size+.45,1.477,1);continue}
+       const top=add(center,[size*.21,.72*size,0]);
+       const at=j=>add(center,[size*cos(tau*j/5),-.14,.77*size*sin(tau*j/5)]);
+       for(let n=0;n<5;n++)face(strata[(i+k)%5],at(n),at(n+1),top,null,Y);
+     }
+   }
    // A sandstone arch and eroded spurs frame the first sweeper.
    const stoneBridge=(x,z,scale,phase)=>{
      let last;
@@ -138,7 +192,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    stoneBridge(494,-44,51,.87);
    for(let i=0;i<count*5;i++){
     const p=point(i%count,(random()<.5?1:-1)*rand(11.9,38),-.05,rand(-2,2));
-    if(clearance(p[0],p[2])<11.4)continue;
+    if(clearance(p[0],p[2])<11.4||mesas.reserved(p[0],p[2],1))continue;
     const h=rand(1.91,4.2);
     if(i%9===0){
      pipe(stem,p,add(p,[0,h,0]),.191,.116,9,true);
@@ -184,27 +238,47 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    }
   }else{
    // The quay runs along the entire west straight. Beyond it is open water.
-   const windowA=m('office',[.979,.587,.231,.35,.11,.85,64]),windowB=m('studio',[.384,.691,.876,.35,.09,.69,64]);
+   const amber=m('yard amber',[.813,.397,.122,.32,.18,.57,64]),bay=m('loading bay',[.19,.215,.251,.69,.31]);
+   const windowA=m('dock lights',[.786,.454,.207,.41,.11,.431,64]),windowB=m('dock shade',[.158,.236,.318,.322,.31,.119,64]);
    xml+=ground('dock_water',-168.1,.006,52,312,.014,1040,'bath');
    const tower=(x,z,w,h,d)=>{
-     box(glass,[x,h/2,z],[w,h,d]);
-     box(steel,[x,h+.425,z],[w+1,.85,d+1]);
-     box(black,[x,h+1,z],[w*.53,3.5,d*.59]);
+     const kind=Math.floor(rand(0,4));
+     const warm=rand(.34,.76),office=kind===0||kind===2;
+     box(office?glass:bay,[x,h/2,z],[w,h,d]);
+     box(steel,[x,h+.255,z],[w+1,.51,d+1]);
+     box(black,[x,h+.95,z],[w*.53,2.1,d*.59]);
+     if(kind===3)pipe(steel,[x,h,z],[x,h+8,z],.38,.18,7,true);
      for(const s of [-1,1]){
-      box(steel,[x+s*w*.495,h/2,z],[.51,h,d+.18]);
-      box(iColor(x),[x+s*w*.5,h/2,z-d/2],[.56,h,.461]);
+       box(steel,[x+s*w*.495,h/2,z],[.51,h,d+.18]);
+       if(kind===2)box(accent,[x+s*w*.5,h/2,z-d/2],[.56,h,.461]);
      }
-     for(let k=4;k<h-1;k+=4){
-      box(black,[x,k,z],[w+.35,.42,d+.35]);
-      for(const side of [-1,1])for(let j=0;j<4;j++){
-       const color=random()<.26?windowA:windowB;
-       if(random()<.37)box(color,[x-w*.35+j*w*.23,k+1.54,z+side*(d*.5+.085)],[w*.195,1.54,.16]);
-       if(random()<.37)box(color,[x+side*(w*.5+.085),k+1.54,z-d*.35+j*d*.23],[.16,1.54,d*.195]);
-      }
+     if(clearance(x,z)<95){
+       box(concrete,[x,3.01,z],[w+.85,6.05,d+1]);
+       for(const s of [-1,1]){
+         box(black,[x,5.7,z+s*(d*.5+1)],[w+.9,.46,2.21]);
+         box(amber,[x,5.43,z+s*(d*.5+1.76)],[w*.67,.125,.16]);
+         for(let k=-1;k<=1;k++){
+           box(k===0?accent:bay,[x+k*w*.295,2.41,z+s*(d*.5+.54)],[w*.248,4.81,.32]);
+           box(glass,[x+k*w*.295,3.39,z+s*(d*.5+.73)],[w*.215,.66,.112]);
+         }
+       }
      }
-     box(red,[x,h+3.2,z],[.6,1,.6]);
+     const columns=kind===1?3:5;
+     for(let k=7;k<h-1;k+=4){
+       const lit=random()<(office?.76:.384);
+       if(k%16===7)box(steel,[x,k,z],[w+.37,.38,d+.41]);
+       for(const side of [-1,1])for(let j=0;j<columns;j++){
+         const color=random()<warm&&lit?windowA:random()<.65?windowB:glass;
+         if(color===glass&&office)continue;
+         const a=(j+.5)/columns-.5;
+         const q=(l,y)=>[x+w*(a+l/columns),k+y,z+side*(d*.5+.074)];
+         const p=(l,y)=>[x+side*(w*.5+.074),k+y,z+d*(a+l/columns)];
+         const pane=(v,n)=>face(color,v(-.349,.51),v(.349,.51),v(.349,2.32),v(-.349,2.32),n);
+         pane(q,[0,0,side]);pane(p,[side,0,0]);
+       }
+     }
+     box(red,[x,h+(kind===3?8:2.25),z],[.56,.642,.56]);
    };
-   function iColor(x){return Math.sin(x)>.18?neon:steel}
    for(let i=0;i<18;i++)for(let j=0;j<18;j++){
      const x=-41+i*34+rand(-4,4),z=-311+j*39+rand(-5,5);
      if(x<10 || clearance(x,z)<39 || random()<.34)continue;
@@ -221,10 +295,18 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
      beam(crane,[x+4,27,z+side*4],[x,38,z],.64);
      beam(steel,[x,38,z],[x+31,27,z+side*3],.144);
      beam(crane,[x-16,27,z+side*3],[x+31,27,z+side*3],.83);
-     box(glow,[x+31,27,z+side*3],[.973,1,.967]);
+     box(amber,[x+31,27,z+side*3],[.84,.88,.812]);
+     beam(steel,[x-16,27,z+side*3],[x-12,31,z+side*3],.19);
+     box(amber,[x+13,26.47,z+side*3],[2.38,.41,.51]);
     }
     box(red,[x,38.5,z],[.83,.94,.84]);
     box(black,[x-11,28,z],[9,5,7]);
+    box(glass,[x+6,25,z],[4.93,3.6,4.37]);
+    box(amber,[x+6,23.23,z],[4.98,.154,4.5]);
+    for(const side of [-1,1]){
+      box(steel,[x+11,1.16,z+side*11],[16.46,.5,.41]);
+      box(amber,[x+18.4,1.5,z+side*11],[1.48,.21,.51]);
+    }
     for(let k=0;k<5;k++)box(k%2?accent:crane,[x+14,2.3,z+k*3-6],[10,2.54,2.694]);
    }
   }

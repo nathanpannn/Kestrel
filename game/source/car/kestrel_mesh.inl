@@ -3,12 +3,12 @@
 #include "kestrel_materials.inl"
 // Spartan generates coverage-preserving mips during texture upload. Load
 // only the shared sRGB base level. The web build uses the baked mip tail.
-static std::shared_ptr<RHI_Texture> load_canopy()
+static std::shared_ptr<RHI_Texture> load_atlas(bool decals)
 {
-    std::ifstream stream("resources/kestrel/meshes/foliage.rgba",std::ios::binary);
+    std::ifstream stream(decals?"resources/kestrel/meshes/decals.rgba":"resources/kestrel/meshes/foliage.rgba",std::ios::binary);
     if(!stream)return {};
     auto tex=std::make_shared<RHI_Texture>(RHI_Texture_Type::Type2D,1024,1024,1,1,
-        RHI_Format::R8G8B8A8_Unorm,RHI_Texture_Srv | RHI_Texture_Srgb | RHI_Texture_Transparent,"Kestrel canopy");
+        RHI_Format::R8G8B8A8_Unorm,RHI_Texture_Srv | RHI_Texture_Srgb | RHI_Texture_Transparent,decals?"Kestrel decals":"Kestrel canopy");
     tex->SetPersistent(false);
     tex->AllocateMip();
     auto& bytes=tex->GetMip(0,0)->bytes;
@@ -86,7 +86,7 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
     }
     mesh->CreateGpuBuffers();
     SurfaceGrain grain;
-    std::shared_ptr<RHI_Texture> canopy;
+    std::shared_ptr<RHI_Texture> canopy,decals;
     for(uint32_t i=0;i<count;++i)
     {
         const Piece& p=pieces[i];
@@ -131,9 +131,20 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         }
         if(name=="bark" || name=="basalt" || name=="limestone bank")
             grain.apply(*mat,.56f,.53f,true);
+        if(name=="brick" || name=="shoulder" || name=="kerb" || name=="ice" || name=="zinc")
+            grain.apply(*mat,name=="ice"?.18f:name=="zinc"?.12f:.32f,name=="brick"?.37f:1.38f,true);
+        if(p.style&1024)
+        {
+            if(!decals)decals=load_atlas(true);
+            if(!decals)return false;
+            mat->SetTexture(MaterialTextureType::Color,decals.get(),0,false);
+            mat->SetProperty(MaterialProperty::AlphaCutoff,.42f);
+            mat->SetProperty(MaterialProperty::CullMode,static_cast<float>(RHI_CullMode::None));
+            mat->PrepareForGpu();
+        }
         if(p.style&512)
         {
-            if(!canopy)canopy=load_canopy();
+            if(!canopy)canopy=load_atlas(false);
             if(!canopy){ SP_LOG_WARNING("Missing Kestrel foliage atlas");return false; }
             mat->SetTexture(MaterialTextureType::Color,canopy.get(),0,false);
             mat->SetProperty(MaterialProperty::CullMode,static_cast<float>(RHI_CullMode::None));
@@ -154,8 +165,8 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         draw->SetOwnedMesh(mesh,i);
         draw->SetMaterial(mat);
         draw->SetFlag(RenderFlags::ExcludeFromTerrainBlend);
-        if(moving || (p.style&128)) draw->SetSpatiallyDynamic(true);
-        if(pace || (p.style&64)) draw->SetFlag(RenderFlags::CastsShadows,false);
+        if(moving || (p.style&128) || tag.starts_with("wheel ") || tag=="race flags" || tag=="flag trim") draw->SetSpatiallyDynamic(true);
+        if(pace || (p.style&64) || (p.style&1024)) draw->SetFlag(RenderFlags::CastsShadows,false);
         if(p.range)
         {
             draw->SetMaxRenderDistance(float(p.range));
@@ -244,16 +255,17 @@ static void animate(Entity* body,car::Simulation& sim)
     const float brake=std::clamp(sim.get_brake(),0.f,1.f);
     const float speed=std::abs(sim.get_speed_kmh());
     // Fade the daytime running lights with the same clock that moves the sun.
-    const float night=car::ground::ramp(g.weather.day,.56f,.727f);
+    const int track=kestrel::session.track;
+    const float night=kestrel::session.open?0.f:std::max(track==5?1.f:track==2?.49f:0.f,car::ground::ramp(g.weather.day,.56f,.727f));
     auto emission=[](Entity* group,const char* name,float intensity)
     {
         if(auto* e=group->GetChildByName(name))
             if(auto* r=e->GetComponent<Render>())
                 r->GetMaterial()->SetPropertyRuntime(MaterialProperty::EmissiveFromAlbedo,intensity);
     };
-    emission(body,"brakelight",(.48f+brake*3.1f)*(1.f-.94f*night));
-    emission(body,"tail signature",1.76f-1.67f*night);
-    emission(body,"driving lights",2.43f-2.22f*night);
+    emission(body,"brakelight",(.22f+brake*1.54f)*(1.f-.72f*night));
+    emission(body,"tail signature",.69f-.52f*night);
+    emission(body,"driving lights",1.15f-.89f*night);
     if(auto* e=body->GetChildByName("aerofoil"))
     {
         float demand=car::ground::ramp(speed,70,138);
@@ -279,6 +291,15 @@ static void animate(Entity* body,car::Simulation& sim)
     if(auto* anchor=World::GetEntityById(770121))
         if(auto* land=anchor->GetChildByName("Ridgeline"))
         {
+            if(!kestrel::session.open){
+                const float seconds=g.tick*.005f;
+                if(track==4)
+                    for(const char* part:{"wheel spokes","wheel paint","wheel rim","wheel cabins","wheel windows"})
+                        if(auto* hub=land->GetChildByName(part))
+                            hub->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Forward,seconds*.028f));
+                for(const char* part:{"race flags","flag trim"})
+                    if(auto* flag=land->GetChildByName(part))flag->SetPositionLocal({.07f*std::sin(seconds*2.1f),.012f*std::cos(seconds*3.7f),0});
+            }
             emission(land,"LEDs",1.48f-1.406f*night);
             emission(land,"green LED",1.4f-1.32f*night);
             emission(land,"red LED",1.6f-1.48f*night);

@@ -1,7 +1,7 @@
-import {begin,summary,history,medals,replay,hasReplay,target} from './session.js?v=1.2.0';
-import {enableAudio,feedback} from './feedback.js?v=1.2.0';
-import {editControls,closeControls,restoreControls} from './controls.js?v=1.2.0';
-import {cars,bakeRoute,reset,step,shift} from './drive.js?v=1.2.0';
+import {begin,summary,history,medals,replay,hasReplay,target} from './session.js?v=1.3.0';
+import {enableAudio,feedback} from './feedback.js?v=1.3.0';
+import {editControls,closeControls,restoreControls} from './controls.js?v=1.3.0';
+import {cars,bakeRoute,reset,step,shift} from './drive.js?v=1.3.0';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -114,6 +114,85 @@ let nextFrame=0,impact=null;
 const prefKey=()=>['kestrel-setup',tracks[course].id,cars[model].id].join('-');
 function saved(k){try{return localStorage.getItem(k)}catch{return null}}
 function persist(k,v){try{localStorage.setItem(k,v)}catch{}}
+// Camera comfort is a device preference, independent of race setup and car.
+let stable=false,clean=false,reference=false,viewIndex=0,angle=.84,zoom=1,drag;
+const angles=[['Studio',.84],['Front',0],['Profile',-Math.PI/2],['Rear',-Math.PI],['Tail',-3.98]];
+function motion(on){
+ stable=on;render.setStable(on);
+ for(const b of document.querySelectorAll('[data-stable]')){
+   b.querySelector('b').textContent=on?'On':'Off';
+   b.setAttribute('aria-pressed',on);
+ }
+}
+function switchMotion(){
+ motion(!stable);persist('kestrel-stable',String(stable));
+ if(mode==='race'){state.notice=stable?'STABLE CAMERA':'DYNAMIC CAMERA';state.noticeTime=1.35}
+}
+for(const b of document.querySelectorAll('[data-stable]'))b.onclick=switchMotion;
+function showStudio(){
+ // Reserve room at the nose and tail, including after leaving a zoomed shot.
+ zoom=Math.min(zoom,clean?1.07:1.045);
+ render.setShowcase(angle,zoom,clean);
+ $('angle').querySelector('b').textContent=viewIndex<0?'Orbit':angles[viewIndex][0];
+}
+function turn(){
+ if(!ready||mode!=='garage')return;
+ viewIndex=(viewIndex+1)%angles.length;
+ angle=angles[viewIndex][1];zoom=1;showStudio();
+}
+function photograph(hide,card=false){
+ if(!ready||layoutActive||mode==='pause')return;
+ clean=hide;reference=card;drag=null;
+ $('materials').hidden=!card;
+ $('garage').hidden=hide||mode!=='garage';
+ $('race').hidden=hide||mode!=='race';
+ $('scene').classList.toggle('clean',hide);
+ if(mode==='garage'){
+   render.setCalibration(card);showStudio();
+ }else if(hide){
+   // Hidden touch buttons may lose pointer capture. Never strand a pedal.
+   touches.clear();sync();
+ }
+}
+$('angle').onclick=turn;
+$('photo').onclick=$('hide').onclick=()=>photograph(true);
+$('reference').onclick=()=>photograph(true,true);
+$('inspect').onclick=()=>{setup(false);photograph(true,true)};
+$('return').onclick=()=>photograph(false);
+function orbitControl(surface){
+ surface.onpointerdown=e=>{
+   if(!e.isPrimary||e.button!==0||!ready||reference||(!clean&&surface===$('scene')))return;
+   drag={id:e.pointerId,x:e.clientX,angle,moved:false};
+   surface.setPointerCapture(e.pointerId);
+ };
+ surface.onpointermove=e=>{
+   if(!drag||drag.id!==e.pointerId||mode!=='garage')return;
+   const dx=e.clientX-drag.x;
+   if(!drag.moved&&Math.abs(dx)<5)return;
+   drag.moved=true;angle=drag.angle-dx/innerWidth*6.28;viewIndex=-1;showStudio();
+ };
+ surface.onpointerup=e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   if(!drag.moved){if(clean)photograph(false);else turn()}
+   drag=null;
+ };
+ surface.onlostpointercapture=surface.onpointercancel=()=>{drag=null};
+ surface.onwheel=e=>{
+   if(!ready||mode!=='garage'||reference||e.ctrlKey)return;
+   e.preventDefault();
+   zoom=Math.max(.84,zoom*Math.exp(-e.deltaY*.0008));
+   showStudio();
+ };
+}
+orbitControl($('orbit'));orbitControl($('scene'));
+let driverCam=0;
+function setCamera(index){
+ camera=index;
+ if(!playback)driverCam=index;
+ const name=['Close chase','High chase','Bonnet','Cinematic'][index];
+ $('view').textContent=index===3?'CINE':'CAM '+(index+1);
+ $('view').title=name+' · Change camera (V)';
+}
 function validated(src){
  const p={...defaults};
  for(const k of Object.keys(p))if(typeof p[k]==='boolean'&&typeof src?.[k]==='boolean')p[k]=src[k];
@@ -217,6 +296,7 @@ $('event').onclick=()=>{if(ready)changeEvent()};
 $('quality').onclick=$('graphics').onclick=()=>applyQuality((quality+1)%4);
 window.kestrelThermal=level=>render?.setThermal(level);
 window.kestrelBack=()=>{
+ if(clean){photograph(false);return true}
  if(layoutActive){closeControls();return true}
  if(!$('setup').hidden){setup(false);return true}
  if(mode==='race'){pause();return true}
@@ -239,6 +319,7 @@ function finishRun(){
 }
 addEventListener('pagehide',()=>{if(mode!=='garage')garage()});
 function change(next){
+ if(clean)photograph(false);
  mode=next;release();bank=previous=hudAge=frameCount=frameSeconds=0;nextFrame=0;
  if(next==='race')$('fps').textContent='';
  else feedback(null);
@@ -249,10 +330,12 @@ function change(next){
 }
 function start(watch=false){
  if(!ready||!$('rotate').hidden||layoutActive||!$('setup').hidden)return;
+ if(clean)photograph(false);
  finishRun();
  const t=tracks[course],car=cars[model];
  if(watch)playback=replay(t,car);
  else run=begin(t,car,prefs);
+ setCamera(playback?3:driverCam);
  playTime=0;impact=null;state=reset();
  state.crashTest=course===0&&(watch?history(t,car)[0]?.mode:prefs.mode)==='crash';
  change('race');showDriveControls();restoreControls();
@@ -272,7 +355,7 @@ function pause(){
 }
 $('go').onclick=()=>start();
 $('reset').onclick=()=>start(!!playback);
-$('view').onclick=()=>camera=(camera+1)%3;
+$('view').onclick=()=>setCamera((camera+1)%(playback?4:3));
 $('pause').onclick=$('resume').onclick=pause;
 $('leave').onclick=garage;
 addEventListener('blur',()=>{release();if(mode==='race')pause()});
@@ -285,14 +368,22 @@ function toggle(k){
 addEventListener('keydown',e=>{
  const k=e.code;
  if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(k==='F6')e.preventDefault();
  if(layoutActive){if(k==='Escape')closeControls();return}
+ if(k==='KeyZ'&&ready&&!e.repeat){switchMotion();return}
  if(!$('setup').hidden){
    if(k==='Escape'){e.preventDefault();setup(false)}
    return;
  }
  if(bindings[k]||['F2','Enter','F8','PageUp','PageDown','Tab'].includes(k))e.preventDefault();
  if(e.repeat)return;
+ if(k==='F6'){photograph(!clean);return}
+ if(clean&&k==='Escape'){photograph(false);return}
  if(mode==='garage'){
+   if(k==='KeyL'){photograph(!reference,!reference);return}
+   if(reference)return;
+   if(k==='KeyQ'){turn();return}
+   if(clean&&k==='Tab'){photograph(false);return}
    if(k==='Tab')setup(true);
    if(k==='Enter')start();
    if(bindings[k]==='left')choose(model-1,course);
@@ -356,6 +447,7 @@ function simulate(dt){
    const sample=playback(playTime);
    if(!sample){garage();return}
    Object.assign(state,sample);
+   state.noticeTime=Math.max(0,state.noticeTime-dt);
    playTime+=dt;return;
  }
  if(impact)return;
@@ -392,8 +484,9 @@ function frame(now){
        hudAge+=elapsed;
        if(hudAge>=1/30-.0005){hud();hudAge=Math.max(0,hudAge-1/30)%(1/30)}
        if(elapsed>0){frameSeconds+=elapsed;frameCount++}
-       if(frameSeconds>=1){
-         label('fps',Math.round(frameCount/frameSeconds)+' FPS');
+       if(frameSeconds>=1&&frameCount>1){
+         const rate=frameCount/frameSeconds;
+         label('fps',rate<1?'<1 FPS':Math.round(rate)+' FPS');
          frameSeconds=frameCount=0;
        }
      }
@@ -441,21 +534,23 @@ $('wide').onclick=async()=>{
 orientation();
 async function init(){
  loading('STARTING GRAPHICS');
- render=await import('./render.js?v=1.2.0');
+ render=await import('./render.js?v=1.3.0');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  render.setThermal(window.kestrelThermalStatus??-1);
+ motion(saved('kestrel-stable')==='true');
  audioOn=saved('kestrel-tyres')==='true';
  const q=Number(saved('kestrel-render'));
  applyQuality([0,1,2,3].includes(q)?q:0);
  $('quality').disabled=false;
  loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.2.0')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.3.0')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
    const button=t.button=document.createElement('button');
    button.className='track';
+   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.3.0")');
    button.innerHTML='<svg viewBox="0 0 140 122">'+t.map+'</svg><div><b>'+t.name+
     '</b><small><span class="type">'+t.type+' · </span>'+(t.length/1000).toFixed(2)+' km</small></div>';
    button.onclick=()=>choose(model,i);

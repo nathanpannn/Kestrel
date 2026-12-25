@@ -1,4 +1,5 @@
 // Run from the repository root to bake the complete Kestrel scene.
+import {markings} from './art/markings.mjs';
 import {bakeFoliage} from './art/atlas.mjs';
 import {bakeCourses} from './art/courses.mjs';
 import './art/coupe.mjs';
@@ -27,12 +28,12 @@ const box=(name,x,y,z,w,h,l,color,solid=false,rot=idrot)=>entity(name,xyz(x,y,z)
 const label=(name,x,y,z,text,size)=>entity(name,xyz(x,y,z),unit,render('white','')+'<text_3d text="'+text+'" font_path="data/fonts/OpenSans/OpenSans-Medium.ttf" size="'+size+'" depth="0.035" weight="0" resolution="96" alignment="1"/>\n',undefined,idrot);
 const empty=fs.readFileSync('worlds/empty_example.world','utf8');
 let xml=empty.slice(0,empty.indexOf('  <Entity name="floor"'))
- .replace('<ConsoleVariables>', '<ConsoleVariables>\n  <Variable name="r.depth_of_field" value="0" />\n  <Variable name="r.bloom" value="0.34" />\n  <Variable name="r.bloom_scatter" value="0.5" />\n  <Variable name="r.tonemapping" value="0" />\n  <Variable name="r.grade.exposure" value="0.48" />\n  <Variable name="r.grade.highlights" value="-0.12" />\n  <Variable name="r.grade.local_exposure" value="1" />\n  <Variable name="r.ssao" value="1" />\n  <Variable name="r.subsurface_scattering" value="1" />\n  <Variable name="r.atmosphere.mist_height" value="135" />\n  <Variable name="r.atmosphere.mist_variation" value="0.72" />')
+ .replace('<ConsoleVariables>', '<ConsoleVariables>\n  <Variable name="r.depth_of_field" value="0" />\n  <Variable name="r.bloom" value="0.34" />\n  <Variable name="r.bloom_scatter" value="0.34" />\n  <Variable name="r.tonemapping" value="0" />\n  <Variable name="r.grade.exposure" value="0.48" />\n  <Variable name="r.grade.highlights" value="-0.19" />\n  <Variable name="r.grade.local_exposure" value="1" />\n  <Variable name="r.ssao" value="1" />\n  <Variable name="r.subsurface_scattering" value="1" />\n  <Variable name="r.atmosphere.mist_height" value="135" />\n  <Variable name="r.atmosphere.mist_variation" value="0.72" />')
  .replace('north_degrees="0"','north_degrees="114"').replace('utc_days="9665.11"','utc_days="9665.198"')
  .replace('distance_shadows="64"','distance_shadows="325"')
  .replace('</ConsoleVariables>', Object.entries({
    'r.ray_traced_reflections':1,'r.ray_traced_sun_shadows':1,'r.ray_traced_local_shadows':0,'r.ray_traced_gi':0,
-   'r.atmosphere.cloud_motion':1,'r.motion_blur':1,'r.resolution_scale':.67,'r.rt_half_res':1,'r.ssao_half_res':1
+   'r.atmosphere.cloud_motion':1,'r.motion_blur':0,'r.resolution_scale':.67,'r.rt_half_res':1,'r.ssao_half_res':1
  }).map(([name,value])=> ' <Variable name="'+name+'" value="'+value+'" />').join('\n  ')+'\n  <Variable name="r.sharpness" value="0.16" />\n  <Variable name="r.atmosphere.ground_mist" value="1.34" />\n </ConsoleVariables>')
  .replace('name="empty_example"','name="kestrel"').replace(/description="[^"]+"/,'description="Kestrel proving ground"')
  .replace(/ <OwnedResources>[\s\S]*?<\/OwnedResources>/,'').replace('auto_exposure_compensation="1.0"','auto_exposure_compensation="0.15"')
@@ -52,4 +53,5 @@ for(const [j,[s,lane]] of [[165,0],[293,0],[426,1],[930,0],[1630,1]].entries()){
 const crash=68/400;
 traffic+=entity('impact_wall',xyz(400-400*Math.cos(crash),-5,400*Math.sin(crash)),'4.8 2 .8',physics(true)+render('red')+box('stripe',0,0,-.51,1,.2,.03,'stripe'),770120,yaw(crash));
 bakeFoliage();
+markings();
 bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,ground:box,label});

@@ -16,7 +16,9 @@ await simplifier.ready;
 function reduced(batch,vehicle){
  const {idx,v,mat}=batch;
  const kind=mat[0],far=mat[6];
- if(idx.length<360)return [];
+ // A stripe sits only 4 mm above its deck. Preserve the trim's boundary
+ // and limit the surface error underneath it on the reduced car.
+ if(idx.length<360 || kind==='racing stripe'||kind==='livery')return [];
  if(kind==='trees'||kind==='brush'||kind==='canopy'){
    // Keep the broad boughs and skip small leaf tips at distance.
    const keep=[];
@@ -36,14 +38,17 @@ function reduced(batch,vehicle){
  const [lod]=far?
    simplifier.simplify(new Uint32Array(idx),data,9,target,.004,['LockBorder']):
    simplifier.simplifyWithAttributes(new Uint32Array(idx),data,9,data.filter((_,i)=>i%9>=3&&i%9<6),3,
-     [.033,.033,.033],null,target,.014,[]);
+     [.033,.033,.033],null,target,kind==='Rosso vulcano'?.00085:kind==='weave'||kind==='polished black'?.002:.014,[]);
  return lod.length&&lod.length<idx.length*.88?lod:[];
 }
 const byte=x=>Math.max(0,Math.min(255,Math.round(x)));
 const leaves=fs.readFileSync(path.join(base,'resources/kestrel/meshes/foliage.rgba'));
 if(leaves.length!==5592404)throw Error('Incomplete foliage mip chain');
 fs.writeFileSync(out+'foliage.bin',gzipSync(leaves));
-const models=['berlinetta','meridian','vela','swift','forged','touring'];
+const decals=fs.readFileSync(path.join(base,'resources/kestrel/meshes/decals.rgba'));
+if(decals.length!==4194304)throw Error('Invalid decal atlas');
+fs.writeFileSync(out+'decals.bin',gzipSync(decals));
+const models=['berlinetta','meridian','vela','swift','forged','forged_gt','forged_r','forged_s','touring'];
 const tracks=['mesa','harbour','alpine','verde','sakura','marina','quay'];
 for(const id of [...models,...tracks]){
  const landscape=tracks.includes(id), bins=new Map(),batches=[];
@@ -58,11 +63,15 @@ for(const id of [...models,...tracks]){
    const [r,g,b,rough=.5,metal=0,emit=0,style=0]=mat;
    const color=[r,g,b].map(x=>byte(Math.sqrt(x)*255));
    const moving=!landscape && id!=='touring';
-   const kind=moving?name:style&512?'canopy':name.startsWith('spruce')||name.startsWith('bark')?'trees':name.startsWith('juniper')||name==='wild grass'?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
+   const pivoted=landscape&&name.startsWith('wheel ');
+   const kind=moving?name:style&1024?'decals':pivoted?'skywheel':
+     (name==='race flags'||name==='flag trim')?'flags':
+     name==='brick'||name==='shoulder'||name==='kerb'?name:name==='plinth'?'concrete':
+     name==='white line'?'lane':name==='tyre bloom'?'rubber':style&512?'canopy':name.startsWith('spruce')||name.startsWith('bark')?'trees':name.startsWith('juniper')||name==='wild grass'?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
    const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura'].includes(id));
    const keyBase=(far?'far:':'')+kind+':';
-   const tiled=landscape && kind!=='road' && kind!=='water';
-   const info=[kind,moving?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving?style:0,far?1:0];
+   const tiled=landscape&&!['road','water','skywheel','flags','decals','lane','kerb','shoulder','rubber'].includes(kind);
+   const info=[kind,moving||pivoted?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving||kind==='decals'?style:0,far?1:0];
    const tile=far?880:kind==='canopy'?68:kind==='trees'?68:kind==='brush'?62:kind==='floor'?410:id==='alpine'?80:105;
    for(let i=0;i<indices.length;i+=3){
      const k=indices[i]*8;
@@ -86,12 +95,12 @@ for(const id of [...models,...tracks]){
        if(n===undefined){
          n=bucket.v.length/9;bucket.map.set(tag,n);
          for(let axis=0;axis<3;axis++){
-           const t=(vertices[offset+axis]+(moving?0:origin[axis]))*(axis===2?-1:1);
+           const t=(vertices[offset+axis]+(moving||pivoted?0:origin[axis]))*(axis===2?-1:1);
            bucket.v.push(t);
            bucket.min[axis]=Math.min(bucket.min[axis],t);
            bucket.max[axis]=Math.max(bucket.max[axis],t);
          }
-         if(kind==='canopy')bucket.uv.push(byte(vertices[offset+6]*255),byte(vertices[offset+7]*255));
+         if(kind==='canopy'||kind==='decals'||kind==='livery')bucket.uv.push(byte(vertices[offset+6]*255),byte(vertices[offset+7]*255));
          bucket.v.push(vertices[offset+3],vertices[offset+4],-vertices[offset+5],...color);
        }
        bucket.idx.push(n);

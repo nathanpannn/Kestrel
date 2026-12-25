@@ -575,6 +575,11 @@ namespace spartan
         // 24..27: torn grass, separate from the soil thrown with it
         // 28..31: sheets of water, 32..35: sheets of soil
         std::array<uint64_t, 36> emitters = {};
+        // Wheel children use the existing tire_smoke replay channels, 38 and 39.
+        std::array<uint64_t, 2> rear_smoke = {};
+        std::array<float, 2> slip_time = {};
+        uint64_t scrape_sparks = 0;
+        float spark_cooldown = 0.0f;
         std::array<Plume, 4> plumes{};
         std::vector<Receiver> receivers;
         // IDs persist with the collision meshes. Refresh the borrowed entities before
@@ -1069,8 +1074,33 @@ namespace spartan
             return e->GetComponent<ParticleSystem>();
         }
 
-        void Scratch(Entity* vehicle, float dt)
+        ParticleSystem* RearSmoke(Entity* wheel, int index)
         {
+            if (Entity* e = World::GetEntityById(rear_smoke[index]))
+                return e->GetComponent<ParticleSystem>();
+            Entity* e = World::CreateTransientEmitter(wheel, "tire_smoke");
+            rear_smoke[index] = e->GetObjectId();
+            auto* p = e->GetComponent<ParticleSystem>();
+            p->ApplyPreset(ParticlePreset::TireSmoke);
+            p->SetMaxParticles(32);
+            p->SetLifetime(.46f);
+            p->SetEmissionRadius(.065f);
+            p->SetStartSize(.12f);
+            p->SetEndSize(.60f);
+            p->SetStartColor(Color(.84f, .86f, .89f, .16f));
+            p->SetEndColor(Color(.73f, .75f, .78f, 0.f));
+            p->SetVolumeDensity(.72f);
+            p->SetThermalStrength(.42f);
+            p->SetVelocityInheritance(.12f);
+            p->SetStartSpeed(1.35f);
+            p->SetTurbulenceStrength(.35f);
+            if (FileSystem::Exists("surfaces/smoke/tire_smoke.png")) p->SetTexture("surfaces/smoke/tire_smoke.png");
+            return p;
+        }
+
+        void Scratch(Entity* vehicle, float dt, bool circuit)
+        {
+            spark_cooldown = std::max(0.0f, spark_cooldown - dt);
             scratch_cooldown = std::max(0.0f, scratch_cooldown - dt);
             if (scratch_cooldown > 0.0f) return;
             for (const auto& contact : PhysicsWorld::GetFrameContacts())
@@ -1087,6 +1117,32 @@ namespace spartan
                 // CCD's first touch can have no reported impulse. Closing speed still identifies a hit.
                 if (impact < 1.2f && (speed < 1.5f || contact.impulse.LengthSquared() < 4.0f)) continue;
                 const Vector3 contact_position = vehicle->GetMatrix() * contact.actor_local_position[is_a ? 0 : 1];
+                // A single short burst on a hard side contact, even if the hit was
+                // on unpainted trim. Exclude landing impulses and wheel support.
+                if (circuit && spark_cooldown <= 0.f && fabsf(outward.y) < .55f &&
+                    (impact > 4.f || (speed > 7.f && contact.impulse.LengthSquared() > 400.f)))
+                {
+                    Entity* e = World::GetEntityById(scrape_sparks);
+                    if (!e)
+                    {
+                        e = World::CreateTransientEmitter(vehicle, "scrape_sparks");
+                        scrape_sparks = e->GetObjectId();
+                        auto* p = e->GetComponent<ParticleSystem>();
+                        p->ApplyPreset(ParticlePreset::Sparks);
+                        p->SetMaxParticles(24);
+                        p->SetEmissionRate(0.f);
+                        p->SetLifetime(.26f);
+                        p->SetStartSize(.014f);
+                        p->SetEndSize(.002f);
+                        p->SetVelocityStretch(.48f);
+                        p->SetEmissiveStrength(5.f);
+                    }
+                    e->SetPosition(contact_position);
+                    auto* p = e->GetComponent<ParticleSystem>();
+                    p->SetEmissionDirection((Vector3::Up - outward - slide * .22f).Normalized());
+                    p->TriggerBurst(4.f + std::min(6.f, impact * .45f));
+                    spark_cooldown = .21f;
+                }
                 Render* target = nullptr;
                 Vector3 point, normal;
                 float closest = 0.45f * 0.45f;
@@ -1406,6 +1462,11 @@ namespace spartan
         auto* physics = vehicle->GetComponent<Physics>();
         auto* sim = physics ? CarPhysics::Get(*physics).GetVehicleSimulation() : nullptr;
         if (!sim) return;
+        const auto previous_slip = s.slip_time;
+        s.slip_time = {};
+        for (uint64_t id : s.rear_smoke)
+            if (Entity* e = id ? World::GetEntityById(id) : nullptr)
+                if (auto* p = e->GetComponent<ParticleSystem>()) p->SetEmissionRate(0.f);
         for (uint64_t id : s.emitters)
         {
             if (!id) continue;
@@ -1455,7 +1516,7 @@ namespace spartan
         if (teleport || mesh_changed)
             s.scratch_cooldown = 0.0f;
         else
-            s.Scratch(vehicle, dt);
+            s.Scratch(vehicle, dt, sim->get_spec().proving_ground);
         s.active = true;
         s.previous_position = vehicle->GetPosition();
         s.prepared = false;
@@ -1560,6 +1621,25 @@ namespace spartan
             const Surface surface = sample_surface(wheel, point, patch);
             s.plumes[i] = {surface.dust, surface.loose, surface.wet};
             const float depth = patch ? patch->depth : SprayDepth(wheel);
+            // Require actual lateral slip on each dry, loaded rear contact. A
+            // handbrake tap or ordinary steering input alone cannot start smoke.
+            if (patch && i >= 2 && sim->proving.drifting && !teleport && !mesh_changed &&
+                patch->type == car::ground::Surface::asphalt && depth < .0001f &&
+                patch->snow < .05f && patch->ice < .05f && fabsf(lateral) > 1.8f)
+            {
+                const int rear = i - 2;
+                s.slip_time[rear] = std::min(.45f, previous_slip[rear] + dt);
+                const float intensity = car::ground::ramp(s.slip_time[rear], .14f, .42f) *
+                    car::ground::ramp(fabsf(lateral), 1.8f, 6.f) * (.74f + .26f * sim->proving.drift_blend);
+                if (intensity > .04f)
+                    if (Entity* hub = car_physics.GetWheelEntity(wi))
+                    {
+                        auto* smoke = s.RearSmoke(hub, rear);
+                        smoke->GetEntity()->SetPosition(car_physics.TransformVehiclePointToRender(point) + normal * .065f);
+                        smoke->SetEmissionDirection((normal * .46f + outboard * .7f - forward).Normalized());
+                        smoke->SetEmissionRate(34.f * intensity);
+                    }
+            }
             if (surface.loose <= 0.0f && depth <= 0.0f) continue;
 
             // Area swept per second, with additional material dug out by sliding.

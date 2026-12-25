@@ -10,6 +10,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "car_physics.h"
 #include "car_hud.h"
 #include "kestrel_session.h"
+#include "../rhi/texture.h"
 #include "../input/input.h"
 #include "../core/engine.h"
 #include "car_telemetry.h"

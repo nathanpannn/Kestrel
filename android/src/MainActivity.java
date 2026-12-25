@@ -184,6 +184,7 @@ public final class MainActivity extends Activity {
         if (path.endsWith(".css")) return "text/css";
         if (path.endsWith(".json")) return "application/json";
         if (path.endsWith(".webmanifest")) return "application/manifest+json";
+        if (path.endsWith(".jpg")) return "image/jpeg";
         if (path.endsWith(".svg")) return "image/svg+xml";
         if (path.endsWith(".ttf")) return "font/ttf";
         if (path.endsWith(".txt")) return "text/plain";

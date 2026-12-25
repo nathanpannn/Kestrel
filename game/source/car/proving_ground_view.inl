@@ -32,10 +32,111 @@ namespace proving_view
         return e;
     }
     #include "kestrel_mesh.inl"
+// A studio surround authored in metres. Only attached in the garage, with
+// no colliders and no reflected surroundings left in the race.
+static void studio()
+{
+    Entity* anchor=World::GetEntityById(770121);
+    if(!anchor)return;
+    const auto& ui=kestrel::session;
+    auto* room=anchor->GetChildByName("Kestrel studio");
+    if(!ui.open){
+        if(room)room->SetActive(false);
+        return;
+    }
+    if(!room)
+    {
+        room=node(anchor,"Kestrel studio",Vector3::Zero);
+        for(int i=0;i<kestrel::course_count;i++)
+        {
+            const std::string file=std::string("resources/kestrel/cards/")+kestrel::courses[i].asset+".jpg";
+            kestrel::session.photos[i]=ResourceCache::Load<RHI_Texture>(file,RHI_Texture_Srv);
+        }
+        const auto slab=[&](const char* name,Vector3 p,Vector3 size,Color color,float rough,float lit=0.f){
+            auto* item=part(room,name,p,size,color,rough);
+            auto* draw=item->GetComponent<Render>();
+            draw->SetFlag(RenderFlags::CastsShadows,std::string_view(name)=="gallery" || std::string_view(name)=="ceiling");
+            draw->GetMaterial()->SetProperty(MaterialProperty::EmissiveFromAlbedo,lit);
+            return item;
+        };
+        // Keep high-contrast light from the circuit's grandstand off the hero car.
+        slab("ceiling",{0,6.5f,0},{17.6f,.18f,17.6f},{.32f,.34f,.38f,1},.58f,.35f);
+        // The road and kerbs sit below this thin satin deck.
+        auto* floor=slab("deck",{0,.027f,0},{18,.035f,18},{.084f,.094f,.114f,1},.46f,.018f);
+        // The car is stationary on this deck. Bake soft underbody occlusion
+        // and tyre contact once so area lights need no local shadow passes.
+        constexpr int size=512;
+        auto shadow=std::make_shared<RHI_Texture>(RHI_Texture_Type::Type2D,size,size,1,1,
+            RHI_Format::R8G8B8A8_Unorm,RHI_Texture_Srv | RHI_Texture_Srgb,"Studio contact");
+        shadow->SetPersistent(false);
+        shadow->AllocateMip();
+        auto& pixels=shadow->GetMip(0,0)->bytes;
+        for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+            const float u=std::abs((x+.5f)*18.f/size-9.f),v=std::abs((y+.5f)*18.f/size-9.f);
+            const float dx=std::max(0.f,u-.53f),dz=std::max(0.f,v-1.58f);
+            const float a=u-.78f,b=v-1.32f;
+            const float body=std::exp(-2.6f*dx*dx-2.f*dz*dz);
+            const float tyre=std::exp(-26.f*a*a-12.f*b*b);
+            const float coverage=std::max(.012f,1.f-.93f*body-.57f*tyre);
+            const int offset=4*(x+size*y);
+            pixels[offset]=pixels[offset+1]=pixels[offset+2]=std::byte(static_cast<unsigned char>(255*std::sqrt(coverage)));
+            pixels[offset+3]=std::byte(255);
+        }
+        auto deck=floor->GetComponent<Render>()->GetMaterial();
+        deck->SetTexture(MaterialTextureType::Color,shadow.get(),0,false);
+        deck->SetProperty(MaterialProperty::WorldSpaceUv,0.f);
+        deck->PrepareForGpu();
+        for(int i=0;i<4;++i)
+        {
+            const auto rot=Quaternion::FromAxisAngle(Vector3::Up,math::pi*.5f*i);
+            const auto plate=[&](const char* id,float y,float z,float w,float h,Color c,float intensity){
+                auto* wall=slab(id,rot*Vector3(0,y,z),{w,h,.11f},c,.59f,intensity);
+                wall->SetRotationLocal(rot);
+            };
+            plate("gallery",4.3f,8.65f,17.48f,9.2f,{.033f,.044f,.065f,1},.23f);
+            plate("kick",.24f,8.56f,17.26f,.38f,{.11f,.132f,.168f,1},.09f);
+            plate("reveal",.47f,8.54f,17.14f,.024f,{.79f,.87f,1,1},.52f);
+            plate("band",2.74f,8.53f,16.98f,.038f,{.58f,.67f,.8f,1},.36f);
+            for(int j=0;j<3;++j){
+                auto* fin=slab("studio signature",rot*Vector3(-.61f+.61f*j,1.58f,8.51f),{.35f,1.11f,.078f},
+                    j==0?Color(.94f,.145f,.031f,1):Color(.69f,.77f,.85f,1),.33f,.38f);
+                fin->SetRotationLocal(rot*Quaternion::FromAxisAngle(Vector3::Forward,-.31f));
+            }
+        }
+        const auto lamp=[&](Vector3 pos,Color color,float intensity,float width){
+            auto* entity=node(room,"softbox",pos);
+            entity->SetRotationLocal(Quaternion::FromLookRotation((Vector3(0,.75f,0)-pos).Normalized(),Vector3::Up));
+            auto* light=entity->AddComponent<Light>();
+            light->SetLightType(LightType::Area);
+            light->SetFlags(0);light->SetColor(color);
+            light->SetAreaWidth(width);light->SetAreaHeight(1.6f);
+            light->SetRange(11.f);light->SetIntensity(intensity);
+        };
+        lamp({3.4f,4.1f,-2.4f},{1,.946f,.87f,1},455000,4.3f);
+        lamp({-3.6f,2.65f,1.9f},{.77f,.87f,1,1},212000,3.7f);
+        lamp({2.2f,1.9f,3.1f},{.89f,.95f,1,1},122000,2.6f);
+        auto* swatch=node(room,"calibration",Vector3::Zero);
+        const Color sample[]={{.18f,.18f,.18f,1},{.83f,.83f,.83f,1},{.011f,.011f,.011f,1},
+            {.67f,.094f,.022f,1},{.08f,.15f,.19f,.36f},{.078f,.087f,.097f,1}};
+        for(int i=0;i<6;++i){
+            auto* ball=part(swatch,"reference",{-1.45f+i*.58f,.313f,-2.68f},{.242f,.242f,.242f},sample[i],
+                            i==3?.23f:i==4?.15f:.79f,MeshType::Sphere);
+            auto* mat=ball->GetComponent<Render>()->GetMaterial();
+            if(i==3)mat->ApplyPaintPreset(MaterialPaintPreset::Metallic,sample[i],false);
+            if(i==4)mat->ApplySurfacePreset(MaterialSurfacePreset::GlassClear,false);
+            if(i==5)mat->SetProperty(MaterialProperty::IsRoadSurface,1.f);
+        }
+    }
+    room->SetActive(true);
+    if(auto* swatch=room->GetChildByName("calibration"))swatch->SetActive(ui.calibration);
+}
+
     static Entity* wheel()
     {
         auto* root=node(nullptr,"hub",Vector3::Zero);
-        if(mount(root,"resources/kestrel/meshes/forged.ksm",true)) return root;
+        const char* wheels[]={"forged","forged_gt","forged_r","forged_s"};
+        const std::string mesh=std::string("resources/kestrel/meshes/")+wheels[kestrel::session.model]+".ksm";
+        if(mount(root,mesh.c_str(),true)) return root;
         auto cylinder=[&](const char* name,float r,float w,Color tint)
         {
             auto* e=part(root,name,Vector3::Zero,{r,w,r},tint,.56f,MeshType::Cylinder);
@@ -172,11 +273,12 @@ namespace proving_view
         const auto& g=sim.proving;
         const auto& w=g.weather;
         landscape();
+        studio();
         animate(body,sim);
         constexpr float course_times[]={.698f,.646f,.762f,.61f,.723f,.785f,.705f};
         static_assert(sizeof(course_times)/sizeof(float)==kestrel::course_count);
         const float daylight=course_times[kestrel::session.track];
-        const float solar_time=daylight+.58f*(w.day-.52f);
+        const float solar_time=kestrel::session.open?.605f:daylight+.58f*(w.day-.52f);
         if (auto* sun=World::GetDirectionalLight())
         {
             if (std::abs(World::GetTimeOfDay()-solar_time)>.0002f) sun->SetTimeOfDay(solar_time);
@@ -186,7 +288,8 @@ namespace proving_view
         Weather::RequestShelter();
         Weather::SetWetness(w.soaked,w.pools);
         World::SetWind({w.wind,0,-.21f*w.wind});
-        ConsoleRegistry::Get().SetValueFromString("r.atmosphere.mist_density",std::to_string(.75f+w.value.fog));
+        constexpr float depth[]={.64f,.55f,.72f,.62f,.68f,.57f,.59f};
+        ConsoleRegistry::Get().SetValueFromString("r.atmosphere.mist_density",std::to_string(kestrel::session.open?.05f:depth[kestrel::session.track]+w.value.fog));
         float spray=0.f;
         for (const auto& tire:g.tires)
         {
@@ -195,11 +298,11 @@ namespace proving_view
             spray+=.25f*runoff*std::clamp(p.wet+p.depth*180,0.f,1.f);
         }
         Weather::driving_spray=std::clamp(sim.get_speed_kmh()/135.f,0.f,1.f)*spray;
-        if (w.lamps() && car.GetHeadlights()==CarHeadlights::Off) car.SetHeadlights(CarHeadlights::Low);
+        if (!kestrel::session.open && (w.lamps()||kestrel::session.track==5||kestrel::session.track==2) && car.GetHeadlights()==CarHeadlights::Off) car.SetHeadlights(CarHeadlights::Low);
         for (const char* name : {"headlight_left","headlight_right"})
             if (auto* e=car.GetRootEntity()->GetChildByName(name))
                 if (auto* light=e->GetComponent<Light>())
-                    light->SetIntensity(car.GetHeadlights()==CarHeadlights::Off ? 0.f : car.GetHeadlights()==CarHeadlights::Low ? 1800.f : 3800.f);
+                    light->SetIntensity(kestrel::session.open?0.f:car.GetHeadlights()==CarHeadlights::Off ? 0.f : car.GetHeadlights()==CarHeadlights::Low ? 1800.f : 3800.f);
         for (const char* name : {"blade_l","blade_r"})
             if (auto* blade=body->GetChildByName(name))
                 blade->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Right,.65f-math::pi*.5f)

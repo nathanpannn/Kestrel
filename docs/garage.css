@@ -199,3 +199,123 @@ h1{font-size:clamp(28px,4.2vw,38px);margin:1vh 0}#class{font-size:10px}#specs{fo
  #shifts{bottom:calc(var(--foot) + 11vw + 8px)}
 }
 @media(orientation:portrait){#tracks{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Studio */
+header{letter-spacing:.235em;gap:clamp(9px,1.05vw,18px)}
+header .logo{height:1.03em}
+header span{font-size:.6em;letter-spacing:.16em}
+#models{font-variant-numeric:tabular-nums}
+.eyebrow,#distance{color:#d7dfe9}
+#index,#feel{color:#ff966f}
+#specs>div{white-space:nowrap}
+#studioTools{margin-left:auto;display:flex;gap:4px}
+#studioTools button,#tools #hide{display:flex;align-items:center;justify-content:center;gap:8px}
+#studioTools button{background:#0f182399;padding:0 11px;min-width:42px;font-size:12px}
+#studioTools svg,#tools svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+#angle b{min-width:38px;font-weight:600}
+#tune{margin-left:0}
+#quality{color:#f0f5fc;text-shadow:0 1px 4px #070e17}
+#hint{color:#c3cfdc}
+@media(max-width:1050px){#hint span{display:none}}
+#orbit{position:absolute;left:37%;right:4%;top:17%;bottom:39%;cursor:grab}
+#orbit:active{cursor:grabbing}
+#scene.clean{cursor:zoom-out}
+#materials{position:absolute;inset:0;text-align:center;background:linear-gradient(#09111ddd,transparent 27%,transparent 65%,#09111def)}
+#materials h2{margin:9vh 0;font-size:clamp(18px,2.2vw,38px);letter-spacing:-.03em}
+#materials div{position:absolute;left:10.5%;right:10.5%;top:calc(54% + 6.4vw);display:grid;grid-template-columns:repeat(6,1fr);font-size:clamp(11px,1.3vw,19px);font-weight:600;text-shadow:0 2px 6px #000}
+#return{position:absolute;bottom:max(6vh,var(--foot));left:50%;transform:translateX(-50%);padding:0 22px;letter-spacing:.065em;font-size:12px}
+#swatches button{position:relative;isolation:isolate}
+#swatches button:before{content:'';position:absolute;inset:0;border-radius:50%;background:linear-gradient(153deg,#fff6,transparent 47%,#0004)}
+#swatches button[aria-pressed=true]{box-shadow:0 0 0 2px var(--accent)}
+#paused [data-stable] b{color:#ffae8d;margin-left:8px}
+#paused h2{margin:clamp(12px,3vh,30px) 0}
+
+/* Circuit portraits. The outline remains available even without the image. */
+.track{position:relative;isolation:isolate;overflow:hidden;transition:transform .17s,border-color .18s,background .18s}
+.track svg{color:#fff;filter:drop-shadow(0 1px 3px #000)}
+.track.selected{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);transform:translateY(-2px)}
+.track.selected small{color:#ffb195}
+@media(orientation:landscape) and (min-width:800px) and (min-height:370px){
+ .track{color:#f0f4fa}
+ .track:before{content:'';position:absolute;inset:1px;border-radius:5px;z-index:-1;background:linear-gradient(180deg,#06111c1a,#06111c4d 35%,#06111cd9 70%,#06111c 98%),var(--thumbnail) center 27% / cover;opacity:.74;transition:opacity .2s}
+ .track.selected:before,.track:hover:before{opacity:1}
+ .track.selected{background:#1c232c}
+ .track small{color:#c8d3dd;font-size:clamp(10px,.82vw,15px)}
+ .track svg{stroke:#fff;filter:drop-shadow(0 1px 2px #08111d) drop-shadow(0 0 3px #091321)}
+ .track b{font-size:clamp(12px,1.19vw,22px);letter-spacing:-.017em}
+ .selector{margin-bottom:4px}
+}
+
+/* Timing, controls and instrument faces share the same contrast treatment. */
+#race{background:linear-gradient(#060d197a,transparent 25%)}
+#race button{border-color:#cfddf173;box-shadow:0 2px 10px #09112029}
+#tools button{background:#08121e9e}
+#tools #view{width:57px;font-size:11px;padding:0}
+#timing{font-variant-numeric:tabular-nums;border-left:3px solid var(--accent);padding:1px 8px 2px 11px;background:linear-gradient(90deg,#08111eb0,transparent)}
+#timing small{display:block;color:#edf1f7;font-size:clamp(10px,.82vw,13px);letter-spacing:.095em}
+#timing strong{font-size:clamp(23px,2.18vw,38px);line-height:1.12;margin:2px 0 3px;letter-spacing:-.03em}
+#timing #fps{font-size:10px;color:#e5ebf7;margin-top:3px}
+#map{width:clamp(94px,11vw,148px);background:radial-gradient(ellipse at center,#08121e73,transparent 70%);padding:0;filter:drop-shadow(0 1px 3px #06111cad)}
+#map polygon{stroke:#f4f7fc}
+#rev,#telemetry{background:#06111db3;border-radius:6px}
+#rev small{font-weight:600;letter-spacing:.07em;color:#d5e1ed}
+#gear{color:#ffab87;border-left:1px solid #ffffff50;padding-left:10px}
+#rev i{height:4px;border-radius:1px}
+#steering button,#pedals button,#pedals [data-key=hand],#shifts button{background:#09132277;text-shadow:0 1px 4px #010616ac;transition:background .06s,border-color .06s}
+#pedals [data-key=gas]{background:#ac3c198c}
+#pedals [data-key=hand]{border-color:#ffae91a6;color:#ffece2}
+#race button.held,#pedals [data-key=hand].held,#tools button:active,#shifts button:active{background:#ff7849;color:#0b0f16;border-color:white;text-shadow:none;box-shadow:0 0 0 2px #ff784960}
+@media(hover:hover) and (pointer:fine){
+ #pedals button:not(.held),#steering button:not(.held){opacity:.64}
+ #pedals:hover button:not(.held),#steering:hover button:not(.held){opacity:1}
+}
+@media(max-height:680px){
+ #studioTools button,#tune{min-height:34px;padding:0 8px;min-width:36px;font-size:11px}
+ #studioTools svg{height:17px;width:17px}
+ #map{width:clamp(70px,22vh,100px)}
+ #timing{padding:0 8px}
+ #timing #fps{font-size:9px;margin-top:2px}
+ #timing strong{font-size:22px}
+ #telemetry{top:calc(var(--top) + 78px)}
+ .selector{margin-bottom:2px}
+}
+@media(orientation:landscape) and (max-width:800px){
+ header span,#angle b{display:none}
+ #specs strong{font-size:clamp(13px,2vw,16px)}
+ #specs{font-size:9px}
+ #tools{gap:4px}
+ #tools button{width:38px;min-height:39px;height:39px}
+ #map{top:calc(var(--top) + 44px)}
+ #gear{margin-left:6px;padding-left:7px}
+ #message{font-size:11px;letter-spacing:.09em}
+}
+@media(orientation:landscape) and (max-width:630px){
+ #models{width:37vw}
+ .eyebrow{font-size:9px;letter-spacing:.03em}
+ .arrows{gap:3px}
+ .arrows button{width:33px}
+ h1{font-size:26px}
+ #quality,#event{font-size:10px}
+ #drifting{font-size:9px}
+ #feel{margin-left:6px}
+ #timing{min-width:124px}
+ #timing small{font-size:9px}
+ #telemetry{top:calc(var(--top) + 70px)}
+ #paused h2{font-size:24px}
+ #hint{font-size:0}
+ #hint:before{content:'Select a circuit';font-size:11px}
+}
+@media(orientation:landscape) and (max-height:350px){
+ #models{top:15vh}
+ #studioTools button,#tune{min-height:31px}
+ #pedals [data-key=hand]{height:42px}
+ #map{width:62px}
+}
+@media(orientation:portrait){
+ header span,#angle b,#feel{display:none}
+ #studioTools button,#tune{min-width:32px;min-height:36px;padding:0 6px}
+ #orbit{top:32%;bottom:34%;left:10%;right:10%}
+}
+@media(prefers-reduced-motion:reduce){
+ button,.track,.track:before{transition:none}
+}

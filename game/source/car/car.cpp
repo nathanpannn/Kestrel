@@ -39,6 +39,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "../world/entity.h"
 #include "../world/components/audio_source.h"
 #include "../world/components/camera.h"
+#include "../world/components/skid_marks.h"
 #include "../world/components/light.h"
 #include "../world/components/physics.h"
 #include "../world/components/render.h"
@@ -3452,6 +3453,8 @@ namespace spartan
                     ui.save();
                 }
                 ui.open=true;
+                ui.clean=ui.calibration=false;
+                ui.gallery=0;
                 ui.settings=false;
                 ui.course=ui.track;
                 ui.reset();
@@ -3517,6 +3520,12 @@ namespace spartan
                 sim->set_manual_transmission(config.manual);
                 sim->proving.mode=ui.track==0 && ui.event==2?car::ground::Mode::crash:
                     ui.track==0 && ui.event==1?car::ground::Mode::timed:car::ground::Mode::drive;
+                if(!m_vehicle_entity->GetComponent<SkidMarks>()){
+                    auto* marks=m_vehicle_entity->AddComponent<SkidMarks>();
+                    marks->SetSlipThreshold(.37f);
+                    marks->SetOpacity(.58f);
+                    marks->SetMaxSegments(384);
+                }
                 ui.apply=false;
             }
             ui.race(p.x,p.z,std::atan2(f.x,f.z),PhysicsWorld::GetStepStatistics().simulated_seconds);
@@ -4351,25 +4360,40 @@ namespace spartan
 
         Physics* car_physics = m_vehicle_entity->GetComponent<Physics>();
         const math::Vector3 velocity = car_physics ? car_physics->GetLinearVelocity() : math::Vector3(0.0f);
-        m_chase_camera.Update(m_vehicle_entity->GetPosition(), m_vehicle_entity->GetForward(), velocity,
+        const bool circuit=m_definition && m_definition->performance.proving_ground;
+        auto& ui=kestrel::session;
+        auto facing=m_vehicle_entity->GetForward();
+        // The existing spring damps both yaw and the return from a slide.
+        if(circuit && velocity.Length()>3.f && velocity.Dot(facing)>2.f)
+        {
+            float bias=.41f*car::ground::ramp(velocity.Length(),3.f,11.f);
+            facing=(facing*(1.f-bias)+velocity.Normalized()*bias).Normalized();
+        }
+        const bool motion=!circuit || !ui.stable;
+        m_chase_camera.Update(m_vehicle_entity->GetPosition(), facing, velocity,
             static_cast<float>(Timer::GetDeltaTimeRealSec()), PhysicsWorld::GetStepStatistics().simulated_seconds,
-            m_camera_wind_shake, m_camera_speed_effects);
+            motion && m_camera_wind_shake, motion && m_camera_speed_effects);
 
         if(m_definition && m_definition->performance.proving_ground && kestrel::session.open)
         {
             using math::Vector3;
-            auto& orbit=kestrel::session.orbit;
-            orbit+=std::min(.06f,float(Timer::GetDeltaTimeRealSec()));
-            const float a=.79f+.17f*std::sin(orbit*.24f);
+            const float dt=std::min(.06f,float(Timer::GetDeltaTimeRealSec()));
+            constexpr float angles[]={.82f,0.f,1.571f,3.14159f,2.32f};
+            const bool sway=ui.gallery==0 && motion && !ui.clean;
+            if(sway)ui.orbit+=dt;
+            const float target=angles[ui.gallery]+(sway?.12f*std::sin(ui.orbit*.24f):0.f);
+            ui.view_angle+=std::remainder(target-ui.view_angle,2.f*math::pi)*(1.f-std::exp(-dt*7.2f));
+            const float a=ui.view_angle;
             const auto f=m_vehicle_entity->GetForward();
             const auto side=Vector3::Cross(Vector3::Up,f).Normalized();
             const auto across=side*std::cos(a)+f*std::sin(a);
             const auto center=m_vehicle_entity->GetPosition();
-            const auto eye=center+(side*std::sin(a)-f*std::cos(a))*6.45f+Vector3::Up*1.03f;
-            const auto aim=center-across*1.09f-Vector3::Up*.12f;
+            const float range=ui.calibration?8.32f:ui.clean?6.42f:8.04f;
+            const auto eye=center+(side*std::sin(a)-f*std::cos(a))*range+Vector3::Up*(ui.calibration?.89f:1.41f);
+            const auto aim=center-across*(ui.clean?0.f:1.14f)-Vector3::Up*(ui.clean?.06f:.681f);
             camera->SetPosition(eye);
             camera->SetRotation(math::Quaternion::FromLookRotation((aim-eye).Normalized(),Vector3::Up));
-            if(auto* c=camera->GetComponent<Camera>())c->SetFovHorizontalDeg(55.f);
+            if(auto* c=camera->GetComponent<Camera>())c->SetFovHorizontalDeg(2.f*std::atan(.52f*std::max(1.f,c->GetAspectRatio()/1.82f))*57.29578f);
             return;
         }
         auto eye = m_chase_camera.position;
@@ -4403,11 +4427,16 @@ namespace spartan
                 AddCameraOrbitYaw(arc);
                 spin = std::remainder(spin + arc, math::pi * 2.f);
             }
-            const float angle = .411f * parked;
+            ui.highBlend+=((ui.high?1.f:0.f)-ui.highBlend)*(1.f-std::exp(-dt*5.f));
+            const float high=ui.highBlend;
+            const float settle=motion?parked*(1.f-high):0.f;
+            const float angle=.411f*settle;
             const auto orbit = math::Quaternion::FromAxisAngle(math::Vector3::Up, angle);
-            eye = m_chase_camera.look_at + (orbit * (eye - m_chase_camera.look_at)) * 1.135f;
-            eye.y -= .556f * parked;
-            fov -= 7.f + 5.f * parked;
+            constexpr float reach[]={1.085f,1.13f,1.03f,.98f};
+            constexpr float lift[]={0,.11f,-.135f,.05f};
+            eye=m_chase_camera.look_at+(orbit*(eye-m_chase_camera.look_at))*(reach[ui.mounted]+.39f*high);
+            eye.y+=lift[ui.mounted]+1.61f*high-.48f*settle;
+            fov=79.f+.48f*(fov-90.f)-4.2f*settle+3.4f*high;
         }
         camera->SetPosition(eye);
         if (Camera* camera_component = camera->GetComponent<Camera>())

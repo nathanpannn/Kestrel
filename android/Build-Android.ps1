@@ -38,7 +38,7 @@ $site = Join-Path $project 'docs'
 foreach ($entry in Get-ChildItem -LiteralPath $site -Recurse -File) {
     $file = [IO.Path]::GetRelativePath($site, $entry.FullName).Replace('\','/')
     if ($file -eq '.nojekyll') { continue }
-    if ($file -notmatch '^(assets/|vendor/)?[a-zA-Z0-9_.-]+\.(bin|css|html|js|json|svg|ttf|txt|webmanifest)$') {
+    if ($file -notmatch '^(assets/|vendor/)?[a-zA-Z0-9_.-]+\.(bin|css|html|jpg|js|json|svg|ttf|txt|webmanifest)$') {
         throw "Unsupported game asset path $file. Check MainActivity's local game handler."
     }
     Copy-Item -LiteralPath $entry.FullName -Destination (Join-Path $game $file)

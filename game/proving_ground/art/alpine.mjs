@@ -1,37 +1,52 @@
-import {Y,O,add,mul,lerp,beam,pipe,face,box,cos,sin,tau,grid} from './geometry.mjs';
+import {Y,O,add,mul,sub,unit,cross,lerp,beam,pipe,face,box,cos,sin,tau,grid} from './geometry.mjs';
+import {nursery} from './plants.mjs';
 
-// Tooth-like rock faces with a continuous snow line. Heights are shared by
-// adjacent triangles so light cannot leak through gaps at the mountain crests.
-export function ridges({name,m,rand}){
+// Continuous erosion bands. The snow line follows the whole profile and
+// never changes elevation at an individual triangle. Blend normals over the
+// strata so that low sun reveals broad planes and shallow gullies.
+export function ridges({name,m}){
  const alpine=name==='alpine',sakura=name==='sakura';
  const [cx,cz]=alpine?[400,0]:[285,230];
- const colors=alpine?[[.065,.10,.125],[.137,.18,.226],[.27,.32,.40],[.73,.79,.85],[.935,.955,.97]]:
-   sakura?[[.069,.114,.143],[.126,.19,.246],[.215,.286,.32],[.47,.52,.60],[.86,.85,.89]]:
-   [[.055,.115,.06],[.113,.167,.078],[.14,.212,.099],[.18,.255,.113],[.197,.286,.14]];
- const rocks=colors.map((rgb,i)=>m('ridge'+i,[...rgb,.92]));
+ const colors=alpine?[[.07,.113,.134],[.119,.169,.196],[.178,.236,.271],[.46,.55,.62],[.768,.838,.898]]:
+   sakura?[[.077,.139,.123],[.119,.178,.193],[.186,.243,.275],[.39,.48,.56],[.80,.813,.844]]:
+   [[.051,.105,.081],[.091,.143,.075],[.112,.187,.124],[.18,.244,.178],[.208,.282,.198]];
  for(let layer=0;layer<2;layer++){
-   const N=360,previous=[];
-   const profile=Array.from({length:N},(_,i)=>{
+   const rocks=colors.map((rgb,i)=>m('ridge'+layer+'_'+i,[...rgb.map((c,k)=>layer?c*.705+[.116,.144,.176][k]:c),.948]));
+   const N=240,H=14,phase=layer*3;
+   const contour=(a,t)=>{
+     const rise=.55+.18*sin(7*a+phase)+.149*cos(13*a-1.5*layer)+.059*sin(32*a)+.027*sin(73*a+1.23);
+     const crest=(alpine?178:sakura?120:59)*(.46+rise)*(1+.86*layer);
+     const edge=(alpine?503:811)+layer*305+13*sin(a*14)+9*cos(31*a);
+     const gully=sin(23*a+.84*t+phase)*sin(11*a-3*t)+.38*sin(68*a+t*4.9);
+     const r=edge+t*261+12*gully*t+4*sin(a*3+3*t);
+     const sculpt=3.86*sin(11*t+sin(6*a))+4.27*gully+1.12*cos(t*18+3*a);
+     const h=-9+crest*(.87*t+.13*t*t)+sculpt;
+     return [cx+r*cos(a),h,cz+r*sin(a)];
+   };
+   const sample=Array.from({length:N},(_,i)=>{
      const a=tau*i/N;
-     const wave=.47+.24*sin(9*a+layer*3)+.14*cos(19*a-1.5*layer)+.08*sin(37*a)+rand(-.046,.047);
-     const h=(alpine?157:sakura?125:51)*(.46+wave)*(1+.86*layer);
-     const r=(alpine?488:794)+layer*305+rand(0,26)+18*sin(a*14);
-     return {a,h,r};
+     return Array.from({length:H+1},(_,j)=>contour(a,j/H));
    });
-   for(let j=0;j<=20;j++){
-     const t=j/20;
-     const row=profile.map(({a,h,r},i)=>{
-       const radius=r+t*244+rand(-4,4);
-       return [cx+radius*cos(a),-6+h*t+rand(-3,3),cz+radius*sin(a)];
-     });
-     if(j)for(let i=0;i<N;i++){
-       const k=(i+1)%N;
-       const snow=alpine||sakura;
-       const v=row[i][1]/(alpine?156:170);
-       const shade=snow&&v>1.02+rand(-.08,.12)?4:snow&&v>.78+rand(-.12,.18)?3:Math.min(2,Math.floor(t*1.8+rand(0,1.25)));
-       face(rocks[shade],previous[i],row[i],row[k],previous[k],Y);
-     }
-     previous.splice(0,previous.length,...row);
+   const at=(i,j)=>sample[(i+N)%N][Math.min(H,Math.max(0,j))];
+   const normals=sample.map((line,i)=>line.map((p,j)=>unit(cross(
+     sub(at(i+1,j),at(i-1,j)),sub(at(i,j+1),at(i,j-1))))));
+   const maps=rocks.map(()=>new Map());
+   for(let i=0;i<N;i++)for(let j=0;j<H;j++){
+     const a=tau*i/N,t=j/H,h=(at(i,j)[1]+at(i+1,j+1)[1])*.5;
+     const line=(alpine?148:163)+9*sin(a*14)+5*cos(a*31);
+     const band=t+.13*sin(a*7+phase)+.038*cos(a*43+3*t);
+     const shade=(alpine||sakura)&&h>line?4:(alpine||sakura)&&h>.83*line?3:band>.64?2:band>.24?1:0;
+     const g=rocks[shade],map=maps[shade];
+     const vertex=(u,v)=>{
+       const k=(u%N)*(H+1)+v;
+       if(!map.has(k)){
+         map.set(k,g.v.length/8);
+         g.v.push(...at(u,v),...normals[u%N][v],u/N,v/H);
+       }
+       return map.get(k);
+     };
+     const lo=vertex(i,j),next=vertex(i+1,j),top=vertex(i,j+1),other=vertex(i+1,j+1);
+     g.i.push(lo,next,top,top,next,other);
    }
  }
 }
@@ -44,27 +59,70 @@ export function alpinePark(ctx){
  const trunk=m('bark',[.082,.047,.036,.91]);
  const polar=(a,r,y)=>[400-r*cos(a),y,r*sin(a)];
  // The lake and its shore always finish behind the inner collision rail.
+ const damp=m('shingle wet',[.104,.134,.149,.74,.048]);
+ const rock=m('limestone',[.173,.196,.202,.91]);
+ const plants=nursery(ctx);
+ // Close the shore against a damp intertidal strip, then pebbled banks.
  for(let i=0;i<280;i++){
    const a=tau*i/280,b=tau*(i+1)/280;
-   const edge=t=>370+5*sin(6*t)+4*cos(13*t);
+   const edge=t=>369+5*sin(6*t)+4*cos(13*t)+1.61*cos(38*t);
    const u=polar(a,edge(a),.003),v=polar(b,edge(b),.003);
+   const p=t=>polar(t,edge(t)+2.8+sin(27*t),.168);
    face(water,[400,.003,0],u,v,null,Y);
-   face(bank,u,polar(a,383,.014),polar(b,383,.014),v,Y);
+   face(damp,u,p(a),p(b),v,Y);
+   face(bank,p(a),polar(a,383,.026),polar(b,383,.026),p(b),Y);
+   if(i%5!==0){
+     const root=polar(a,381+rand(-1,1.6),0);
+     plants.tuft(root,rand(.62,1.39),rand(2,4.4),i%7?2:1);
+   }
  }
- for(let i=0;i<1040;i++){
-   const a=rand(0,tau), r=rand(414,479);
-   if((a<.45||a>6.09)&&r<447)continue;
-   const h=rand(7,24),w=h*rand(.12,.215),at=y=>polar(a,r,y);
-   pipe(trunk,at(-.2),at(h*.88),.23,.07,5);
+ // Talus, slabs and windblown plants below the glacial rim.
+ for(let i=0;i<530;i++){
+   const a=rand(.42,6.08),r=rand(416,449),h=rand(1.4,6.5);
+   const spread=h*rand(.91,1.27);
+   const v=polar(a,r,0);
+   if(ctx.reserved(v[0],v[2],spread))continue;
+   const ring=Array.from({length:6},(_,j)=>{
+     const t=tau*j/6+a;
+     const w=spread*rand(.81,1.17);
+     const p=(d,y)=>add(v,[w*d*cos(t),y,w*d*sin(t)*.77]);
+     return [p(1,-.23),p(rand(.56,.99),h*rand(.38,.75)),p(rand(.33,.68),h*rand(.81,1.06))];
+   });
+   const top=add(v,[.11*h,h,.08*h]);
    for(let j=0;j<6;j++){
-     const lift=h*(.085+.123*j),width=w*(1-.126*j);
-     for(let k=0;k<8;k++){
-       const p=n=>add(at(lift+rand(-.36,.24)),[width*sin(tau*n/8+j),0,width*cos(tau*n/8+j)]);
-       const l=p(k),q=p(k+1),tip=at(lift+h*.30);
-       face(needles[Math.floor(rand(0,3))],l,q,tip,null,Y);
+     const [l,b,t]=ring[j],[L,B,T]=ring[(j+1)%6];
+     face(damp,l,L,B,b,sub(b,v));
+     face(j%3?rock:bank,b,B,T,t,sub(b,v));
+     face(a>1.85&&a<2.64?paint:bank,t,T,top,null,Y);
+   }
+   plants.tuft(polar(a,r-spread,.01),1.22,2.42,i%2?1:2);
+ }
+ // Uneven radial tiers break up the cones. Each tree has one integrated
+ // trunk lean, its own silhouette and occasional sprays at the low boughs.
+ for(let i=0;i<1020;i++){
+   const a=rand(0,tau),r=rand(416,488),density=.68+.2*sin(a*13)+.14*cos(a*37);
+   if((a<.45||a>6.09)&&r<447||r<452&&rand(0,1)>density)continue;
+   const h=rand(7,24),w=h*rand(.132,.197),x=rand(-.052,.052),z=rand(-.045,.045);
+   const at=y=>add(polar(a,r,y),[x*y,0,z*y]);
+   const root=at(0);
+   if(ctx.reserved(root[0],root[2],w))continue;
+   pipe(trunk,at(-.2),at(h*.88),.23,.07,5);
+   const tiers=5+i%3,N=r<441?9:6,base=i%4===0?.184:.1;
+   for(let j=0;j<tiers;j++){
+     const t=j/(tiers-1),lift=h*(base+(.78-base)*t),width=w*(1-.73*t);
+     const pts=Array.from({length:N},(_,k)=>{
+       const theta=tau*k/N+.76*j+a;
+       const size=width*rand(.84,1.21);
+       return add(at(lift),[size*sin(theta),h*rand(-.052,.036),size*cos(theta)]);
+     });
+     const tip=at(lift+h*(.36-.13*t));
+     for(let k=0;k<N;k++){
+       const l=pts[k],q=pts[(k+1)%N];
+       face(needles[j>tiers-3?2:i%4?1:0],l,q,tip,null,Y);
        face(needles[0],q,l,at(lift+.16),null,[0,-1,0]);
      }
    }
+   if(r<442&&i%3===0)plants.broad(polar(a+.003,r-1.7,-.16),rand(3.1,6.53),false,false);
  }
  // Sheltered sector over the first bend, with open sides facing the lake.
  for(let i=20;i<35;i++){

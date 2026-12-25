@@ -25,18 +25,29 @@ export function nursery(ctx){
  const grassy=[leaf('grass sage',.41,.66,.49),leaf('grass gold',.83,.66,.32),leaf('grass reed',.32,.56,.24)];
  function tuft(p,h,w,type=0){
    const a=rand(0,tau);
+   // Keep the entire tilted grass card out of the race corridor, including
+   // on hairpins where the closest rail may lie behind the root.
+   if(ctx.clearance){
+     const depth=ctx.clearance(p[0],p[2])-10.3-.14*h;
+     if(depth<.18)return;
+     w=Math.min(w,2*depth);
+   }
    for(let j=0;j<2;j++){
      const r=a+j*1.61;
      spray(grassy[type],3,p,add(p,radial(r+.7,.14*h,h)),radial(r,w),[0,1,0],j===0);
    }
  }
  function broad(root,h,pink,close,pine=false){
-   const phase=rand(0,tau),lean=radial(phase,h*rand(.024,.115));
+   // Three botanical habits per species. Whorled umbrella stands, a
+   // light spreading canopy and a more wind-swept, broken silhouette.
+   const family=Math.floor(rand(0,3));
+   const phase=rand(0,tau),lean=radial(phase,h*rand(.023,[.065,.101,.161][family]));
+   const spread=[.88,1.08,.94][family],height=[1.19,.92,.95][family];
    const at=(x,y,z=0)=>add(root,add(mul(lean,y),radial(phase+z,x*h,y*h)));
-   const mid=pine?.56:rand(.19,.29);
+   const mid=pine?rand(.51,.64):rand(.20,.35);
    const a=at(.019,mid*.52),fork=at(-.007,mid);
    const wood=pink?bark:pine?pale:bark;
-   const sides=close?7:4;
+   const sides=close?6:4;
    const ring=(center,r,j)=>add(center,radial(phase+j*tau/sides,r*h));
    for(let j=0;j<sides;j++){
      const normal=radial(phase+(j+.5)*tau/sides,1);
@@ -46,27 +57,27 @@ export function nursery(ctx){
    }
    const variety=Math.floor(rand(0,3)),palette=pink?flowers:foliage;
    const main=palette[variety];
-   const count=close?7:4;
+   const count=close?6:4;
    for(let j=0;j<count;j++){
      const angle=phase+j*2.39996+rand(-.23,.23);
-     const tier=j/(count-1),u=(.304-.22*tier)*rand(.88,1.14)*(pine?1.25:1);
-     const rise=pine?.18+.055*tier:.16+.364*tier;
+     const tier=j/(count-1),u=(.304-.215*tier)*rand(.83,1.17)*(pine?1.27:1)*spread*(1+.198*cos(angle-phase));
+     const rise=(pine?.152+.071*tier:.13+.378*tier)*height+rand(-.056,.036);
      const elbow=add(fork,radial(angle-.35,h*u*.47,h*rise*.51));
      const tip=add(fork,radial(angle,h*u,rise*h));
      const joint=close?elbow:fork;
      if(close)pipe(wood,fork,elbow,h*.018,h*.011,5);
      pipe(wood,lerp(joint,tip,-.037),tip,h*.011,h*.0035,4);
-     const group=j%4?main:palette[(variety+1)%3];
+     const group=j%3?main:palette[(variety+(j===0?1:2))%3];
      const branches=close?5:3;
      for(let k=0;k<branches;k++){
        const t=angle+k*2.39996+rand(-.31,.31);
-       const breadth=h*rand(.35,.47)*(close?1:1.33);
+       const breadth=h*rand(.302,.465)*(close?1:1.28)*spread;
        const start=lerp(joint,tip,rand(.52,.93));
        const d=h*rand(.102,.22);
        const end=add(tip,radial(t,d,h*rand(.125,pine?.178:.29)));
        const normal=radial(t,.62,.72);
        spray(group,pink?0:1,start,end,radial(t+1.57,breadth,h*rand(-.09,.09)),normal,k%2===0);
-       if(close&&k<2){
+       if(close&&k===0){
          const knot=lerp(start,end,.48);
          pipe(wood,start,knot,.054,.014,3);
          const v=add(knot,radial(t+.6,h*.116,h*.105));
@@ -76,15 +87,15 @@ export function nursery(ctx){
    }
  }
  function palm(p,h){
-   const phase=rand(0,tau),lean=rand(.047,.193);
+   const phase=rand(0,tau),lean=rand(.036,.154),fronds=12+Math.floor(rand(0,4));
    const at=t=>add(p,radial(phase,h*lean*(2*t-t*t),h*t));
    for(let j=0;j<5;j++){
      pipe(j%2?pale:bark,at(j/5),at((j+1)/5),.245-j*.016,.211-j*.016,7);
      if(j>0)pipe(pale,at(j/5),at(j/5+.008),.245-j*.016,.252-j*.016,7);
    }
    const top=at(1);
-   for(let j=0;j<15;j++){
-     const a=phase+j*2.4,y=j/15,w=rand(3.4,5.6)*(1-.31*y);
+   for(let j=0;j<fronds;j++){
+     const a=phase+j*2.4+rand(-.17,.17),y=j/fronds,w=Math.min(h*.56,rand(3.4,5.6))*(1-.31*y);
      const far=add(top,radial(a,w,(-.72+1.56*y)*w));
      const middle=add(lerp(top,far,.5),[0,w*.285,0]);
      const normal=radial(a,.31,.92);
@@ -112,7 +123,7 @@ export function parkland(ctx){
  const pink=name==='sakura',plants=nursery(ctx);
  const used=[];
  const shade=m('basalt',[.151,.143,.127,.84]);
- const available=(x,z,r)=>clearance(x,z)>r+10.8&&!used.some(([a,b,d])=>(x-a)**2+(z-b)**2<(.79*(r+d))**2);
+ const available=(x,z,r)=>!ctx.reserved(x,z,r)&&clearance(x,z)>r+10.8&&!used.some(([a,b,d])=>(x-a)**2+(z-b)**2<(.79*(r+d))**2);
  function grow(p,h,close,flower){
    const w=h*.452;
    if(!available(p[0],p[2],w))return;
@@ -126,9 +137,9 @@ export function parkland(ctx){
    for(const sign of [-1,1]){
      const center=point(i,sign*rand(31,87),-.2);
      const r=Math.min(clearance(center[0],center[2])-12,rand(23,46));
-     if(r<17)continue;
+     if(r<17||ctx.reserved(center[0],center[2],r*.59))continue;
      const y=rand(2.9,10.5)*r/37;
-     const g=moss[i%12?0:1];
+     const g=moss[(i>>2)%3===1?0:1];
      // Shared vertices with radial normals keep grazing sunlight soft.
      const base=g.v.length/8;
      for(let j=0;j<10;j++){
@@ -152,12 +163,15 @@ export function parkland(ctx){
  for(const s of [-1,1]){
    for(let i=0;i<count;i++){
      if(i>count-16||i<(s<0?(pink?5:11):19))continue;
-     const near=rand(0,1)<(i<64?.74:.31);
+     const phase=tau*i/count;
+     const grove=sin(phase*9+.5*s)+.62*cos(phase*16+1.3);
+     const curve=Math.abs(cross(ctx.frames[i].f,ctx.frames[i+6].f)[1]);
+     const near=rand(0,1)<(i<64?.76:.32+.103*grove);
      if(near){
-       const h=rand(6.4,11.5);
-       grow(point(i,s*rand(16.1,21.5),-.16),h,true,pink&&rand(0,1)<.91);
+       const h=rand(6.4,curve>.29?9.1:12.8);
+       grow(point(i,s*rand(16.5,23.5),-.16,rand(-1.7,1.7)),h,true,pink&&rand(0,1)<(i<64?.90:.697+.248*grove));
      }
-     if(rand(0,1)<.52){
+     if(rand(0,1)<.48+.1*grove){
        const b=point(i,s*rand(11.6,15.3),-.05);
        if(clearance(b[0],b[2])<11.5)continue;
        const a=rand(0,tau);
@@ -174,11 +188,32 @@ export function parkland(ctx){
      }
    }
  }
- for(let j=0;j<count*.54;j++){
+ for(let j=0;j<count*.46;j++){
    const i=Math.floor(rand(0,count));
    if(i<17||i>count-14)continue;
    const p=point(i,(j%2?1:-1)*rand(27,101),-.2);
    grow(p,rand(10,21),false,pink&&j%3===0);
+ }
+ // Pale, straw-edged clearings follow terrain contours. The grouped
+ // plants sit in soft, irregular raised earth rather than a green slab.
+ const patches=[m('bank loam',pink?[.189,.137,.084,.95]:[.132,.181,.055,.95]),
+   m('bank sage',pink?[.088,.151,.066,.93]:[.102,.143,.046,.93]),
+   m('bank straw',pink?[.227,.185,.081,.94]:[.209,.235,.062,.94])];
+ const petals=pink?m('fallen blossom',[.79,.435,.476,.79]):null;
+ for(let j=18;j<count-13;j+=3){
+   const side=j%2?1:-1,at=(u,t,h=0)=>point(j,u*side,h,t);
+   const u=rand(16,26),a=at(u,0);
+   const r=Math.min(rand(3.2,6.6),clearance(a[0],a[2])-11.3);
+   if(r<2||ctx.reserved(a[0],a[2],r))continue;
+   const top=at(u,0,rand(.29,.87));
+   const edge=Array.from({length:8},(_,k)=>at(u+r*.68*sin(k*tau/8),r*cos(k*tau/8),-.11));
+   const cover=patches[Math.floor(rand(0,patches.length))];
+   for(let k=0;k<8;k++)face(cover,edge[k],edge[(k+1)%8],top,null,Y);
+   for(let k=0;k<6;k++)plants.tuft(lerp(edge[k],top,.23),rand(.43,.926),rand(1.3,2.5),k%3);
+   if(pink)for(let k=0;k<7;k++){
+     const d=rand(11.04,13.68),f=rand(-3.42,3.42),h=rand(.021,.068);
+     face(petals,at(d-.21,f,h),at(d,f+.24,h),at(d+.15,f+.02,h),at(d,f-.14,h),Y);
+   }
  }
  // Plant a line of near trees just beyond the garages.
  for(let i=0;i<12;i++){

@@ -113,6 +113,11 @@ def verify_output(folder, version, aapt):
         prefix = 'Kestrel/resources/kestrel/'
         require(w.read(prefix + 'meshes/foliage.rgba') == gzip.decompress(b.read('Kestrel-Web/site/assets/foliage.bin')),
                 'The shared foliage atlas differs between editions.')
+        require(w.read(prefix + 'meshes/decals.rgba') == gzip.decompress(b.read('Kestrel-Web/site/assets/decals.bin')),
+                'The shared decal atlas differs between editions.')
+        for wheel in ('forged', 'forged_gt', 'forged_r', 'forged_s'):
+            require(prefix+'meshes/'+wheel+'.ksm' in w.namelist() and
+                    (site / 'assets' / (wheel+'.bin')).is_file(), 'Missing wheel ' + wheel)
         for car, mesh in [('kestrel', 'berlinetta'), ('meridian', 'meridian'),
                           ('vela', 'vela'), ('swift', 'swift')]:
             require(prefix + f'cars/{car}/{car}.car' in w.namelist() and
@@ -123,6 +128,8 @@ def verify_output(folder, version, aapt):
                 'The course lists differ between editions.')
         for name in routes:
             points = [list(map(float, line.split())) for line in w.read(prefix+'routes/'+name+'.txt').splitlines()]
+            require(w.read(prefix+'cards/'+name+'.jpg') == b.read('Kestrel-Web/site/assets/'+name+'.jpg'),
+                    'Circuit preview mismatch on ' + name)
             require(points == json.loads(a.read(f'assets/game/assets/{name}.json')), 'Route mismatch on ' + name)
             require(prefix+'meshes/'+name+'.ksm' in w.namelist() and (site/'assets'/(name+'.bin')).is_file(),
                     'Missing scenery for ' + name)

@@ -28,14 +28,14 @@ function atlas(){
      // sunlit petal margins. Small gaps survive even inside dense clusters.
      const pink=tile===0;
      function tuft(x,y,v){
-       for(let i=0;i<(pink?38:49);i++){
+       for(let i=0;i<(pink?29:39);i++){
          const a=rnd(0,tau),t=Math.sqrt(rnd()),u=x+cos(a)*t*29,b=y+sin(a)*t*25;
-         const q=v*rnd(.77,1.14)*(.96+b/3800);
-         if(!pink || i<7){
+         const q=v*rnd(.74,1.12)*(.89+b/2290);
+         if(!pink || i<6){
            const l=rnd(6,15);
            oval(u,b,a+rnd(-.88,.88),l,.36*l,122*q,175*q,67*q);
          }else{
-           const r=rnd(2.3,5.2),f=rnd(.61,.94);
+           const r=rnd(2.1,5.16),f=rnd(.62,.951);
            for(let j=0;j<5;j++){
              const p=a+tau*j/5;
              oval(u+r*cos(p),b+r*sin(p),p,r*1.22,r*.86,266*q,250*q*f,254*q*(f+.06));
@@ -50,7 +50,7 @@ function atlas(){
        twig(256,4,x,y+45,5-row*.65,74);
        for(let i=-3;i<=3;i++){
          const t=i/3,heading=PI*.5-t*(1.15-row*.14)+rnd(-.21,.21);
-         const len=(195+row*9)*rnd(.86,1.12);
+         const len=(187+row*11)*rnd(.76,1.18);
          const bend=rnd(-32,32),joint=p=>[x+cos(heading)*len*p+bend*p*(1-p),y+sin(heading)*len*p];
          for(let j=0;j<5;j++){
            const [X,Y]=joint((j+1)/5);
@@ -60,7 +60,7 @@ function atlas(){
              const a=heading+k*rnd(.53,1.22),r=rnd(15,51);
              const u=X+r*cos(a),v=Y+r*sin(a);
              twig(X,Y,u,v,1.3,81);
-             tips.push([u,v,rnd(.69,.96)+.03*row-.067*(j<3)]);
+             if(rnd()>.124)tips.push([u,v,rnd(.72,.94)+.032*row-.073*(j<3)]);
            }
          }
        }
@@ -107,7 +107,7 @@ function reduce(src,n){
      for(const a of offsets)value+=src[a+q]**2*src[a+3];
      dst[o+q]=Math.round(Math.sqrt(value/Math.max(1,w)));
    }
-   dst[o+3]=Math.min(255,Math.round(w*(n>64?.275:.258)));
+   dst[o+3]=Math.min(255,Math.round(w*(n>128?.263:n>32?.273:.255)));
  }
  return dst;
 }

@@ -1,0 +1,325 @@
+{
+  "windows": {
+    "output": [
+      1920,
+      1080
+    ],
+    "profile": "Performance",
+    "starts_fps": {
+      "alpine": [
+        127.738853,
+        126.903656,
+        125.075439,
+        125.19062,
+        124.866158,
+        123.273964,
+        121.384598,
+        109.208496,
+        117.699997,
+        117.143341
+      ],
+      "mesa": [
+        130.434372,
+        128.447952,
+        129.353989,
+        128.847717,
+        131.336487,
+        123.355392,
+        115.879906,
+        119.306305,
+        130.242096,
+        132.261246
+      ],
+      "harbour": [
+        157.413818,
+        157.723114,
+        161.061462,
+        161.569351,
+        162.000839,
+        160.432678,
+        159.196243,
+        140.509735,
+        141.990097,
+        143.425217
+      ],
+      "verde": [
+        144.709091,
+        147.591873,
+        146.02037,
+        145.155197,
+        144.344788,
+        143.799606,
+        143.079025,
+        143.111221,
+        143.084488,
+        139.585983
+      ],
+      "sakura": [
+        143.849487,
+        146.180176,
+        146.812515,
+        145.02684,
+        144.034439,
+        142.338455,
+        141.011078,
+        141.872253,
+        143.077499,
+        140.324829
+      ],
+      "marina": [
+        153.24382,
+        123.000107,
+        98.943405,
+        95.393944,
+        87.85685,
+        87.352966,
+        50.676018,
+        118.070168,
+        121.039612,
+        138.553284
+      ],
+      "quay": [
+        143.672653,
+        146.503326,
+        146.897629,
+        140.468063,
+        150.17662,
+        146.269974,
+        145.427383,
+        141.30925,
+        143.17099,
+        143.608002
+      ]
+    },
+    "marina_isolated_fps": {
+      "0": [
+        138.984802,
+        137.527145,
+        140.010376,
+        138.549332,
+        136.829224,
+        138.660599,
+        140.548584,
+        141.047806,
+        141.141815,
+        141.360794,
+        143.738831,
+        141.89032
+      ],
+      "1": [
+        134.802628,
+        131.590485,
+        134.25119,
+        131.631165,
+        136.503601,
+        139.469849,
+        139.925781,
+        141.015274,
+        141.327164,
+        139.98381,
+        138.477905,
+        141.197678
+      ],
+      "2": [
+        138.56546,
+        139.969437,
+        135.809113,
+        137.905212,
+        142.585327,
+        132.432892,
+        139.936356,
+        131.447235,
+        141.483353,
+        138.868256,
+        141.211365,
+        143.705231
+      ]
+    }
+  },
+  "browser_v120": {
+    "alpine": {
+      "fps": 238.4,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ]
+    },
+    "marina": {
+      "fps": 228.6,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ]
+    },
+    "harbour": {
+      "fps": 239.2,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ]
+    },
+    "mesa": {
+      "fps": 240,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ]
+    },
+    "sakura": {
+      "fps": 240,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ]
+    },
+    "verde": {
+      "fps": 240,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ]
+    },
+    "quay": {
+      "fps": 239.2,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ]
+    }
+  },
+  "browser_v130": {
+    "alpine": {
+      "fps": 220.8,
+      "ms95": 4.4,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ],
+      "calls": 118,
+      "triangles": 92325,
+      "width": 1688,
+      "height": 780,
+      "quality": 0,
+      "level": 0,
+      "shadow": 1280,
+      "effects": true
+    },
+    "marina": {
+      "fps": 240,
+      "ms95": 4.4,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ],
+      "calls": 145,
+      "triangles": 168949,
+      "width": 1688,
+      "height": 780,
+      "quality": 0,
+      "level": 0,
+      "shadow": 1280,
+      "effects": true
+    },
+    "harbour": {
+      "fps": 240,
+      "ms95": 4.5,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ],
+      "calls": 158,
+      "triangles": 103539,
+      "width": 1688,
+      "height": 780,
+      "quality": 0,
+      "level": 0,
+      "shadow": 1280,
+      "effects": true
+    },
+    "mesa": {
+      "fps": 240,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ],
+      "calls": 110,
+      "triangles": 93241,
+      "width": 1688,
+      "height": 780,
+      "quality": 0,
+      "level": 0,
+      "shadow": 1280,
+      "effects": true
+    },
+    "sakura": {
+      "fps": 239.2,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ],
+      "calls": 115,
+      "triangles": 151474,
+      "width": 1688,
+      "height": 780,
+      "quality": 0,
+      "level": 0,
+      "shadow": 1280,
+      "effects": true
+    },
+    "verde": {
+      "fps": 240,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ],
+      "calls": 126,
+      "triangles": 160408,
+      "width": 1688,
+      "height": 780,
+      "quality": 0,
+      "level": 0,
+      "shadow": 1280,
+      "effects": true
+    },
+    "quay": {
+      "fps": 240,
+      "ms95": 4.3,
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Laptop GPU (0x00002860) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "buffer": [
+        1688,
+        780
+      ],
+      "calls": 143,
+      "triangles": 185431,
+      "width": 1688,
+      "height": 780,
+      "quality": 0,
+      "level": 0,
+      "shadow": 1280,
+      "effects": true
+    }
+  }
+}

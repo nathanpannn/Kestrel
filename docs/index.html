@@ -2,19 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="application-version" content="1.2.0">
+<meta name="application-version" content="1.3.0">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a0f16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kestrel Motorsport</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="garage.css?v=1.2.0">
+<link rel="stylesheet" href="garage.css?v=1.3.0">
 </head>
 <body>
 <canvas id="scene" aria-label="Kestrel race view"></canvas>
 <main id="garage">
-<header><b class="logo"></b> KESTREL <span>MOTORSPORT</span><button id="tune" disabled>SETUP <strong id="feel">Arcade</strong></button></header>
+<header><b class="logo"></b> KESTREL <span>MOTORSPORT</span>
+<div id="studioTools" role="group" aria-label="Showroom controls">
+<button id="angle" title="Cycle view (Q)" aria-label="Cycle showroom view" aria-keyshortcuts="Q"><svg viewBox="0 0 24 24"><path d="M6 7C1 9 0 14 6 16s16 1 16-4q0-3-5-5M6 4v6H1"/><circle cx="12" cy="11" r="2"/></svg><b>Studio</b></button>
+<button id="reference" title="Material reference (L)" aria-label="Show material reference" aria-keyshortcuts="L"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a6.7 9 0 0 0 0 18zm0 3h6m-6 4h8m-8 4h8m-8 4h6"/></svg></button>
+<button id="photo" title="Hide interface (F6) · Tap to return" aria-label="Clean showroom view. Tap to return." aria-keyshortcuts="F6"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/></svg></button>
+</div>
+<button id="tune" disabled>SETUP <strong id="feel">Arcade</strong></button></header>
+<div id="orbit" title="Drag to rotate · Scroll to zoom · Tap to change view"></div>
 <section id="models">
 <div class="row eyebrow">GARAGE &nbsp; / &nbsp; <span id="index">01 OF 04</span><div class="arrows"><button id="prev" aria-label="Previous car">‹</button><button id="next" aria-label="Next car">›</button></div></div>
 <h1 id="name">Kestrel</h1><div id="class">SPORT COUPE</div>
@@ -23,12 +30,17 @@
 <section id="bottom">
 <div class="row selector"><b>CIRCUIT <span id="distance"></span></b><button id="event">Free drive</button><button id="quality" disabled aria-label="Change graphics quality">Graphics · Auto</button></div>
 <div id="tracks"></div>
-<footer><span id="hint">Tab &nbsp; Setup &nbsp;&nbsp; Enter &nbsp; Drive &nbsp;&nbsp; Space + turn &nbsp; Drift</span><button id="go" disabled>LOADING...</button></footer>
+<footer><span id="hint">Tab &nbsp; Setup &nbsp;&nbsp; Enter &nbsp; Drive &nbsp;&nbsp; Space + turn &nbsp; Drift<span> &nbsp;&nbsp; Q &nbsp; View &nbsp;&nbsp; F6 &nbsp; Hide HUD &nbsp;&nbsp; Z &nbsp; Stable camera</span></span><button id="go" disabled>LOADING...</button></footer>
 </section>
 </main>
+<aside id="materials" hidden>
+<h2>Material reference</h2>
+<div><span>Grey</span><span>White</span><span>Black</span><span>Paint</span><span>Glass</span><span>Asphalt</span></div>
+<button id="return">BACK TO GARAGE</button>
+</aside>
 <section id="race" hidden>
 <div id="timing"><small id="title"></small><strong id="time"></strong><small id="record"></small><small id="fps"></small></div>
-<div id="tools"><button id="view" aria-label="Change camera">CAM</button><button id="reset" aria-label="Reset car">↻</button><button id="pause" aria-label="Pause">Ⅱ</button></div>
+<div id="tools"><button id="view" aria-label="Change camera" title="Change camera (V)">CAM</button><button id="hide" title="Hide HUD (F6) · Tap to return" aria-label="Hide HUD. Tap to return." aria-keyshortcuts="F6"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/></svg></button><button id="reset" aria-label="Reset car">↻</button><button id="pause" aria-label="Pause">Ⅱ</button></div>
 <svg id="map" viewBox="0 0 140 122" aria-label="Circuit map"></svg>
 <div id="rev"><strong id="speed">0</strong><small>KM/H</small><span id="gear">1</span><i></i></div>
 <div id="steering"><button data-key="left" aria-label="Turn left">‹</button><button data-key="right" aria-label="Turn right">›</button></div>
@@ -37,7 +49,7 @@
 <div id="telemetry" hidden><span id="slip"></span><span id="heat"></span><span id="force"></span><div>GRIP <i id="grip"></i></div></div>
 <div id="message"></div><div id="drifting" hidden></div>
 </section>
-<section id="paused" hidden><div><b class="logo"></b> KESTREL<h2>Drive paused</h2><button id="resume">RESUME</button><button id="leave">BACK TO GARAGE</button></div></section>
+<section id="paused" hidden><div><b class="logo"></b> KESTREL<h2>Drive paused</h2><button id="resume">RESUME</button><button data-stable title="Steady horizon and fixed field of view (Z)">Stable camera <b>Off</b></button><button id="leave">BACK TO GARAGE</button></div></section>
 <section id="setup" role="dialog" aria-modal="true" aria-labelledby="heading" hidden>
 <div id="sheet">
 <div id="heading"><i class="logo"></i>DRIVE SETUP<button id="done">DONE</button></div>
@@ -50,6 +62,8 @@
 <button data-pref="manual">Gearbox <b></b></button><button data-pref="abs">ABS <b></b></button>
 <button data-pref="tc">Traction control <b></b></button><button data-pref="stability">Stability <b></b></button>
 <button data-pref="telemetry">Telemetry <b></b></button><button data-pref="ghost">Best lap ghost <b></b></button>
+<button data-stable title="Steady horizon and fixed field of view (Z)">Stable camera <b>Off</b></button>
+<button id="inspect">Material reference <b>VIEW</b></button>
 </div><p id="setupNote"></p></div>
 <div id="style" class="setupBody" hidden>
 <div id="swatches">PAINT</div>
@@ -76,6 +90,6 @@
   <button id="wide" hidden>OPEN LANDSCAPE</button>
 </section>
 <div id="error" hidden role="alert"><span id="errorText"></span><button id="retry">RETRY</button></div>
-<script type="module" src="game.js?v=1.2.0"></script>
+<script type="module" src="game.js?v=1.3.0"></script>
 </body>
 </html>

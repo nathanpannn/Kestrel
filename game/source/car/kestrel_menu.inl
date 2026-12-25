@@ -47,7 +47,7 @@ if(garage.open)
     const auto shade=IM_COL32(9,14,21,237);
     canvas->AddRectFilledMultiColor(pt(0,0),pt(W*.25f,H),base,shade,shade,base);
     canvas->AddRectFilledMultiColor(pt(W*.25f,0),pt(W*.57f,H),shade,fade,fade,shade);
-    canvas->AddRectFilledMultiColor(pt(0,H-330),pt(W,H-170),fade,fade,shade,shade);
+    canvas->AddRectFilledMultiColor(pt(0,H-277),pt(W,H-170),fade,fade,shade,shade);
     canvas->AddRectFilledMultiColor(pt(0,H-170),pt(W,H),shade,shade,base,base);
     canvas->AddRectFilledMultiColor(pt(0,0),pt(W,125),dark,dark,fade,fade);
     for(int j=0;j<3;j++)slash(left+j*12.f,40,8,22,j==0?orange:milk);
@@ -87,6 +87,9 @@ if(garage.open)
         const char* paints[]={"Factory","Cobalt","Saffron","Pearl","Emerald"};
         const char* finishes[]={"Factory","Graphite","Bronze"};
         if(item(8,"Body paint",paints[cfg.paint]))cfg.paint=(cfg.paint+1)%5;
+        const ImU32 samples[]={IM_COL32(253,106,39,255),IM_COL32(38,106,225,255),IM_COL32(255,184,29,255),
+            IM_COL32(238,240,245,255),IM_COL32(32,156,115,255)};
+        canvas->AddCircleFilled(pt(px+218,py+371),8*s,samples[cfg.paint],24);
         if(item(9,"Wheel finish",finishes[cfg.rims]))cfg.rims=(cfg.rims+1)%3;
         label(px+34,py+423,16,dim,cfg.arcade?"Arcade helps with corner speed. Steer and tap Space at speed to start a slide.":"Simulation leaves corner speed to you. Use the handbrake and countersteer.");
         if(cfg.manual)label(px+34,py+448,16,yellow,"Manual gearbox     Shift   Clutch       Page Up / Down   Change gear");
@@ -144,6 +147,17 @@ if(garage.open)
     if(garage.error)label(left,y+280,16,yellow,garage.error);
     const float span=(W-left*2-36)/4;
     label(left,H-254,15,milk,"C I R C U I T S");
+    const auto galleryKey=[&](float dx,float w,const char* caption,bool on=false){
+        const float x=W-left-dx,ty=H-272;
+        const bool over=hover(x,ty,w,33);
+        canvas->AddRectFilled(pt(x,ty),pt(x+w,ty+33),over?IM_COL32(52,67,84,244):panel,5*s);
+        label(x+w*.5f,ty+9,14,on?orange:milk,caption,true);
+        return over&&click;
+    };
+    if(galleryKey(499,104,"Q   Angle"))garage.next_view();
+    if(galleryKey(387,126,"L   Materials",garage.calibration))garage.reference();
+    if(galleryKey(253,134,garage.stable?"Z   Stable":"Z   Dynamic",garage.stable))garage.stable=!garage.stable;
+    if(galleryKey(111,111,"F6   Clean"))garage.clean=true;
     for(int j=0;j<kestrel::course_count;j++)
     {
         const float top=H-229+73.f*(j/4);
@@ -152,6 +166,15 @@ if(garage.open)
         if(over && click)garage.course=j;
         const bool active=garage.course==j;
         canvas->AddRectFilled(pt(x,top),pt(x+span,top+65),active?IM_COL32(47,45,45,250):over?IM_COL32(42,53,67,250):panel,6*s);
+        if(region_width>=1210.f){
+            if(auto photo=garage.photos[j].lock();photo && photo->GetRhiSrv()){
+                const float start=x+span-113;
+                canvas->AddImageRounded(reinterpret_cast<ImTextureID>(photo.get()),pt(start,top+1),pt(x+span-1,top+64),
+                    ImVec2(.08f,0),ImVec2(.92f,1),IM_COL32(255,255,255,active||over?238:179),5*s);
+                const auto bg=active?IM_COL32(47,45,45,255):over?IM_COL32(42,53,67,255):base;
+                canvas->AddRectFilledMultiColor(pt(start,top+1),pt(start+90,top+64),bg,fade,fade,bg);
+            }
+        }
         canvas->AddRect(pt(x,top),pt(x+span,top+65),active?orange:line,6*s,1.45f*s);
         outline(j,x+45,top+32,67,44,active?milk:muted,false);
         label(x+88,top+10,19,active?milk:dim,kestrel::courses[j].name);
@@ -179,8 +202,8 @@ if(garage.open)
 }
 if(garage.track || g.mode==car::ground::Mode::drive)
     {
-        canvas->AddCircleFilled(pt(W-112,143),80*s,IM_COL32(5,10,19,135));
-        outline(garage.track,W-112,143,112,123,milk,true);
+        canvas->AddCircleFilled(pt(W-112,143),75*s,IM_COL32(5,10,19,124));
+        outline(garage.track,W-112,143,104,115,milk,true);
     }
 if(garage.track || (garage.running && g.mode==car::ground::Mode::drive))
 {

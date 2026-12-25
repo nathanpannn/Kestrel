@@ -1,10 +1,18 @@
 # Kestrel Motorsport
 
-Drive four original cars across seven circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the new Swift 1.6.
+Drive four original cars across seven circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the Swift 1.6.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.2.0/Kestrel-v1.2.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.2.0/Kestrel-v1.2.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.3.0/Kestrel-v1.3.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.3.0/Kestrel-v1.3.0-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
+
+## Inside v1.3.0
+
+Take a lap past Sakura's lantern walk or race from the gold promenade to the yacht club under Marina's floodlights. The [circuit guide](VISUALS.md) maps 28 stretches of trackside scenery. The [comparison gallery](screenshots/v130/README.md) includes matched drives, Windows and mobile views, performance measurements and lighting tests.
+
+The garage now has a separate studio with a satin floor and soft lighting. Try the new rims, look for the individual car numbers and compare the finishes under the same lights. Press **Q** for another angle, **L** to show reference materials and **F6** for an unobstructed view. Use **Z** for a steadier camera.
+
+On a touchscreen, tap **Studio** or drag across the car to turn it. Tap the framing icon for a clean view and tap the scene again to bring the controls back. Stable camera is available in Setup and Pause. The extra **CINE** camera follows a replay.
 
 ## Driving and drifting
 
@@ -28,11 +36,11 @@ Open **Setup** in the garage to change handling, automatic or manual gears, ABS,
 
 Records stay on the current device and installation. If local storage is blocked or full, changes may only last until the game closes. The Cup is a solo time challenge. The traffic on Alpine Ring is separate from Cup scoring.
 
-![Handbrake slide and optional driving telemetry](screenshots/drift.png)
+![Handbrake slide in the Android build](screenshots/drift.png)
 
 ## Windows
 
-Download **Kestrel-v1.2.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.3.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -49,6 +57,8 @@ In the garage, use A / D to change cars, W / S to select a circuit and Enter to 
 | R / F2 | Repair and reset / return to garage |
 | F5 / F6 | Switch graphics preset / toggle instruments |
 | V / C | Change camera / recenter |
+| Q | Toggle high or close chase |
+| Z | Toggle stable camera |
 | Y / T | Weather / time of day |
 | G | Free drive, timed sprint and crash test on Alpine Ring |
 
@@ -56,7 +66,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.2.0/Kestrel-v1.2.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.3.0/Kestrel-v1.3.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All four cars and seven circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
@@ -91,43 +101,43 @@ The same seven layouts and shared scenery are included on all platforms. Distanc
 
 Follow a continuous right-hand bend around a mountain lake. The circle has a 400 m radius. Ease off before the ice at 780 m and keep the steering steady.
 
-![Alpine Ring](screenshots/alpine.png)
+![Alpine Ring](screenshots/v130/win-alpine.jpg)
 
 ### Red Mesa · 1.80 km
 
 Follow the first sweeper past a sandstone arch. Desert grasses, yucca and weathered rock line the shoulders.
 
-![Red Mesa](screenshots/mesa.png)
+![Red Mesa](screenshots/v130/win-mesa.jpg)
 
 ### Port Azure · 1.71 km
 
 Pass the palms, moored sailboats and cargo cranes on the quay before the tighter city bends at sunset.
 
-![Port Azure](screenshots/harbour.png)
+![Port Azure](screenshots/v130/win-harbour.jpg)
 
 ### Corsa Verde · 3.32 km
 
 Drive through groves of broadleaf trees and umbrella pines, brake for the chicane and use the full width of the sweeping bends.
 
-![Corsa Verde pit straight](screenshots/verde.png)
+![Corsa Verde pit straight](screenshots/v130/win-verde.jpg)
 
 ### Sakura GP · 3.70 km
 
 Follow the cherry trees and lanterns toward the observation wheel, then link the S-bends. A tidy exit sets up the next change of direction.
 
-![Sakura GP grandstand and Ferris wheel](screenshots/sakura.png)
+![Sakura GP grandstand and Ferris wheel](screenshots/v130/win-sakura.jpg)
 
 ### Marina Lights · 4.04 km
 
 Race between the floodlit stands and the yachts on the palm-lined waterfront. The long waterfront straight leads into a series of tight street corners.
 
-![Marina Lights waterfront at night](screenshots/marina.png)
+![Vela R under the lights at Marina](screenshots/v130/win-marina.jpg)
 
 ### Old Quay · 2.02 km
 
 Brake for the right turn beyond the freight exchange walkway, then link tight corners between brick warehouses, palm planters and glass towers.
 
-![Swift 1.6 at Old Quay](screenshots/quay.png)
+![Swift 1.6 at Old Quay](screenshots/v130/win-quay.jpg)
 
 ## Matched releases
 

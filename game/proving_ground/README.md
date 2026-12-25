@@ -38,7 +38,10 @@ The cars share a platform and wheelbase. Each has its own body mesh, torque curv
 | V / C | Cycle chase, hood, cockpit and wheel cameras / recenter view |
 | E / F3 / F4 | Exit or enter the car / show telemetry / start or stop a Drive Replay recording |
 | F5 | Switch between Performance and Quality. The upper right shows the active preset and FPS. |
-| F6 | Hide or show the compact HUD. Close F3 first. |
+| Q | In the garage, cycle the five studio views. In chase view, switch between the close and elevated cameras. |
+| L | Show the material samples in the garage. During a drive, operate the lights. |
+| Z | Switch between stable and dynamic camera motion. |
+| F6 | Hide or show the compact HUD or garage controls. Close F3 first. |
 | F7 | Start or pause a slow orbit in chase view while parked. C recentres, or accelerate to drive. |
 
 Keyboard steering updates at 200 Hz. Arcade helps with corner entry by easing the throttle and braking before bends. Simulation leaves entry speed to the driver. To slide, turn at speed and briefly hold Space, then release the handbrake and unwind the steering. Use F8 to watch tyre slip and lateral acceleration. The direct wheel retains its own steering path. Press Tab in the garage to change assists, paint, wheels and event for the selected car and track.

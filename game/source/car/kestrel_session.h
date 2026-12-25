@@ -3,6 +3,8 @@
 #include <array>
 #include <cmath>
 #include <fstream>
+#include <memory>
+namespace spartan { class RHI_Texture; }
 #include <string>
 #include <vector>
 
@@ -67,7 +69,13 @@ namespace spartan::kestrel
     {
         bool initialized=false,open=false,launch=false,settings=false,apply=true;
         int model=0,mounted=0,course=0,track=0,event=0;
-        float orbit=0;
+        float orbit=0,view_angle=.82f;
+        bool clean=false,stable=false,high=false,calibration=false;
+        int gallery=0;
+        float highBlend=0;
+        std::array<std::weak_ptr<RHI_Texture>,course_count> photos;
+        void next_view(){gallery=(gallery+1)%5;calibration=false;}
+        void reference(){calibration=!calibration;gallery=calibration?1:0;}
         std::array<Route,course_count> routes;
         const char* error=nullptr;
         Setup setups[course_count][model_count]{};

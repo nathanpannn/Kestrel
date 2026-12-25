@@ -1,3 +1,4 @@
+import {districts,stencil} from './corridor.mjs';
 import {parkland,nursery} from './plants.mjs';
 import {X,Y,Z,add,sub,mul,lerp,face,pipe,box,beam,obox,ellipsoid,torus,cos,sin,tau,PI} from './geometry.mjs';
 import {ridges,alpinePark} from './alpine.mjs';
@@ -26,7 +27,18 @@ function paddock(ctx){
      block(black,-16,3,9,6,4.6);
      block(concrete,-11.67,3,.36,6,4.62);
      block(steel,-11.38,2.32,.25,4.5,3.71);
-     for(let h=1;h<=8;h++)block(black,-11.23,h*.52,.046,.03,3.7);
+     for(let h=1;h<=8;h++)block(black,-11.23,h*.52,.046,.039,3.7);
+     // Alternate open service bays with numbered sectional shutters.
+     if((i+11)%5===1){
+       block(black,-11.14,1.835,.126,3.66,3.55);
+       for(const side of [-1,1])block(accent,-11.04,1.66,.154,3.32,.129,1.73*side);
+       block(glow,-10.998,3.63,.226,.093,3.19);
+     }else{
+       block(i%3===0?accent:black,-11.092,3.25,.19,1.596,2.57);
+       stencil(paint,i+12,(a,b)=>point(i,-10.96,3.25+b,a),1.09,r);
+     }
+     block(concrete,-11.14,.317,.26,.64,.29,2.1);
+     block(accent,-11.09,.51,.29,.148,.32,2.1);
      block(accent,-11.4,5.28,.35,.73,4.61);
      block(glass,-15,6+(tier-6)/2,7.8,tier-6,4.61);
      for(const y of [6.52,tier-1,tier])block(paint,-14.6,y,8.8,.21,4.65);
@@ -34,39 +46,57 @@ function paddock(ctx){
      block(glow,-10.7,6.25,.13,.08,4.34);
    }
    if(alpine || (name==='sakura'&&i>=14))continue;
-   for(let j=0;j<9;j++){
+   const bay=Math.floor((i+11)/3);
+   const home=seats[(bay*3+1)%seats.length];
+   for(let j=0;j<8;j++){
      const y=1.52+j*.62,d=13.5+j*.92;
      block(j%2?steel:concrete,d,y/2,1.02,y,4.58);
-     // Edge aisles and open seats break up the crowd. Taper shoulders
-     // toward the neck and offset heads for spectators leaning over the rail.
+     const aisle=(i+11)%6===0;
+     // Section density and team colours vary as groups. Distant spectators
+     // use a tapered jacket, triangular chin and cap, hiding unseen anatomy
+     // behind the row ahead. Keep hands on the closest three terraces.
      for(let s=-2;s<=2;s++){
-       if((i+11)%6===0&&s<=-1)continue;
-       const t=s*.837+rand(-.068,.068);
-       const coat=seats[Math.floor(rand(0,seats.length))];
-       if(rand(0,1)<.185){
-         block(black,d+.22,y+.23,.151,.45,.48,t);
-         continue;
+       if(aisle&&s<=0)continue;
+       const t=s*.837+rand(-.11,.11);
+       const coat=rand(0,1)<.41?home:seats[Math.floor(rand(0,seats.length))];
+       if(j===6&&bay%3===1||rand(0,1)<(bay%3===2?.305:.149)){
+         block(black,d+.22,y+.23,.151,.45,.48,t);continue;
        }
        const skin=faces[Math.floor(rand(0,faces.length))];
-       const cap=rand(0,1)<.36?coat:black;
-       const height=rand(.61,.92),lean=rand(-.19,.036),look=rand(-.085,.085);
+       const visor=rand(0,1)<.33,cap=visor?coat:black;
+       const height=rand(.63,.93)+(j===0&&i%3===0&&s>0?.24:0);
+       const lean=rand(-.22,.064),look=rand(-.136,.136);
        const seat=point(i,d+.036,y+.025,t);
-       const shoulder=point(i,d+lean,y+height-.115,t+look);
-       const neck=point(i,d+lean-.029,y+height,t+look);
-       const crown=add(neck,[-.031,.179,look*.29]);
-       pipe(coat,seat,shoulder,.166,.217,5);
-       pipe(coat,shoulder,neck,.217,.092,5);
-       pipe(skin,neck,crown,.085,.136,5);
-       pipe(cap,crown,add(crown,[0,.098,0]),.148,.014,5);
-       if(j<4){
-         for(const side of [-1,1]){
-           const elbow=point(i,d+lean-.16,y+height-.39,t+look+.234*side);
-           const hand=point(i,d-.41,y+height-.28,t+look+.154*side);
-           pipe(coat,point(i,d+lean,y+height-.153,t+look+.178*side),elbow,.078,.058,3);
-           pipe(skin,elbow,hand,.058,.044,3);
+       const shoulder=point(i,d+lean,y+height-.114,t+look);
+       const neck=point(i,d+lean-.045,y+height,t+look);
+       const crown=point(i,d+lean-.078,y+height+.193,t+look*1.26);
+       if(j<3){
+         // Horizontal shoulder span, slimmer waist and sloped clavicles.
+         const bust=point(i,d+lean*.54,y+height*.56,t+look*.58);
+         pipe(coat,seat,bust,.149,.183,5);
+         pipe(coat,bust,shoulder,.183,.221,5);
+         pipe(coat,shoulder,neck,.221,.096,5);
+         pipe(skin,neck,crown,.087,.135,6);
+         pipe(cap,crown,add(crown,[0,.097,0]),.144,.034,6);
+         if(visor)block(cap,d+lean-.195,y+height+.20,.189,.035,.234,t+look*1.26);
+         for(const handSide of [-1,1]){
+           const cheer=rand(0,1)<.163;
+           const elbow=point(i,d+lean-.145,y+height-(cheer?.042:.38),t+look+.255*handSide);
+           const hand=point(i,d+lean-(cheer?.19:.397),y+height+(cheer?.281:-.23),t+look+.175*handSide);
+           pipe(coat,point(i,d+lean,y+height-.153,t+look+.173*handSide),elbow,.081,.061,3);
+           pipe(skin,elbow,hand,.061,.042,3,true);
          }
+       }else{
+         pipe(coat,seat,shoulder,.16,.223,4);
+         pipe(coat,shoulder,neck,.223,.092,4);
+         pipe(skin,neck,crown,.082,.133,4);
+         pipe(cap,crown,add(crown,[0,.099,0]),.141,.012,4);
        }
      }
+   }
+   if(i%4===1){
+     block(home,11.56,10.89,.17,1.02,4.60);
+     for(let k=-2;k<=2;k++)beam(paint,point(i,11.42,10.5,k*.65-.31),point(i,11.42,11.21,k*.65+.27),.137);
    }
    for(const h of [1.81,2.16,2.45])block(steel,12.47,h,.046,.047,4.59);
    block(steel,12.47,1.21,.073,2.49,.073);
@@ -97,7 +127,7 @@ function paddock(ctx){
    for(let j=0;j<4;j++){
      const q=(n,y)=>point(i,d+sign*(.16+.084*sin(n*1.3)),y-.074*n,n*.66);
      const a=q(j,5.29),b=q(j,6.8),c=q(j+1,6.8),e=q(j+1,5.29);
-     const material=j===1?paint:accent;
+     const material=j===1?m('flag trim',paint.mat):m('race flags',accent.mat);
      face(material,a,b,c,e);face(material,e,c,b,a);
    }
  }
@@ -110,16 +140,25 @@ function gardens(ctx){
  if(pink){
    // Open-spoked observation wheel over the first left, with suspended cabins.
    const c=[34,54,284];
+   // These five submeshes share a pivot for a single cheap rotation.
+   // Round glass pods read the same at every angle and need no hinge rig.
+   const revolving=(n,g)=>ctx.world.part('wheel '+n,g.mat,c);
+   const rim=revolving('rim',accent),spokes=revolving('spokes',steel),white=revolving('paint',paint);
+   const cabins=revolving('cabins',accent),windows=revolving('windows',ctx.glass);
    for(const z of [-3,3]){
-     for(const r of [41,45])torus(r===45?accent:paint,add(c,[0,0,z]),Z,r,.57,80,6);
+     for(const r of [41,45])torus(r===45?rim:white,add(c,[0,0,z]),Z,r,.57,72,5);
      for(const side of [-1,1])beam(paint,[c[0]+side*26,0,c[2]+z],add(c,[0,0,z]),1.85);
-     for(let i=0;i<32;i++){
-       const a=tau*i/32,tip=add(c,[45*cos(a),45*sin(a),z]);
-       beam(steel,add(c,[0,0,z]),tip,.176);
+     for(let i=0;i<28;i++){
+       const a=tau*i/28,tip=add(c,[45*cos(a),45*sin(a),z]);
+       beam(spokes,add(c,[0,0,z]),tip,.176);
        if(z>0){
-         beam(paint,tip,add(tip,[0,0,-6]),.28);
-         box(i%2?red:accent,add(tip,[0,-2.23,-3]),[3.61,3.4,4.18]);
-         box(black,add(tip,[0,-1.78,-3]),[3.73,1.6,4.35]);
+         beam(white,tip,add(tip,[0,0,-6]),.28);
+         const at=d=>add(tip,[1.64*cos(a),1.64*sin(a),d-z]);
+         pipe(windows,at(-1.92),at(1.92),1.88,1.88,10,true);
+         for(const side of [-1,1]){
+           torus(cabins,at(side*1.93),Z,1.808,.25,10,4);
+           pipe(rim,at(side*1.93),at(side*2.08),.49,.42,6,true);
+         }
        }
      }
    }
@@ -205,9 +244,9 @@ function waterfront(ctx){
    plants.palm([x,.73,z],rand(7,13.6));
    for(let t of [-1.75,-.96,1.21,1.87])plants.tuft([x,.774,z+t],1.14,1.59);
  }
- for(let i=port?0:23;i<count-9;i+=4){
+ for(let i=port?0:23;i<count-9;i+=port?4:5){
    const b=point(i,rand(13,20),-.04);
-   if(clearance(b[0],b[2])<13)continue;
+   if(clearance(b[0],b[2])<13||ctx.reserved(b[0],b[2],2))continue;
    plants.palm(b,rand(8.3,17));
    for(let j=-3;j<=3;j++)plants.tuft(add(b,[rand(-1,1),0,j*.87]),rand(.91,1.83),2.25);
  }
@@ -216,54 +255,95 @@ function waterfront(ctx){
 function skyline(ctx){
  const {m,clearance,rand,steel,glow,red,neon,black,paint,glass,accent}=ctx;
  const lagoon=m('water',[.025,.086,.129,.108,.32,0,16]);
- const rose=m('magenta',[1,.033,.25,.32,.22,3.3,64]);
- const gold=m('office',[.96,.56,.217,.28,.13,1.78,64]);
+ const rose=m('magenta',[.765,.031,.188,.32,.22,1.18,64]);
+ const gold=m('office',[.842,.461,.173,.28,.13,.89,64]);
  // The western quay stays behind the outer barrier. Short cells keep the
  // water plane well-conditioned on phone depth buffers.
  for(let i=0;i<36;i++)for(let j=0;j<7;j++){
    const p=(a,b)=>[-11.4-52*(a+j),.005,-640+43*(b+i)];
    face(lagoon,p(0,0),p(1,0),p(1,1),p(0,1),Y);
  }
- for(let i=0;i<22;i++){
-   const x=-rand(27,115),z=-324+i*40;
+ for(let i=0;i<16;i++){
+   const x=-rand(27,115),z=-324+i*53;
    yacht(ctx,x,z,rand(20,31),rand(-.68,.68));
  }
- // A tapering horizon tower group frames the long starting straight.
+ // Window occupancy, roof shapes and facade lighting follow districts.
+ // Keep the promenade and podiums warm while the upper floors stay cool.
+ const blue=m('blue steel',[.029,.043,.095,.262,.56]);
+ const night=m('midnight',[.012,.024,.051,.26,.45]);
+ const concreteTrim=m('stone lintel',[.184,.178,.164,.46,.17]);
+ const occupied=m('interior glow',[.793,.543,.31,.407,.15,.44,64]);
+ const frosted=m('blue hour',[.114,.228,.471,.403,.088,.298,64]);
+ const window=(material,x,z,width,y,height,dir,side)=>{
+   const v=(a,b)=>[x+dir[0]*width*a,y+b*height,z+dir[2]*width*a];
+   face(material,v(-.5,0),v(.5,0),v(.5,1),v(-.5,1),[dir[2]*side,0,dir[0]*side]);
+ };
+ // Articulated stepped towers frame the opening. Let the bay breathe
+ // between them and break up the horizon with distinct crown silhouettes.
  for(let j=-5;j<=5;j++){
-   const x=j*33-31,z=604+rand(0,62),h=rand(52,129)+78/(1+Math.abs(j));
-   for(let k=0;k<4;k++){
-     const w=30-k*3;
-     box(glass,[x,h*(k+.5)/4,z],[w,h*.25,w]);
-     for(let y=2;y<h/4;y+=5)box(gold,[x,h*k/4+y,z-w/2],[w*.78,1.17,.23]);
-     box(j%3?neon:rose,[x,h*(k+1)/4,z],[w+.33,.42,w+.33]);
+   const x=j*38-31,z=604+rand(0,62),h=rand(57,129)+86/(1+Math.abs(j));
+   const trim=[gold,neon,rose][Math.abs(j)%3],steps=3+Math.abs(j)%3;
+   for(let k=0;k<steps;k++){
+     const w=31-k*4,offset=j%2?k*1.27:0;
+     box(k%2?night:blue,[x+offset,h*(k+.5)/steps,z],[w,h/steps,w]);
+     for(let y=1;y<h/steps-3;y+=4.64){
+       for(let a=-2;a<=2;a++)if(rand(0,1)<.57)
+         window(rand(0,1)>.38?occupied:frosted,x+offset+a*w*.17,z-w/2-.09,w*rand(.068,.146),h*k/steps+y,1.76,X,-1);
+     }
+     if(k===steps-1||k===0)box(trim,[x+offset,h*(k+1)/steps,z],[w+.38,.28,w+.38]);
    }
-   pipe(steel,[x,h,z],[x,h+18,z],.48,.18,6);
-   box(red,[x,h+18,z],[1.33,1.33,1.33]);
+   if(j%2===0){
+     pipe(steel,[x,h,z],[x,h+18,z],.48,.18,6);
+     box(red,[x,h+18,z],[1.06,1.06,1.06]);
+   }else{
+     for(const s of [-1,1])beam(trim,[x+5+s*6,h,z],[x+5,h+13,z],.82);
+   }
  }
  const used=[];
- for(let i=0;i<370;i++){
-   const x=rand(40,975),z=rand(-540,650),w=rand(19,46),h=rand(28,168);
-   if(clearance(x,z)<w*.77+29||used.some(([a,b,d])=>Math.abs(x-a)<(w+d)*.54&&Math.abs(z-b)<(w+d)*.54))continue;
+ for(let i=0;i<290;i++){
+   const x=rand(40,975),z=rand(-540,650),w=rand(19,46),h=rand(28,162);
+   const d=clearance(x,z);
+   if(d<w*.77+29||ctx.reserved(x,z,w*.75)||used.some(([a,b,d])=>Math.abs(x-a)<(w+d)*.54&&Math.abs(z-b)<(w+d)*.54))continue;
    used.push([x,z,w]);
-   const trim=[neon,rose,glow][i%3];
-   box(glass,[x,h/2,z],[w,h,w]);
-   box(black,[x,h+2,z],[w*.65,4,w*.68]);
-   box(trim,[x,h-1,z],[w+.5,.84,w+.5]);
-   for(const side of [-1,1]){
-     box(trim,[x+w*.49*side,h*.5,z-w*.5],[.51,h,.38]);
-     for(let y=7;y<h-4;y+=5){
-       const stripe=rand(0,1)<.4?gold:glow;
-       for(let j=-1;j<=1;j++)if(rand(0,1)<.41){
-         const u=j*w*.307;
-         const a=[x+u,y,z+side*(w/2+.08)],b=[x+side*(w/2+.08),y,z+u];
-         for(const [c,dir,n] of [[a,X,Z],[b,Z,X]]){
-           const p=(k,l)=>add(add(c,mul(dir,k*w*.112)),[0,l,0]);
-           face(stripe,p(-1,0),p(1,0),p(1,1.6),p(-1,1.6),mul(n,side));
-         }
+   const trim=z<0?gold:x>460?rose:neon;
+   const towers=i%4;
+   box(towers===0?glass:towers===2?blue:night,[x,h/2,z],[w,h,w]);
+   if(towers===0){
+     box(black,[x,h+2,z],[w*.65,4,w*.68]);
+     box(trim,[x,h-1,z],[w+.5,.46,w+.5]);
+   }else if(towers===1){
+     for(let b=0;b<3;b++)box(b===2?trim:glass,[x,h+2+b*4,z],[(.87-.195*b)*w,4,w*.71]);
+   }else if(towers===2){
+     pipe(steel,[x,h,z],[x,h+9,z],w*.36,w*.21,8,true);
+     pipe(trim,[x,h+9,z],[x,h+10,z],w*.22,w*.22,8,true);
+   }else{
+     beam(steel,[x+w*.43,h,z],[x+w*.43,h+11,z],.52);
+     box(red,[x+w*.43,h+11,z],[.96,.88,.96]);
+   }
+   if(d<103){
+     box(steel,[x,4.35,z],[w+.5,8.7,w+.5]);
+     box(night,[x,4.88,z],[w+1,5.8,w+1]);
+     box(i%3?gold:trim,[x,7.97,z],[w+1.6,.16,w+1.6]);
+     for(const side of [-1,1]){
+       for(const q of [-.42,-.21,0,.21,.42]){
+         box(concreteTrim,[x+w*q,3.84,z+side*(w/2+.5)],[.76,7.72,1]);
+         box(concreteTrim,[x+side*(w/2+.5),3.84,z+w*q],[1,7.72,.76]);
        }
      }
    }
-   box(red,[x,h+4,z],[1.05,1,1.05]);
+   const pattern=rand(.227,.534),rows=d>172?6.2:4.69;
+   for(const side of [-1,1]){
+     if(towers===0||towers===2)box(trim,[x+w*.48*side,h*.5,z-w*.5],[.31,h*.96,.326]);
+     for(let y=10;y<h-4;y+=rows){
+       const stripe=rand(0,1)<.53?occupied:frosted;
+       const size=towers%2?.131:.215;
+       for(let j=-1;j<=1;j++)if(rand(0,1)<pattern){
+         const u=j*w*.307,wid=w*size;
+         window(stripe,x+u,z+side*(w/2+.078),wid,y,1.68,X,side);
+         window(stripe,x+side*(w/2+.078),z+u,wid,y,1.68,Z,side);
+       }
+     }
+   }
  }
 }
 
@@ -271,10 +351,12 @@ function skyline(ctx){
 // matching grid of new glass towers. Leave clear sight lines at every apex.
 function freightYard(ctx){
  const {m,paint,accent,steel,black,glass,glow,rand,clearance,point,count}=ctx;
+ const verdigris=m('copper',[.092,.203,.159,.5,.472]),rust=m('rust',[.27,.076,.046,.75,.233]);
+ const blueGlass=m('river glass',[.032,.071,.126,.18,.54]);
  const plants=nursery(ctx),brick=m('brick',[.39,.119,.057,.75]),cream=m('sandstone',[.72,.58,.42,.83]);
  for(let a=-4;a<=13;a++)for(let b=-7;b<=11;b++){
    const x=a*36+17,z=b*36+13,d=clearance(x,z);
-   if(d<34||Math.hypot(x,z)<69||rand(0,1)<.17)continue;
+   if(d<35||Math.hypot(x,z)<69||ctx.reserved(x,z,17.3)||rand(0,1)<.17)continue;
    const floors=Math.floor(rand(2,d>100?18:7)),h=floors*3.55;
    const wall=floors<6?(a%2?brick:cream):glass;
    box(wall,[x,h/2,z],[24,h,25]);
@@ -290,12 +372,54 @@ function freightYard(ctx){
      box(cream,[x+j*4.31,h/2,z+side*12.68],[.42,h,.44]);
      box(cream,[x+side*12.21,h/2,z+j*4.31],[.44,h,.42]);
    }
+   if(floors<6&&d<106){
+     // Raised lintels, repainted shutters, inset panes and copper downpipes.
+     const shutter=(a+b)%3===0?accent:(a+b)%2?verdigris:rust;
+     for(const side of [-1,1]){
+       for(const offset of [-7.21,0,7.21]){
+         box(shutter,[x+offset,1.77,z+side*12.83],[5.81,3.51,.37]);
+         box(shutter,[x+side*12.45,1.77,z+offset],[.44,3.51,5.81]);
+         box(steel,[x+offset,3.65,z+side*13.25],[6.16,.24,1.55]);
+         box(steel,[x+side*12.86,3.65,z+offset],[1.41,.24,6.06]);
+         for(let j=0;j<7;j++){
+           const y=j*.41+.42;
+           face(black,[x+offset-2.8,y,z+side*13.055],[x+offset+2.8,y,z+side*13.055],
+              [x+offset+2.8,y+.055,z+side*13.055],[x+offset-2.8,y+.055,z+side*13.055],[0,0,side]);
+           face(black,[x+side*12.72,y,z+offset-2.8],[x+side*12.72,y,z+offset+2.8],
+              [x+side*12.72,y+.055,z+offset+2.8],[x+side*12.72,y+.055,z+offset-2.8],[side,0,0]);
+         }
+       }
+       for(let k=0;k<2;k++)pipe(verdigris,[x+side*11.64,0,z+(k?1:-1)*12.79],
+          [x+side*11.64,h+.27,z+(k?1:-1)*12.79],.141,.141,5);
+       box(cream,[x,h-.81,z+side*12.65],[23.05,.52,.467]);
+       for(let k=-2;k<=2;k++){
+         box(black,[x+k*4.23,h-2.03,z+side*12.70],[.116,1.643,.186]);
+       }
+       if(a%2===0){
+         box(black,[x,h-2.11,z+side*12.91],[6.73,2.08,.295]);
+         stencil(cream,Math.abs(a+3*b)+10,(u,v)=>[x+u*side,h-2.11+v,z+side*13.132],1.14,[0,0,side]);
+         for(let k=0;k<3;k++)beam(accent,[x+side*(1.33+k*.481),h-2.73,z+side*13.14],
+            [x+side*(1.67+k*.481),h-1.51,z+side*13.14],.237);
+       }
+     }
+   }else if(floors>=6){
+     const height=floors%4*4.7+3;
+     box(blueGlass,[x,h+height/2,z],[19,height,21]);
+     box(floors%2?cream:steel,[x,h+height,z],[19.43,.42,21.57]);
+     if(floors%3===0)for(const s of [-1,1])beam(steel,[x+s*8,h+height,z],[x+s*8,h+height+13,z],.44);
+     if(d<148)for(const s of [-1,1]){
+       box(steel,[x-8,h*.5,z+s*12.55],[.732,h,1.17]);
+       box(steel,[x+8,h*.5,z+s*12.55],[.732,h,1.17]);
+       box(black,[x,4.1,z+s*12.82],[20,8.2,.84]);
+       for(let k=-4;k<=4;k++)box(cream,[x+k*2.31,4.13,z+s*13.34],[.42,8.26,.72]);
+     }
+   }
    box(steel,[x+4,h+1.6,z],[8,3.2,7]);
    if(h>24)box(glow,[x,h+3,z],[.49,.59,.49]);
  }
  for(let i=24;i<count-18;i+=4){
    const p=point(i,i%8?15:-15);
-   if(clearance(p[0],p[2])<13)continue;
+   if(clearance(p[0],p[2])<13||ctx.reserved(p[0],p[2],2))continue;
    box(black,[p[0],.36,p[2]],[2.6,.72,2.6]);
    plants.palm(p,rand(5.8,10.2));
  }
@@ -313,6 +437,8 @@ function freightYard(ctx){
 }
 
 export function buildVenue(ctx){
+ districts(ctx);
+ if(ctx.name==='mesa')return;
  if(ctx.name!=='harbour')paddock(ctx);
  if(ctx.name==='quay'){freightYard(ctx);return}
  if(ctx.name==='marina'){skyline(ctx);waterfront(ctx);return}

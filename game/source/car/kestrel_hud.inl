@@ -1,7 +1,19 @@
 // Lightweight presentation for the single occupied Kestrel. F3 keeps the full diagnostics.
 static bool hidden = false;
-if (Input::GetKeyDownUnblocked(KeyCode::F6)) hidden = !hidden;
-if (hidden && !kestrel::session.open) return;
+auto& garage=kestrel::session;
+if(!garage.settings){
+    if(Input::GetKeyDownUnblocked(KeyCode::Z))garage.stable=!garage.stable;
+    if(garage.open){
+        if(Input::GetKeyDownUnblocked(KeyCode::Q))garage.next_view();
+        if(Input::GetKeyDownUnblocked(KeyCode::L))garage.reference();
+        if(Input::GetKeyDownUnblocked(KeyCode::F6))garage.clean=!garage.clean;
+        else if(garage.clean && ImGui::IsMouseClicked(ImGuiMouseButton_Left))garage.clean=false;
+    }else{
+        if(Input::GetKeyDownUnblocked(KeyCode::Q))garage.high=!garage.high;
+        if(Input::GetKeyDownUnblocked(KeyCode::F6))hidden=!hidden;
+    }
+}
+if(garage.open ? garage.clean && !garage.settings : hidden)return;
 auto* canvas = ImGui::GetForegroundDrawList();
 ImFont* font = ImGui::GetFont();
 const float s = std::min(region_width / 1280.f, region_height / 720.f);
@@ -22,12 +34,16 @@ const auto slash = [&](float x, float y, float w, float h, ImU32 ink)
     canvas->AddQuadFilled(pt(x,y+h),pt(x+.32f*h,y),pt(x+.32f*h+w,y),pt(x+w,y+h),ink);
 };
 char text[160];
-auto& garage=kestrel::session;
+if(!garage.open){
+    // Keep the lap time readable over pale skies and the grandstand canopy.
+    canvas->AddRectFilledMultiColor(pt(0,0),pt(384,115),dark,clear,clear,IM_COL32(7,12,22,164));
+    canvas->AddRectFilledMultiColor(pt(0,115),pt(384,170),IM_COL32(7,12,22,164),clear,clear,clear);
+    canvas->AddRectFilledMultiColor(pt(W-252,0),pt(W,66),clear,dark,clear,clear);
+}
 #include "kestrel_menu.inl"
 const bool quality = ConsoleRegistry::Get().GetAs<float>("r.resolution_scale") >= .99f;
 snprintf(text,sizeof(text),"F5   %s     %.0f FPS",quality ? "Quality" : "Performance",ImGui::GetIO().Framerate);
 label(W-118,25,15,dim,text,true);
-canvas->AddRectFilledMultiColor(pt(0,0),pt(374,113),dark,clear,clear,IM_COL32(7,12,22,0));
 slash(28,25,6,18,orange);
 slash(37,25,6,18,milk);
 label(58,23,20,milk,kestrel::models[garage.mounted].name);
@@ -66,12 +82,13 @@ for (int i=0;i<4;i++) if (g.damage.punctured[i])
 if (speed_kmh<3.f)
 {
     canvas->AddRectFilledMultiColor(pt(0,H-78),pt(764,H),clear,clear,clear,dark);
-    label(28,H-43,15,milk,garage.track ? "WASD   Drive     Space + turn   Drift     F2   Garage     V   View     R   Reset     F8   Telemetry" :
-        "WASD   Drive     Space + turn   Drift     F2   Garage     G   Mode     V   View     R   Reset     F8   Telemetry");
+    label(28,H-43,15,milk,garage.track ? "WASD   Drive     Space + turn   Drift     F2   Garage     V   View     Q   Height     R   Reset     F8   Telemetry" :
+        "WASD   Drive     Space + turn   Drift     F2   Garage     G   Mode     V   View     Q   Height     R   Reset     F8   Telemetry");
 }
 const float cx=W-126, cy=H-108;
 const float rpmFrac=std::clamp(engine_rpm/redline_rpm,0.f,1.f);
-canvas->AddCircleFilled(pt(cx,cy),86*s,IM_COL32(5,10,19,148),96);
+canvas->AddCircleFilled(pt(cx,cy),86*s,IM_COL32(5,10,19,137),96);
+canvas->AddCircle(pt(cx,cy),90*s,IM_COL32(201,222,248,67),96,1.25f*s);
 for (int i=0;i<60;++i)
 {
     auto radial=[&](float t,float r)
@@ -86,7 +103,7 @@ for (int i=0;i<60;++i)
 }
 snprintf(text,sizeof(text),"%.0f",speed_kmh);
 label(cx,cy-45,57,milk,text,true);
-label(cx,cy+14,13,dim,"KM/H",true);
+label(cx,cy+14,13,dim,"K M / H",true);
 slash(cx-24,cy+39,40,28,is_shifting?yellow:orange);
 label(cx,cy+41,21,milk,gear_str,true);
 if(Input::GetKeyDownUnblocked(KeyCode::F8)){
