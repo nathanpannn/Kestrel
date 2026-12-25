@@ -69,13 +69,15 @@ try{
       if(!result.ok)throw Error(result.error);
       await wait(ms);
     };
-    const readyDrive=async()=>{
+    const readyDrive=async(course)=>{
       await wait(1200);
       for(let n=0;n<80;n++){
         const s=await call('engine_status');
         if(s.ready && s.mode==='playing' && !s.shaders_compiling && !s.pipelines_compiling){
           await wait(1800);
-          console.log('loaded',s.world,JSON.stringify((await call('vehicle_get'))).slice(0,310));
+          const file=course==='alpine'?'kestrel.world':'kestrel_'+course+'.world';
+          if(path.basename(s.world_path)!==file)throw Error('Expected '+file+', loaded '+s.world_path);
+          console.log('loaded',file,JSON.stringify((await call('vehicle_get'))).slice(0,310));
           return;
         }
         await wait(700);
@@ -83,15 +85,16 @@ try{
       throw Error('Course load timeout');
     };
     const tour=process.argv.includes('--tour');
-    const lineup=[['meridian','mesa'],['vela','harbour'],['kestrel','verde'],
-                  ['meridian','sakura'],['vela','marina'],['kestrel','alpine']];
+    const lineup=[['meridian','mesa'],['vela','harbour'],['swift','verde'],
+                  ['kestrel','sakura'],['meridian','marina'],['vela','quay'],
+                  ['swift','cape'],['kestrel','ember'],['meridian','alpine']];
     for(const [name,course] of tour ? lineup : lineup.slice(0,3)){
       if(tour)await press('S');
       await press('D',1800);
       await capture(tour ? name+'_'+course : name);
       if(!tour)continue;
       await press('Enter');
-      await readyDrive();
+      await readyDrive(course);
       await press('W',800);
       const v=await call('vehicle_get');
       if(!v.ok || v.speed_kmh<.3)throw Error('Unable to move on '+course);

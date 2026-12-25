@@ -2,7 +2,7 @@ param([switch]$Offline)
 $ErrorActionPreference='Stop'
 Push-Location (Resolve-Path "$PSScriptRoot\..")
 try {
-    $meshes = 'alpine','mesa','harbour','verde','sakura','marina','berlinetta','meridian','vela','forged','touring'
+    $meshes = 'alpine','mesa','harbour','verde','sakura','marina','quay','cape','ember','berlinetta','meridian','vela','swift','forged','forged_gt','forged_r','forged_s','touring'
     $missing = $meshes | Where-Object { !(Test-Path -LiteralPath "resources/kestrel/meshes/$_.ksm") }
     if ($missing -or !(Test-Path -LiteralPath 'resources/kestrel/meshes/foliage.rgba')) {
         & node proving_ground/build_world.mjs

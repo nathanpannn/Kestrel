@@ -1,4 +1,4 @@
-# Kestrel Motorsport circuit guide · v1.4.0
+# Kestrel Motorsport circuit guide · v1.5.0
 
 Each lap has four stretches of distinctive scenery. Use the gaps between them to pick out the next landmark. The ranges below are metres along the centreline from the start of the route. They mark scenery placement, so you may see tall landmarks well before you reach them.
 
@@ -11,6 +11,8 @@ Each lap has four stretches of distinctive scenery. Use the gaps between them to
 | **Sakura GP** · 3,703 m | Observation wheel 174–365 | Cedar grove 892–1,170 | Lantern walk 1,775–2,075 | East garden 2,840–3,110 |
 | **Marina Lights** · 4,036 m | Gold promenade 260–496 | Blue galleries 1,081–1,417 | Orchid plaza 2,014–2,283 | Yacht club 3,040–3,302 |
 | **Old Quay** · 2,021 m | Customs house 126–294 | Foundry yard 502–684 | Switching station 1,090–1,290 | Signal box 1,510–1,740 |
+| **Cape Sol** · 3,409 m | Beacon point 152–365 | Upper terrace 935–1,110 | Aqueduct road 1,895–2,290 | Sailing club 2,900–3,190 |
+| **Ember Pass** · 3,420 m | Timber crossing 264–475 | Railway cut 818–1,080 | Maple bend 2,045–2,300 | Fire lookout 2,820–3,175 |
 
 ## What to look for
 
@@ -21,6 +23,8 @@ Each lap has four stretches of distinctive scenery. Use the gaps between them to
 - **Sakura GP** puts the observation wheel above the first left. Dark evergreens break up the pink cherry canopies before the paired lanterns.
 - **Marina Lights** changes from gold to blue to orchid along the waterfront. Warm podium lights sit below cooler tower windows and stepped roofs.
 - **Old Quay** pairs brick freight sheds and copper downpipes with glass towers. Shuttered loading bays mark the old exchange.
+- **Cape Sol** starts on the seafront. Look for the striped lighthouse, a terraced village, sails and the stone aqueduct.
+- **Ember Pass** takes you through a covered timber bridge at 130 m. A logging train crosses above the northern straight. Maples and firs line the return to the pits.
 
 ## Motion and performance
 
@@ -41,7 +45,7 @@ node proving_ground/check_track.mjs
 node proving_ground/check_venues.mjs
 ```
 
-The venue check reads all seven baked meshes, validates district groups and wheel pivots, and checks vertex clearance near the road. The separate track check verifies collision barriers. Course meshes in this release range from 203,183 to 377,646 triangles before culling, below the 400,000 triangle limit per course.
+The venue check reads all nine baked meshes, validates district groups and wheel pivots, and checks vertex clearance near the road. The separate track check verifies collision barriers. Course meshes in this release range from 203,183 to 377,646 triangles before culling, below the 400,000 triangle limit per course.
 
 From the repository root, refresh and check the assets shared by the web game and Android package.
 

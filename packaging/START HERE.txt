@@ -1,4 +1,4 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.4.0
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.5.0
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.
@@ -31,7 +31,7 @@ Z                        Toggle stable camera movement
 F6                       Hide controls for a clean view, press again to exit
 
 Arcade helps with corner speed. Simulation leaves braking to you.
-Set a best lap for a ghost. In Cup mode beat each of the seven circuit
+Set a best lap for a ghost. In Cup mode beat each of the nine circuit
 targets with the same car. Your settings, lap times and ghosts stay in
 the game folder. Keep kestrel-active.txt and both generations of the
 kestrel-progress and kestrel-ghost text files

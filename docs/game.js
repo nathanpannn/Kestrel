@@ -1,8 +1,8 @@
-import {calibrate} from './pad.js?v=1.4.0';
-import {nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,replay,hasReplay,target} from './session.js?v=1.4.0';
-import {enableAudio,feedback} from './feedback.js?v=1.4.0';
-import {editControls,closeControls,restoreControls} from './controls.js?v=1.4.0';
-import {cars,bakeRoute,reset,step,shift} from './drive.js?v=1.4.0';
+import {calibrate} from './pad.js?v=1.5.0';
+import {nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,replay,hasReplay,target} from './session.js?v=1.5.0';
+import {enableAudio,feedback} from './feedback.js?v=1.5.0';
+import {editControls,closeControls,restoreControls} from './controls.js?v=1.5.0';
+import {cars,bakeRoute,reset,step,shift} from './drive.js?v=1.5.0';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -11,7 +11,9 @@ const tracks=[
  {id:'verde',name:'Corsa Verde',type:'Parkland'},
  {id:'sakura',name:'Sakura GP',type:'Hills'},
  {id:'marina',name:'Marina Lights',type:'Night race'},
- {id:'quay',name:'Old Quay',type:'Street'}
+ {id:'quay',name:'Old Quay',type:'Street'},
+ {id:'cape',name:'Cape Sol',type:'Coastal GP'},
+ {id:'ember',name:'Ember Pass',type:'Forest'}
 ];
 let render,model=0,course=0,mode='garage',ready=false,quality=0,camera=0;
 let frameCount=0,frameSeconds=0,hudAge=0;
@@ -596,7 +598,7 @@ $('wide').onclick=async()=>{
 orientation();
 async function init(){
  loading('STARTING GRAPHICS');
- render=await import('./render.js?v=1.4.0');
+ render=await import('./render.js?v=1.5.0');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  render.setThermal(window.kestrelThermalStatus??-1);
  motion(saved('kestrel-stable')==='true');
@@ -606,13 +608,13 @@ async function init(){
  $('quality').disabled=false;
  loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.4.0')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.5.0')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
    const button=t.button=document.createElement('button');
    button.className='track';
-   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.4.0")');
+   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.5.0")');
    button.innerHTML='<svg viewBox="0 0 140 122">'+t.map+'</svg><div><b>'+t.name+
     '</b><small><span class="type">'+t.type+' · </span>'+(t.length/1000).toFixed(2)+' km</small></div>';
    button.onclick=()=>choose(model,i);

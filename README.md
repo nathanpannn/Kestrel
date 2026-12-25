@@ -1,24 +1,31 @@
 # Kestrel Motorsport
 
-Drive four original cars across seven circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the Swift 1.6.
+Drive four original cars across nine circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the Swift 1.6.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.4.0/Kestrel-v1.4.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.4.0/Kestrel-v1.4.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.5.0/Kestrel-v1.5.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.5.0/Kestrel-v1.5.0-Windows-x64.zip)**
 
-![Kestrel garage with the orange coupe and circuit selector](screenshots/start.png)
+![Kestrel garage with the orange coupe and circuit selector](screenshots/v150/garage.jpg)
 
-## Inside v1.4.0
+## Inside v1.5.0
 
-The [v1.4.0 comparison views](screenshots/v140/README.md) show how the road repair patches now cover their full footprint. The four cars have revised front corners, and all seven venues have new roadside details. Look for crane silhouettes at Port Azure, wet concrete and tyre fenders at the breakwater, and exposed rock between snow shelves on Alpine Ring.
+Two new Cup events bring the calendar to nine circuits. **Cape Sol** starts beside a lighthouse and opens into a fast right turn. **Ember Pass** sends you through a red timber bridge into a tight left. Choose either circuit in the last two slots of the garage.
+
+| Circuit | Distance | Cup target | Swift 1.6 target |
+| --- | ---: | ---: | ---: |
+| [Cape Sol](#cape-sol--341-km) | 3,409 m | 2:10 | 2:21 |
+| [Ember Pass](#ember-pass--342-km) | 3,420 m | 2:25 | 2:37 |
+
+Existing records, ghosts and medals stay with their original circuits. If you completed the previous seven events with one car, pick that car and continue the Cup at Cape Sol.
 
 A scored lap needs two ordered sector gates and a forward finish under the same rules. A reset, wrong-way shortcut or assist change ends eligibility. Crash tests and replay cannot award medals. Previous unclassified times appear as legacy records. A missing ghost can be replaced by setting a new best. **Session only** means progress has not reached local storage.
 
-Finish a Cup lap to see the gap to target and your next event. On Windows, use **R** to retry, **Enter** for the suggested event or **F2** for the garage. After all seven wins, the suggestion is the circuit with the smallest percentage margin. On web and Android use the result buttons. The garage remembers your last selection.
+Finish a Cup lap to see the gap to target and your next event. On Windows, use **R** to retry, **Enter** for the suggested event or **F2** for the garage. After all nine wins, the suggestion is the circuit with the smallest percentage margin. On web and Android use the result buttons. The garage remembers your last selection.
 
 For controller calibration and high-contrast timing, press **C** inside Windows Setup or open **Car & controls** on web and Android. A standard gamepad uses the left stick, right trigger for gas, left trigger for braking and the east button for the handbrake. Keyboard steering has its own setting. Disconnecting a controller pauses the drive.
 
 ## Studio and circuit guide
 
-Take a lap past Sakura's lantern walk or race from the gold promenade to the yacht club under Marina's floodlights. The [circuit guide](VISUALS.md) maps 28 stretches of trackside scenery. The [v1.3.0 comparison gallery](screenshots/v130/README.md) includes matched drives, Windows and mobile views, performance measurements and lighting tests.
+Take a lap past Sakura's lantern walk or race from the gold promenade to the yacht club under Marina's floodlights. The [circuit guide](VISUALS.md) maps 36 stretches of trackside scenery. The [v1.3.0 comparison gallery](screenshots/v130/README.md) includes matched drives, Windows and mobile views, performance measurements and lighting tests.
 
 The garage now has a separate studio with a satin floor and soft lighting. Try the new rims, look for the individual car numbers and compare the finishes under the same lights. Press **Q** for another angle, **L** to show reference materials and **F6** for an unobstructed view. Use **Z** for a steadier camera.
 
@@ -36,7 +43,7 @@ Open **Setup** in the garage to change handling, automatic or manual gears, ABS,
 
 | Feature | Windows | Web and Android |
 | --- | --- | --- |
-| Free drive and Cup | Beat a lap target on all seven circuits with one car. | Same seven events and targets. In Setup, open Sessions to choose your next event. |
+| Free drive and Cup | Beat a lap target on all nine circuits with one car. | Same nine events and targets. In Setup, open Sessions to choose your next event. |
 | Time trial | Alpine Ring has a gated sprint. Other circuits show a lap target. | Timed laps on all circuits. |
 | Crash test | Alpine Ring has an impact wall and simulated vehicle damage. | Alpine Ring shows impact speed and kinetic energy, then waits for a reset. |
 | Ghost and replays | Set a best lap to race a ghost. F4 controls Drive Replay recording. | Your last drive is recorded automatically. Return to the garage, then open Setup → Sessions → Replay. Reuse prior setups from the last 32 sessions per car and circuit. |
@@ -50,7 +57,7 @@ Records stay on the current device and installation. If local storage is blocked
 
 ## Windows
 
-Download **Kestrel-v1.4.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.5.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -76,9 +83,9 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.4.0/Kestrel-v1.4.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.5.0/Kestrel-v1.5.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
-All four cars and seven circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
+All four cars and nine circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
 ## Phone and web
 
@@ -105,7 +112,7 @@ The browser edition uses the same vehicle meshes and circuit layouts, compressed
 
 ## Choose a circuit
 
-The same seven layouts and shared scenery are included on all platforms. Distance markers use the length of the track centreline.
+The same nine layouts and shared scenery are included on all platforms. Distance markers use the length of the track centreline.
 
 ### Alpine Ring · 2.51 km
 
@@ -148,6 +155,18 @@ Race between the floodlit stands and the yachts on the palm-lined waterfront. Th
 Brake for the right turn beyond the freight exchange walkway, then link tight corners between brick warehouses, palm planters and glass towers.
 
 ![Swift 1.6 at Old Quay](screenshots/v130/win-quay.jpg)
+
+### Cape Sol · 3.41 km
+
+Accelerate past the striped lighthouse, then brake on the straight before the long right into the village. Leave room on the exit to set up the next sweeper. Look for the aqueduct halfway around the lap.
+
+![Cape Sol with the lighthouse and sailing boats to the left of the start straight](screenshots/v150/cape.jpg)
+
+### Ember Pass · 3.42 km
+
+Brake before the far end of the red covered bridge. Stay right to open up the first left, then use a short burst of throttle between the switchbacks. The railway trestle marks the approach to the first sector gate.
+
+![Ember Pass with the red timber bridge ahead and maples beside the road](screenshots/v150/ember.jpg)
 
 ## Matched releases
 

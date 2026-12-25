@@ -4,6 +4,16 @@ import {X,Y,Z,add,mul,lerp,obox,beam,face,pipe,cos,sin,tau} from './geometry.mjs
 // the following corner can be recognised by its silhouette before the apex.
 // [entrance, end, bank, district, feature, highlight in linear RGB]
 export const zones={
+ cape:[
+  [152,365,1,'Beacon point','hut',[.035,.504,.488]],
+  [935,1110,-1,'Upper terrace','tower',[.723,.252,.129]],
+  [1895,2290,1,'Aqueduct road','rescue',[.096,.462,.612]],
+  [2900,3190,-1,'Sailing club','beacon',[.074,.498,.483]]],
+ ember:[
+  [264,475,-1,'Timber crossing','hut',[.625,.095,.034]],
+  [818,1080,1,'Railway cut','rescue',[.856,.325,.063]],
+  [2045,2300,-1,'Maple bend','hut',[.406,.203,.097]],
+  [2820,3175,1,'Fire lookout','tower',[.86,.237,.036]]],
  alpine:[
   [208,412,-1,'Cable station','rescue',[.77,.093,.033]],
   [757,1036,-1,'Cold proving lane','ice',[.09,.47,.74]],

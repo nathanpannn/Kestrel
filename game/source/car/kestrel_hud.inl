@@ -60,7 +60,7 @@ label(W-118,25,15,dim,text,true);
 slash(28,25,6,18,orange);
 slash(37,25,6,18,milk);
 label(58,23,20,milk,kestrel::models[garage.mounted].name);
-label(192,25,17,dim,garage.track ? kestrel::courses[garage.track].name : car::ground::mode_names[int(g.mode)]);
+label(192,25,17,dim,(garage.track || garage.event==3) ? kestrel::courses[garage.track].name : car::ground::mode_names[int(g.mode)]);
 snprintf(text,sizeof(text),"%s    /    %s    /    %.1f L",car::ground::weather_names[int(g.weather.target)],
     wheel.patch.type==car::ground::Surface::asphalt && wheel.patch.wet>.15f ? "Wet" : car::ground::surface_names[int(wheel.patch.type)],g.fuel);
 label(28,54,15,dim,text);

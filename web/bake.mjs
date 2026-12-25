@@ -49,7 +49,7 @@ const decals=fs.readFileSync(path.join(base,'resources/kestrel/meshes/decals.rgb
 if(decals.length!==4194304)throw Error('Invalid decal atlas');
 fs.writeFileSync(out+'decals.bin',gzipSync(decals));
 const models=['berlinetta','meridian','vela','swift','forged','forged_gt','forged_r','forged_s','touring'];
-const tracks=['mesa','harbour','alpine','verde','sakura','marina','quay'];
+const tracks=['mesa','harbour','alpine','verde','sakura','marina','quay','cape','ember'];
 for(const id of [...models,...tracks]){
  const landscape=tracks.includes(id), bins=new Map(),batches=[];
  const raw=fs.readFileSync(path.join(base,'resources/kestrel/meshes/'+id+'.ksm'));
@@ -68,7 +68,7 @@ for(const id of [...models,...tracks]){
      (name==='race flags'||name==='flag trim')?'flags':
      name==='brick'||name==='shoulder'||name==='kerb'?name:name==='plinth'?'concrete':
      name==='white line'?'lane':name==='tyre bloom'?'rubber':style&512?'canopy':name.startsWith('spruce')||name.startsWith('bark')?'trees':name.startsWith('juniper')||name==='wild grass'?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
-   const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura'].includes(id));
+   const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura','cape','ember'].includes(id));
    const keyBase=(far?'far:':'')+kind+':';
    const tiled=landscape&&!['road','water','skywheel','flags','decals','lane','kerb','shoulder','rubber'].includes(kind);
    const info=[kind,moving||pivoted?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving||kind==='decals'?style:0,far?1:0];

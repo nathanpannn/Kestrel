@@ -35,7 +35,7 @@ present(b,20,10);
 assert.equal(b.level,5);
 console.log('Frame pacing, recovery, pause and quality bounds passed.');
 
-for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','berlinetta','meridian','vela','swift','forged','forged_gt','forged_r','forged_s','touring']){
+for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','cape','ember','berlinetta','meridian','vela','swift','forged','forged_gt','forged_r','forged_s','touring']){
   const data=gunzipSync(readFileSync(new URL('../docs/assets/'+model+'.bin',import.meta.url)));
   const end=data.readUInt32LE(0)+4;
   const groups=JSON.parse(data.toString('utf8',4,end));
@@ -50,7 +50,7 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
     total+=ni/3;low+=(lod||ni)/3;
   }
   assert.equal(cursor,data.length);
-  if(['harbour','mesa','verde','sakura','marina','quay'].includes(model)){
+  if(['harbour','mesa','verde','sakura','marina','quay','cape','ember'].includes(model)){
     assert(groups.some(g=>g[0]==='canopy'),model+' has no detailed foliage');
   }
   if(['berlinetta','vela','swift','meridian'].includes(model)){
@@ -59,7 +59,7 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
     assert(groups.some(g=>g[0]==='livery'),'missing number panel');
   }
   if(model.startsWith('forged'))assert(total<14000,model+' wheel budget');
-  if(['alpine','mesa','harbour','verde','sakura','marina','quay'].includes(model))assert(total<400000,'course geometry budget');
+  if(['alpine','mesa','harbour','verde','sakura','marina','quay','cape','ember'].includes(model))assert(total<400000,'course geometry budget');
   console.log(model,total,'triangles, reduced index set',low);
 }
 

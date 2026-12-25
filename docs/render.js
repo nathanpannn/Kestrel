@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget,renderProfile} from './budget.js?v=1.4.0';
+import {FrameBudget,renderProfile} from './budget.js?v=1.5.0';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -43,6 +43,8 @@ const sky=new T.Mesh(new T.SphereGeometry(2300,36,24),skyMat);sky.renderOrder=10
 // Upper sky, horizon, key, fog, extinction, sun and fill, direction,
 // sky and ground bounce, exposure. Values are calibrated against the studio.
 const lighting={
+ cape:[0x207cba,0xffefd7,0xffefcb,0x9bd4df,.00147,3.35,1.92,-.58,.75,-.42,0xe0f3ff,0xd0bf94,1.04],
+ ember:[0x5c78a0,0xffcb91,0xffc183,0xd5a586,.00179,3.28,1.88,.76,.39,-.72,0xfff2de,0xb18063,1.084],
  quay:[0x5276a7,0xffdebd,0xffe5c3,0xd0ccbc,.0023,3.12,1.82,-.68,.48,-.63,0xe6efff,0xb29e8e,1.065],
  mesa:[0x537fc5,0xffdfba,0xffdfb1,0xe5b896,.00192,3.43,1.88,.55,.62,-.87,0xeaf4ff,0xd5a688,1.035],
  alpine:[0x366caa,0xffead3,0xffe2b4,0xb4cde0,.00186,3.41,1.88,.58,.42,-.89,0xe4f0ff,0xada7a4,1.067],
@@ -65,6 +67,8 @@ function light(id){
 // Sparse art-directed bounce probes. Interpolate the local sky opening and
 // reflected light colour around the lap, keeping the costly cubemap static.
 const bounceZones={
+ cape:[[1.09,0x9bdfed],[.93,0xffeacc],[.84,0xffc798],[1.05,0x9cd5df]],
+ ember:[[.74,0xce8959],[.94,0xf2a54e],[.78,0xa87d5d],[1,0xffbc71]],
  alpine:[[.93,0xb6cae1],[1.06,0xeffaff],[.92,0xbce2ff],[.77,0x8eaba4]],
  mesa:[[.91,0xfec7a1],[.78,0xffb283],[1.08,0xffefcb],[.86,0xffbe91]],
  harbour:[[.81,0xffaa81],[1.18,0xffdad2],[.87,0xffc38a],[1.12,0xb8ddff]],
@@ -103,7 +107,7 @@ const [grain,normals]=noiseMaps();
 // The atlas is shared across all venues and loaded only when needed.
 let foliage,loading;
 async function canopyTexture(){
- const res=await fetch('./assets/foliage.bin?v=1.4.0');
+ const res=await fetch('./assets/foliage.bin?v=1.5.0');
  if(!res.ok)throw Error('Missing foliage');
  const data=await inflate(res);
  if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
@@ -119,7 +123,7 @@ async function canopyTexture(){
 }
 let decals,decalLoad;
 async function markings(){
- const res=await fetch('./assets/decals.bin?v=1.4.0');
+ const res=await fetch('./assets/decals.bin?v=1.5.0');
  if(!res.ok)throw Error('Missing decal atlas');
  const rgba=new Uint8Array(await inflate(res));
  if(rgba.length!==4194304)throw Error('Incomplete decal atlas');
@@ -253,7 +257,7 @@ async function inflate(res){
  return buf;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=1.4.0');
+ const res=await fetch('./assets/'+id+'.bin?v=1.5.0');
  if(!res.ok)throw Error('Missing '+id);
  const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);
@@ -872,7 +876,7 @@ function cull(x,z){
    const d2=(c.x+mesh.position.x-x)**2+(c.z+mesh.position.z+z)**2;
    const {far,kind,caster,lod}=mesh.userData;
    const limit=(kind==='trees'||kind==='canopy')?treeRange:kind==='brush'?brushRange:range;
-   const skyline=(stage.id==='marina'||stage.id==='harbour'||stage.id==='quay')&&c.y+r>49;
+   const skyline=(stage.id==='marina'||stage.id==='harbour'||stage.id==='quay'||stage.id==='cape'||stage.id==='ember')&&c.y+r>49;
    const limitDist=skyline?Math.max(limit,540-load*42):limit;
    // Leave a short dead band on every threshold to keep detail from
    // flickering while the camera steers around the edge of a tile.

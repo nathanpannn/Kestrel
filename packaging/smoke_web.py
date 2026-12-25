@@ -43,7 +43,8 @@ with ZipFile(Path(sys.argv[1])) as archive, sync_playwright() as pw:
             page.wait_for_selector('#go:enabled')
             page.click('#next')
             page.wait_for_selector('#go:enabled')
-            for i in range(7):
+            assert page.locator('.track').count() == 9
+            for i in range(9):
                 page.locator('.track').nth(i).click()
                 page.wait_for_selector('#go:enabled')
                 page.click('#go')
@@ -59,7 +60,7 @@ with ZipFile(Path(sys.argv[1])) as archive, sync_playwright() as pw:
             page.reload()
             page.wait_for_selector('#go:enabled')
             assert 'Meridian' in page.inner_text('#name')
-            assert 'Old Quay' in page.inner_text('.track.selected')
+            assert 'Ember Pass' in page.inner_text('.track.selected')
             page.click('#tune')
             page.click('[data-tab=style]')
             page.click('#contrast')

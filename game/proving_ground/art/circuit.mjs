@@ -1,9 +1,13 @@
+import {cape} from './cape.mjs';
+import {ember} from './ember.mjs';
 import {districts,stencil} from './corridor.mjs';
 import {parkland,nursery} from './plants.mjs';
 import {X,Y,Z,add,sub,mul,lerp,face,pipe,box,beam,obox,ellipsoid,torus,cos,sin,tau,PI} from './geometry.mjs';
 import {ridges,alpinePark} from './alpine.mjs';
 
 export const venues={
+ cape:{title:'Cape Sol',seed:37711,color:[.014,.512,.488]},
+ ember:{title:'Ember Pass',seed:12867,color:[.98,.288,.021]},
  quay:{title:'Old Quay',seed:8127,color:[.98,.361,.049]},
  alpine:{title:'Alpine Ring',seed:3432,color:[.81,.04,.018]},
  mesa:{title:'Red Mesa',seed:5093,color:[.76,.035,.009]},
@@ -23,7 +27,7 @@ function paddock(ctx){
    const {r,f}=frames[(i+count)%count];
    const block=(g,u,y,w,h,l,t=0)=>obox(g,point(i,u,y,t),mul(r,w*.5),mul(Y,h*.5),mul(f,l*.5));
    const tier=night?15.6:i===7||i===8?18:10.4;
-   if(!night&&i<(name==='sakura'?4:name==='verde'?10:19)){
+   if(!night&&i<(name==='sakura'||name==='cape'?4:name==='verde'||name==='ember'?10:19)){
      block(black,-16,3,9,6,4.6);
      block(concrete,-11.67,3,.36,6,4.62);
      block(steel,-11.38,2.32,.25,4.5,3.71);
@@ -126,7 +130,7 @@ function paddock(ctx){
  for(let i=0;i<count;i+=7){
    if(i>34&&i<count-21&&i%35)continue;
    const sign=(i%2?1:-1);
-   if(alpine&&i>=20&&i<=35)continue;
+   if((alpine&&i>=20&&i<=35)||(name==='ember'&&i>=28&&i<=43))continue;
    const d=sign*11.59;
    beam(steel,point(i,d,0),point(i,d,6.9),.087);
    for(let j=0;j<4;j++){
@@ -454,6 +458,8 @@ export function buildVenue(ctx){
  districts(ctx);
  if(ctx.name==='mesa')return;
  if(ctx.name!=='harbour')paddock(ctx);
+ if(ctx.name==='cape'){cape(ctx);return}
+ if(ctx.name==='ember'){ember(ctx);return}
  if(ctx.name==='quay'){freightYard(ctx);return}
  if(ctx.name==='marina'){skyline(ctx);waterfront(ctx);return}
  if(ctx.name==='harbour'){waterfront(ctx);return}

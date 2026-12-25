@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {bakeRoute,cars,reset,shift,step} from '../docs/drive.js';
 
 const dt=1/120;
-const circuits=['alpine','mesa','harbour','verde','sakura','marina','quay'];
+const circuits=['alpine','mesa','harbour','verde','sakura','marina','quay','cape','ember'];
 const tracks=circuits.map(id=>bakeRoute({id,path:JSON.parse(
  readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))}));
 const road=tracks[3]; // Start straight of Corsa Verde.

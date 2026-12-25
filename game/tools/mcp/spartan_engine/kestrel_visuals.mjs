@@ -10,7 +10,7 @@ const child=spawn_engine(path.join(engine_root,'spartan_d3d12.exe'),engine_root,
 const client=new EngineClient({host,port,timeout_ms:30000});
 const call=(op,args={})=>client.command(op,args,op==='screenshot_take'?90000:30000);
 const preset=process.argv.includes('--quality')?'quality':'performance';
-const name='visual_140_'+preset+'_'+Date.now();
+const name='visual_'+preset+'_'+Date.now();
 const metadata={preset,build:process.env.KESTREL_BUILD,driver:process.env.KESTREL_DRIVER,
  gpu:process.env.KESTREL_GPU,output:[1920,1080],captures:[]};
 const capture=async(label)=>{
@@ -66,11 +66,28 @@ try{
 
   const set=async(name,value)=>{const r=await call('cvar_set',{name,value:String(value)});if(!r.ok)throw Error(JSON.stringify(r));await wait(320)};
   const stats=async tag=>{const v=await call('profiler_snapshot');console.log('prof',tag,JSON.stringify(v).slice(0,430))};
+  const courses=['alpine','mesa','harbour','verde','sakura','marina','quay','cape','ember'];
+  let selected=0;
+  const choose=async(id)=>{
+    const idx=courses.indexOf(id);
+    if(idx<0)throw Error('Unknown course '+id);
+    const count=courses.length;
+    const dir=(idx-selected+count)%count<=count/2?1:-1;
+    while(selected!==idx){
+      await press([dir>0?'S':'W'],.12,460);
+      selected=(selected+count+dir)%count;
+    }
+  };
   const enter=async()=>{
     await press(['Enter'],.15,2400);
     for(let i=0;i<90;i++){
       const s=await call('engine_status');
-      if(s.ready&&s.mode==='playing'&&!s.shaders_compiling&&!s.pipelines_compiling){console.log('World ready');break}
+      if(s.ready&&s.mode==='playing'&&!s.shaders_compiling&&!s.pipelines_compiling){
+        const file=selected===0?'kestrel.world':'kestrel_'+courses[selected]+'.world';
+        if(path.basename(s.world_path)!==file)throw Error('Expected '+file+', loaded '+s.world_path);
+        console.log('World ready',file);break;
+      }
+      if(i===89)throw Error('Course load timeout');
       await wait(500)
     }
     await wait(2000);
@@ -83,7 +100,7 @@ try{
   };
   if(process.argv.includes('--marina')){
     // Isolate the night venue, with the same Vela R and three identical starts.
-    await press(['W']);await press(['W']);await press(['A']);await press(['A'],.12,1150);
+    await choose('marina');await press(['A']);await press(['A'],.12,1150);
     await enter();await wait(3000);
     for(let attempt=0;attempt<3;attempt++){
       await press(['R'],.12,850);
@@ -101,8 +118,8 @@ try{
       await wait(1400);
     }
   }else if(process.argv.includes('--ab')){
-    await press(['W']);await press(['W']);
     for(const id of ['marina','harbour']){
+      await choose(id);
       await enter();await stats(id);
       await press(['Z']);await press(['F6']);
       const opts=['r.motion_blur','r.bloom','r.ray_traced_reflections','r.antialiasing_upsampling'];
@@ -119,15 +136,21 @@ try{
         }
       }
       await press(['F6']);await press(['Z']);
-      if(id==='marina'){await press(['F2']);for(let j=0;j<3;j++)await press(['W'],.12,460)}
+      if(id==='marina')await press(['F2']);
     }
-  }else if(process.argv.includes('--laps')){
-    await press(['L']);await capture('reference140');await press(['L']);
-    await press(['F6']);await capture('hero140');await press(['F6']);
-    for(const id of ['alpine','mesa','harbour','verde','sakura','marina','quay']){
-      if(id!=='alpine'){await press(['F2'],.12,1000);await press(['S'])}
+  }else if(process.argv.includes('--laps')||process.argv.includes('--new-courses')){
+    const recent=process.argv.includes('--new-courses');
+    if(!recent){
+      await press(['L']);await capture('reference140');await press(['L']);
+      await press(['F6']);await capture('hero140');await press(['F6']);
+    }
+    const list=recent?['cape','ember']:courses;
+    for(const id of list){
+      if(id!==list[0])await press(['F2'],.12,1000);
+      await choose(id);
+      if(recent)await capture('menu-'+id);
       if(id==='marina'){await press(['A'],.12,1060);await press(['A'],.12,1060)}
-      if(id==='quay')await press(['D'],.12,1060);
+      if(id==='quay'||(!recent&&id==='cape'))await press(['D'],.12,1060);
       await enter();
       await capture('grid-'+id);
       const values=[];

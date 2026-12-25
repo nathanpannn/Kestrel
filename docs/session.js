@@ -1,5 +1,5 @@
 // Local hot laps, championship records and replays shared by Web and Android.
-const goals={alpine:70,mesa:82,harbour:84,verde:125,sakura:155,marina:170,quay:110};
+const goals={alpine:70,mesa:82,harbour:84,verde:125,sakura:155,marina:170,quay:110,cape:130,ember:145};
 export function target(track,car){
  return Math.ceil((goals[track.id]??track.length/22)*(car.id==='swift'?1.08:1));
 }
@@ -68,11 +68,11 @@ function rules(t,c,p){
 }
 // Metres along the centreline. The third split is the finish line.
 export const gates={alpine:[757,1466],mesa:[468,1125],harbour:[522,1130],verde:[1081,1926],
- sakura:[1170,2075],marina:[1417,3040],quay:[684,1290]};
+ sakura:[1170,2075],marina:[1417,3040],quay:[684,1290],cape:[1110,2290],ember:[1080,2300]};
 
 // At 15 Hz, 1560 samples cover 104 seconds. Halve the sampling rate whenever
 // the buffer fills so even long drives include the start and the final frame.
-// 20 bytes per replay frame, 7 per ghost. All 28 pairs take ~3 MiB as UTF-16
+// 20 bytes per replay frame, 7 per ghost. All 36 pairs take ~2 MiB in the storage test as UTF-16
 // base64 with room left over for history, settings and records.
 const capacity=1560,turn=2*Math.PI;
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));

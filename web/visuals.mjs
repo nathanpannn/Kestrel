@@ -7,7 +7,7 @@ import {createRequire} from 'node:module';
 const {chromium}=createRequire(import.meta.url)(process.env.KESTREL_PLAYWRIGHT||'playwright-core');
 const [root,output]=process.argv.slice(2,4).map(p=>path.resolve(p));
 const task=process.argv[4]||'all';
-const venues={alpine:'Alpine Ring',marina:'Marina Lights',harbour:'Port Azure',mesa:'Red Mesa',sakura:'Sakura GP',verde:'Corsa Verde',quay:'Old Quay'};
+const venues={alpine:'Alpine Ring',marina:'Marina Lights',harbour:'Port Azure',mesa:'Red Mesa',sakura:'Sakura GP',verde:'Corsa Verde',quay:'Old Quay',cape:'Cape Sol',ember:'Ember Pass'};
 const cars=['berlinetta','meridian','vela','swift'];
 fs.mkdirSync(output,{recursive:true});
 const host=http.createServer((req,res)=>{
@@ -125,7 +125,7 @@ try{
      console.log('panel views',car);
    }
  }else if(task==='review'){
-   const sections={alpine:780,mesa:140,harbour:522,verde:1725,sakura:1775,marina:3040,quay:502};
+   const sections={alpine:780,mesa:140,harbour:522,verde:1725,sakura:1775,marina:3040,quay:502,cape:215,ember:130};
    for(const [id,distance] of Object.entries(sections)){
      await select(id,'berlinetta');
      const length=await page.evaluate(()=>track.length);
@@ -154,7 +154,7 @@ try{
      for(const [view,angle] of Object.entries({front:0,side:1.57,rear:Math.PI,hero:.73}))await shot(car+'-'+view,0,0,true,angle);
    }
    await page.evaluate(()=>r.setCalibration(true));await shot('materials',0,0,true);
- }else for(const id of (film||task==='sample'?['alpine','marina']:Object.keys(venues))){
+ }else for(const id of (task==='new'?['cape','ember']:film||task==='sample'?['alpine','marina']:Object.keys(venues))){
    await select(id,id==='marina'?'vela':'berlinetta');
    if(bench){
      const result=await page.evaluate(()=>window.measure());scores[id]=result;
@@ -163,7 +163,7 @@ try{
    }else if(film){
      for(let i=0;i<90;i++)write(id+'-'+String(i).padStart(3,'0'),await page.evaluate(args=>window.mov(...args),[id,i]));
    }else{
-     const positions={alpine:[0,.29,.45,.77],mesa:[0,.21,.48,.73],harbour:[0,.225,.385,.752],sakura:[0,.23,.51,.795],marina:[0,.102,.394,.746],quay:[0,.25,.55,.78],verde:[0,.14,.395,.70]};
+     const positions={alpine:[0,.29,.45,.77],mesa:[0,.21,.48,.73],harbour:[0,.225,.385,.752],sakura:[0,.23,.51,.795],marina:[0,.102,.394,.746],quay:[0,.25,.55,.78],cape:[0,.041,.23,.58],ember:[0,.028,.35,.68],verde:[0,.14,.395,.70]};
      for(const [i,f] of positions[id].entries())await shot(id+'-'+i,f);
      await shot(id+'-low',positions[id][1],0,false,0,2);
      await shot(id+'-cockpit',positions[id][1],2);

@@ -83,4 +83,4 @@ function checkCourse(id) {
 }
 
 assert.equal(statSync(root + '/meshes/foliage.rgba').size, 5592404, 'Incomplete 1024px RGBA mip chain');
-for (const id of ['alpine', 'mesa', 'harbour', 'verde', 'sakura', 'marina', 'quay']) checkCourse(id);
+for (const id of Object.keys(zones)) checkCourse(id);

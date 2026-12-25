@@ -9,7 +9,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
  writeRoutes();
  for(const name of Object.keys(routes)){
   const port=name==='harbour',path=routes[name],count=path.length,world=new Pack();
-  const alpine=name==='alpine',gp=['verde','sakura','marina','quay'].includes(name),night=name==='marina';
+  const alpine=name==='alpine',gp=['verde','sakura','marina','quay','cape','ember'].includes(name),night=name==='marina';
   const venue=venues[name];
   const m=(key,material)=>world.part(key,material);
   seedForest(venue.seed);
@@ -30,7 +30,8 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
     alpine:[.35,.16,-.047,.003,.021,.98],mesa:[.23,.15,.119,-.019,.039,1.02],
     harbour:[.46,.17,.105,.095,-.035,.945],verde:[.32,.145,.033,.009,.032,.97],
     sakura:[.429,.169,.016,.063,.014,.986],marina:[.54,.113,-.093,.041,-.062,.966],
-    quay:[.353,.157,.077,-.026,.038,.96]
+    quay:[.353,.157,.077,-.026,.038,.96],
+    cape:[.288,.146,.028,-.037,.047,1.032],ember:[.391,.148,.096,.032,.028,.972]
   }[name];
   xml=xml.replace('r.grade.exposure" value="0.48','r.grade.exposure" value="'+exposure)
          .replace('r.bloom" value="0.34','r.bloom" value="'+bloom)
@@ -38,7 +39,13 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
            '  <Variable name="r.grade.'+k+'" value="'+v+'" />').join('\n')+'\n </ConsoleVariables>');
   xml+=entity(name,'0 0 0',unit,'',770121)+player;
   if(alpine)xml+=traffic;
-  xml+=ground('track_base',gp||alpine?330:170,-.51,130,1900,1,1900,port||night||name==='quay'?'gravel':'dirt',true);
+  // The coastline and forest have their own floor meshes. A visible generic
+  // slab would cover the Atlantic. Keep the continuous static collision box.
+  if(name==='cape'||name==='ember'){
+    xml=xml.replace('north_degrees="114"',name==='cape'?'north_degrees="56"':'north_degrees="139"')
+           .replace('utc_days="9665.198"',name==='cape'?'utc_days="9665.065"':'utc_days="9665.201"');
+    xml+=entity('track_base',xyz(330,-.51,130),xyz(1900,1,1900),physics());
+  }else xml+=ground('track_base',gp||alpine?330:170,-.51,130,1900,1,1900,port||night||name==='quay'?'gravel':'dirt',true);
   const ice=m('ice',[.273,.439,.577,.39,.065]),snow=m('snow',[.87,.91,.97,.79]);
   const length=2*PI*400;
   const surface=dressRoad({name,m,frames,count,point,steel,black});
@@ -82,7 +89,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
      if(i%2===0)beam(black,v(0,.95),v(0,2.725),.082);
      for(const h of [1.35,2.04,2.68])beam(steel,v(0,h),v(1,h),.017);
     }
-    if(i%(night?8:port?11:19)===0){
+    if(i%(night?8:port?11:19)===0&&!(name==='ember'&&i>=28&&i<=43)){
      const x=v(0,7.17,10.62),tip=v(0,7.7,7.31);
      pipe(steel,v(0,0,10.62),x,.139,.082,10);
      beam(steel,x,tip,.135);beam(glow,tip,v(0,7.56,8.37),.37,.138);

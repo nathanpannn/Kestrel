@@ -1,7 +1,8 @@
 // Read the baked PhysX boxes, including rounded rotations, independently of the mesh generator.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-for(const name of ['alpine','mesa','harbour','verde','sakura','marina','quay']){
+import {routes} from './art/routes.mjs';
+for(const name of Object.keys(routes)){
 const world=name==='alpine'?'kestrel':'kestrel_'+name;
 const xml=fs.readFileSync('worlds/'+world+'.world','utf8');
 const route=fs.readFileSync('resources/kestrel/routes/'+name+'.txt','utf8').trim().split(/\r?\n/).map(row=>row.split(' ').map(Number));

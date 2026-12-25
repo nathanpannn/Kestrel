@@ -31,7 +31,9 @@ namespace spartan::kestrel
         {"Corsa Verde","PARKLAND  /  GP","verde","worlds/kestrel_verde.world"},
         {"Sakura GP","HILLS  /  GP","sakura","worlds/kestrel_sakura.world"},
         {"Marina Lights","NIGHT  /  GP","marina","worlds/kestrel_marina.world"},
-        {"Old Quay","STREET  /  TECHNICAL","quay","worlds/kestrel_quay.world"}
+        {"Old Quay","STREET  /  TECHNICAL","quay","worlds/kestrel_quay.world"},
+        {"Cape Sol","COASTAL  /  GP","cape","worlds/kestrel_cape.world"},
+        {"Ember Pass","FOREST  /  TECHNICAL","ember","worlds/kestrel_ember.world"}
     };
     inline constexpr int course_count=static_cast<int>(sizeof(courses)/sizeof(courses[0]));
     inline std::string preset(int i)
@@ -89,7 +91,7 @@ namespace spartan::kestrel
         Setup& active(){return setups[track][mounted];}
         float target() const
         {
-            constexpr float goal[]={70,82,84,125,155,170,110};
+            constexpr float goal[]={70,82,84,125,155,170,110,130,145};
             static_assert(sizeof(goal)/sizeof(float)==course_count);
             return std::ceil(goal[course]*(model==3?1.08f:1.f));
         }
@@ -143,9 +145,14 @@ namespace spartan::kestrel
             if(!(in>>version>>serial>>a>>b>>c>>steady>>high_contrast>>dz>>gain>>lo>>hi>>keys)||
                version!=2||serial!=n||a<0||a>=course_count||b<0||b>=model_count||c<0||c>3||
                !(dz>=0&&dz<=.4f&&gain>=.5f&&gain<=2&&lo>=0&&lo<=.4f&&hi>=.5f&&hi<=1&&keys>=.4f&&keys<=2))return false;
-            for(auto& line:loaded)for(auto& v:line){
-                if(!row(in,v)||!(in>>v.legacy>>v.cup>>v.split[0]>>v.split[1]>>v.record>>v.classification>>v.practice)
-                    ||!valid(v)||v.record<0||(v.best>0&&!(0<v.split[0]&&v.split[0]<v.split[1]&&v.split[1]<v.best)))return false;
+            for(int i=0;i<course_count;i++){
+                // v1.4 saves end after Old Quay. Accept only the explicit END
+                // marker at this boundary, never a truncated row or EOF.
+                if(i==7 && a<i && (in>>std::ws).peek()=='E')break;
+                for(auto& v:loaded[i]){
+                    if(!row(in,v)||!(in>>v.legacy>>v.cup>>v.split[0]>>v.split[1]>>v.record>>v.classification>>v.practice)
+                        ||!valid(v)||v.record<0||(v.best>0&&!(0<v.split[0]&&v.split[0]<v.split[1]&&v.split[1]<v.best)))return false;
+                }
             }
             std::string end;
             if(!(in>>end)||end!="END"||in>>end)return false;
@@ -293,7 +300,9 @@ namespace spartan::kestrel
                 if(nearest>11||std::abs(distance-progress_m)>110*dt+3)invalidate("Missed checkpoint");
                 if(distance<peak-5)invalidate("Wrong way");
                 peak=std::max(peak,distance);
-                constexpr float gates[][2]={{757,1466},{468,1125},{522,1130},{1081,1926},{1170,2075},{1417,3040},{684,1290}};
+                constexpr float gates[][2]={{757,1466},{468,1125},{522,1130},{1081,1926},{1170,2075},{1417,3040},{684,1290},
+                                              {1110,2290},{1080,2300}};
+                static_assert(sizeof(gates)/sizeof(gates[0])==course_count);
                 auto& v=active();
                 if(!invalid&&sector<2){
                     const float gate=gates[track][sector];

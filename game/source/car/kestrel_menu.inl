@@ -175,7 +175,12 @@ if(garage.open)
         if(click && hover(x,y+243,46,30))garage.model=j;
     }
     if(garage.error)label(left,y+280,16,yellow,garage.error);
-    const float span=(W-left*2-36)/4;
+    // Reserve the last cell for the event summary, leaving both rows
+    // below the studio car even at 1280 by 720.
+    constexpr int columns=(kestrel::course_count+2)/2;
+    constexpr float gap=10.f;
+    const float span=(W-left*2-gap*(columns-1))/columns;
+    const float inset=span<260.f?66.f:88.f;
     label(left,H-254,15,milk,"C I R C U I T S");
     const auto galleryKey=[&](float dx,float w,const char* caption,bool on=false){
         const float x=W-left-dx,ty=H-272;
@@ -190,32 +195,33 @@ if(garage.open)
     if(galleryKey(111,111,"F6   Clean"))garage.clean=true;
     for(int j=0;j<kestrel::course_count;j++)
     {
-        const float top=H-229+73.f*(j/4);
-        const float x=left+(span+12)*(j%4);
+        const float top=H-229+73.f*(j/columns);
+        const float x=left+(span+gap)*(j%columns);
         const bool over=hover(x,top,span,65);
         if(over && click)garage.course=j;
         const bool active=garage.course==j;
         canvas->AddRectFilled(pt(x,top),pt(x+span,top+65),active?IM_COL32(47,45,45,250):over?IM_COL32(42,53,67,250):panel,6*s);
         if(region_width>=1210.f){
             if(auto photo=garage.photos[j].lock();photo && photo->GetRhiSrv()){
-                const float start=x+span-113;
+                const float start=x+span-108;
                 canvas->AddImageRounded(reinterpret_cast<ImTextureID>(photo.get()),pt(start,top+1),pt(x+span-1,top+64),
-                    ImVec2(.08f,0),ImVec2(.92f,1),IM_COL32(255,255,255,active||over?238:179),5*s);
+                    ImVec2(.08f,0),ImVec2(.92f,1),IM_COL32(255,255,255,active||over?212:154),5*s);
                 const auto bg=active?IM_COL32(47,45,45,255):over?IM_COL32(42,53,67,255):base;
-                canvas->AddRectFilledMultiColor(pt(start,top+1),pt(start+90,top+64),bg,fade,fade,bg);
+                canvas->AddRectFilledMultiColor(pt(start,top+1),pt(start+101,top+64),bg,fade,fade,bg);
             }
         }
         canvas->AddRect(pt(x,top),pt(x+span,top+65),active?orange:line,6*s,1.45f*s);
-        outline(j,x+45,top+32,67,44,active?milk:muted,false);
-        label(x+88,top+10,19,active?milk:dim,kestrel::courses[j].name);
-        snprintf(text,sizeof(text),"%s    %.2f km",kestrel::courses[j].type,garage.routes[j].length*.001f);
-        label(x+88,top+39,12,active?orange:muted,text);
+        outline(j,x+.5f*inset,top+32,inset-18,44,active?milk:muted,false);
+        label(x+inset,top+10,19,active?milk:dim,kestrel::courses[j].name);
+        snprintf(text,sizeof(text),"%s   %.2f km",kestrel::courses[j].type,garage.routes[j].length*.001f);
+        const float width=font->CalcTextSizeA(12*s,FLT_MAX,0.f,text).x/s;
+        label(x+inset,top+39,12.f*std::min(1.f,(span-inset-7.f)/width),active?orange:dim,text);
     }
     if(garage.course!=0&&garage.event==2)garage.event=0;
-    const float infoX=left+(span+12)*3;
+    const float infoX=left+(span+gap)*(columns-1);
     const char* names[]={"FREE DRIVE","TIME TRIAL","CRASH TEST","CUP"};
     label(infoX+10,H-146,15,orange,names[garage.event]);
-    if(garage.event==3)snprintf(text,sizeof(text),"Target %.0f s    /    %d of 7 won",garage.target(),garage.medals());
+    if(garage.event==3)snprintf(text,sizeof(text),"Target %.0f s   /   %d of %d won",garage.target(),garage.medals(),kestrel::course_count);
     else if(garage.selected().best>0)snprintf(text,sizeof(text),"Personal best   %.2f s",garage.selected().best);
     else snprintf(text,sizeof(text),"Steer + Space to drift");
     label(infoX+10,H-122,16,milk,text);

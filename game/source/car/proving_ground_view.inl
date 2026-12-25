@@ -277,7 +277,7 @@ static void studio()
         landscape();
         studio();
         animate(body,sim);
-        constexpr float course_times[]={.698f,.646f,.762f,.61f,.723f,.785f,.705f};
+        constexpr float course_times[]={.698f,.646f,.762f,.61f,.723f,.785f,.705f,.629f,.718f};
         static_assert(sizeof(course_times)/sizeof(float)==kestrel::course_count);
         const float daylight=course_times[kestrel::session.track];
         const float solar_time=kestrel::session.open?.605f:daylight+.58f*(w.day-.52f);
@@ -290,7 +290,8 @@ static void studio()
         Weather::RequestShelter();
         Weather::SetWetness(w.soaked,w.pools);
         World::SetWind({w.wind,0,-.21f*w.wind});
-        constexpr float depth[]={.64f,.55f,.72f,.62f,.68f,.57f,.59f};
+        constexpr float depth[]={.64f,.55f,.72f,.62f,.68f,.57f,.59f,.49f,.666f};
+        static_assert(sizeof(depth)/sizeof(float)==kestrel::course_count);
         ConsoleRegistry::Get().SetValueFromString("r.atmosphere.mist_density",std::to_string(kestrel::session.open?.05f:depth[kestrel::session.track]+w.value.fog));
         float spray=0.f;
         for (const auto& tire:g.tires)

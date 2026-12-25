@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {bakeRoute,cars,reset,step} from '../docs/drive.js';
 import {begin,hasReplay,replay,summary,target,medals,history,nextCup,sessionOnly} from '../docs/session.js';
 
-const tracks=['alpine','mesa','harbour','verde','sakura','marina','quay'].map(id=>bakeRoute({
+const tracks=['alpine','mesa','harbour','verde','sakura','marina','quay','cape','ember'].map(id=>bakeRoute({
  id,path:JSON.parse(readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))
 }));
 const files=new Map();
