@@ -273,16 +273,19 @@ static void studio()
         animate(body,sim);
         constexpr float course_times[]={.698f,.646f,.762f,.61f,.723f,.785f,.705f,.629f,.718f};
         static_assert(sizeof(course_times)/sizeof(float)==kestrel::course_count);
+        static const bool heavy=Engine::IsHeadless()&&Engine::HasArgument("--kestrel-rain");
+        const bool storm_probe=heavy&&kestrel::session.playback&&kestrel::session.track==2;
         const float daylight=course_times[kestrel::session.track];
         const float solar_time=kestrel::session.open?.605f:daylight+.58f*(w.day-.52f);
         if (auto* sun=World::GetDirectionalLight())
         {
             if (std::abs(World::GetTimeOfDay()-solar_time)>.0002f) sun->SetTimeOfDay(solar_time);
-            if (std::abs(sun->GetRain()-w.value.rain)>.001f) sun->SetRain(w.value.rain);
+            const float rain=storm_probe?1.f:w.value.rain;
+            if (std::abs(sun->GetRain()-rain)>.001f) sun->SetRain(rain);
             if (std::abs(sun->GetCloudCoverage()-w.value.cloud)>.002f) sun->SetCloudCoverage(w.value.cloud);
         }
         Weather::RequestShelter();
-        Weather::SetWetness(w.soaked,w.pools);
+        Weather::SetWetness(storm_probe?1.f:w.soaked,storm_probe?.8f:w.pools);
         World::SetWind({w.wind,0,-.21f*w.wind});
         constexpr float depth[]={.64f,.55f,.72f,.62f,.68f,.57f,.59f,.49f,.666f};
         static_assert(sizeof(depth)/sizeof(float)==kestrel::course_count);
@@ -299,7 +302,7 @@ static void studio()
             const float runoff=1.f-.63f*car::ground::profiles[int(p.type)].roughness;
             spray+=.25f*runoff*std::clamp(p.wet+p.depth*180,0.f,1.f);
         }
-        Weather::driving_spray=std::clamp(sim.get_speed_kmh()/135.f,0.f,1.f)*spray;
+        Weather::driving_spray=Weather::SprayEnabled()?std::clamp(sim.get_speed_kmh()/135.f,0.f,1.f)*spray:0.f;
         if (!kestrel::session.open && (w.lamps()||kestrel::session.track==5||kestrel::session.track==2) && car.GetHeadlights()==CarHeadlights::Off) car.SetHeadlights(CarHeadlights::Low);
         for (const char* name : {"headlight_left","headlight_right"})
             if (auto* e=car.GetRootEntity()->GetChildByName(name))

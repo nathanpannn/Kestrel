@@ -34,10 +34,10 @@ function checkCourse(id) {
   const data = readFileSync(root + '/meshes/' + id + '.ksm');
   assert.equal(data.readUInt32LE(0), 0x314d534b, id + ' invalid KSM signature');
   assert(data.readUInt32LE(4) <= 1024, id + ' native material group limit');
-  const pivots = new Map();
+  const pivots = new Map(), shoreline = new Map();
   const level = {alpine: .003, cape: -1.17, harbour: .013, marina: .005}[id];
   let offset = 8, triangles = 0;
-  let sheets = 0, shallow = 1, deep = 0;
+  let sheets = 0, shallow = 1, deep = 0, sheltered = 1, open = 0;
   for (let group = 0; group < data.readUInt32LE(4); group++) {
     const name = data.toString('ascii', offset, offset + 32).split('\0')[0];
     const count = data.readUInt32LE(offset + 36), indices = data.readUInt32LE(offset + 40);
@@ -65,10 +65,19 @@ function checkCourse(id) {
       if (name === 'water') {
         assert(Math.abs(y - level) < .00001, label + ' incorrect water level');
         assert(data.readFloatLE(offset + 16) > .999, label + ' incorrect normal');
-        const depth = data.readFloatLE(offset + 24), tint = data.readFloatLE(offset + 28);
-        assert(depth >= 0 && depth <= 1 && tint >= 0 && tint <= 1, label + ' invalid depth or tint');
+        const depth = data.readFloatLE(offset + 24), exposure = data.readFloatLE(offset + 28);
+        assert(depth >= 0 && depth <= 1 && exposure >= 0 && exposure <= 1, label + ' invalid depth or exposure');
+        // The radial lake seam, its centre and the two ocean caps reuse
+        // positions. A mismatch splits reflected light as the camera moves.
+        const position = Math.round(100*x) + ',' + Math.round(100*z);
+        const previous = shoreline.get(position);
+        if (previous) assert(Math.abs(previous.depth-depth)<1e-5 && Math.abs(previous.exposure-exposure)<1e-5,
+          label + ' discontinuous wind or depth at '+position);
+        else shoreline.set(position,{depth,exposure});
         shallow = Math.min(shallow, depth);
         deep = Math.max(deep, depth);
+        sheltered = Math.min(sheltered, exposure);
+        open = Math.max(open, exposure);
       } else if (y < .072 || y > 3.93) continue;
       const segments = grid.get(cell(x, z));
       if (!segments) continue;
@@ -85,6 +94,7 @@ function checkCourse(id) {
       assert(data.readUInt32LE(offset) < count, label + ' invalid index');
   }
   assert.equal(sheets, level === undefined ? 0 : 1, id + ' wrong number of water surfaces');
+  if (sheets) assert(sheltered < .15 && open > .85, id + ' incomplete water wind mask');
   if (sheets) assert(shallow === 0 && deep === 1, id + ' missing shelf or deep water');
   if (id === 'harbour') assert(!readFileSync('worlds/kestrel_harbour.world','utf8').includes('dock_water'), 'duplicate dock water');
   assert.equal(offset, data.length, id + ' unexpected trailing data');

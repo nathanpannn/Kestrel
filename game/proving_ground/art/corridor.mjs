@@ -1,4 +1,4 @@
-import {scree} from './terrain.mjs';
+import {scree,markGround} from './terrain.mjs';
 import {X,Y,Z,add,mul,lerp,obox,beam,face,pipe,cos,sin,tau} from './geometry.mjs';
 
 // Distances in metres. Keep the gaps between these sequences quiet so that
@@ -156,17 +156,27 @@ export function districts(ctx){
        }
      }
      if(title==='West quarry'){
-       // Horizontal bedding is exposed on each cut face of the bench.
+       // The same inclination runs across the exposed ends and the face.
        const beds=[0,4,2,1,3].map(i=>m('ridge'+i));
+       const dust=m('sand drift',[.55,.35,.196,.913]);
+       const dip=([x,y,z])=>[x,y+(x-frames[n].p[0])*.052-(z-frames[n].p[2])*.027,z];
+       const origin=dip(p(16,0));
+       const cut=(u,y,t=0)=>add(dip(p(u,y,t)),[0,-origin[1],0]);
        for(let k=0;k<3;k++){
-         let y=k*2-.047;
-         for(const [j,h] of [.41,.77,.209,.69].entries()){
-           local(beds[(j+2*k)%beds.length],16.9+2.2*k+.127*cos(j+station),y+h*.5,0,3.94,h,8.8-k);
+         let y=k*2-(k===0?.36:.047);
+         for(const [j,h] of [k===0?.723:.41,.77,.209,.69].entries()){
+           const u=16.9+2.2*k+.127*cos(j+station),c=cut(u,y+h*.5);
+           const axisU=add(cut(u+1.97,y+h*.5),mul(c,-1));
+           const axisT=add(cut(u,y+h*.5,4.4-.5*k),mul(c,-1));
+           obox(beds[(j+2*k)%beds.length],c,axisU,mul(Y,h*.5),axisT);
            y+=h;
          }
+         const foot=(u,h,t)=>k?cut(u+2.2*k,h+k*2+.032,t):p(u,h,t);
          for(let j=0;j<13;j++){
-           const r=.21+.13*cos(4*j+station);
-           scree(beds[(j+k)%5],p(14.49+2.2*k+.24*cos(j),2.053*k,j*.47-2.85),r,.81*r,station+j);
+           const r=.21+.13*cos(4*j+station),t=j*.47-2.85;
+           const spill=(d,v)=>foot(15.12-d*(1.04+.22*sin(2*v+station)),.285*(1-d)-.03,v);
+           face(dust,spill(0,t),spill(0,t+.47),spill(1,t+.47),spill(1,t),Y);
+           scree(beds[(j+k)%5],foot(14.49+.24*cos(j),.069,t),r,.81*r,station+j);
          }
        }
        for(const t of [-2,1.7])local(black,14.5,.048,t,.92,.065,.187);
@@ -183,8 +193,14 @@ export function districts(ctx){
          const row=[p(base,-.14,t),p(base+.67,.26*lift,t),
            p(base+.43,.32*lift,t),p(base+1.35,.77*lift,t),
            p(base+2.1,lift,t),p(base+7,-.18,t)];
-         if(last)for(const [k,g] of [damp,shale,j%4?shale:damp,moss,moss].entries())
-           face(g,last[k],row[k],row[k+1],last[k+1],k===4?Y:mul(frames[n].r,-axis));
+         if(last){
+           // The earthworks near 945 m also carry trees. Stop the scope
+           // before generating loose stones in the same materials.
+           const finish=markGround(ctx,[damp,shale,moss]);
+           for(const [k,g] of [damp,shale,j%4?shale:damp,moss,moss].entries())
+             face(g,last[k],row[k],row[k+1],last[k+1],k===4?Y:mul(frames[n].r,-axis));
+           finish();
+         }
          last=row;
          for(let q=0;q<4;q++){
            const size=.23+.15*sin(j*5+q);

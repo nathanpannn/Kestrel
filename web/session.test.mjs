@@ -22,8 +22,8 @@ function place(track,s,d){
  s.x=a.x+(d-a.distance)*a.dx;s.z=a.z+(d-a.distance)*a.dz;
  return s;
 }
-function record(track,car,mode,seconds,finish=true,dt=1/120){
- const run=begin(track,car,{mode,manual:true,abs:true,ghost:true,paint:'#ff4500'});
+function record(track,car,mode,seconds,finish=true,dt=1/120,start=begin){
+ const run=start(track,car,{mode,manual:true,abs:true,ghost:true,paint:'#ff4500'});
  const s=pose();
  const count=Math.round(seconds/dt);
  for(let i=1;i<=count;i++){
@@ -287,3 +287,21 @@ record(track,car,'drive',62);
 assert(!sessionOnly());
 assert.equal(summary(track,car).best,62);
 console.log('Replay interpolation, championship targets, history, malformed and denied storage passed.');
+
+// An installed upgrade must read the original, checksummed bytes unchanged.
+files.clear();
+globalThis.document={querySelector:()=>({content:'1.7.0'})};
+const oldEdition=await import('../docs/session.js?migration170');
+record(track,car,'cup',63,true,1/120,oldEdition.begin);
+assert(oldEdition.pinLap(track,car));
+const priorBytes=JSON.stringify([...files]);
+globalThis.document={querySelector:()=>({content:'1.8.0'})};
+const upgraded=await import('../docs/session.js?migration180');
+delete globalThis.document;
+for(const pinned of [false,true]){
+ const replay=upgraded.clip(track,car,pinned);
+ assert(replay.clean&&replay.play(4));
+ assert.equal(upgraded.clip({...track,revision:2},car,pinned).error,'Different circuit version');
+}
+assert.equal(JSON.stringify([...files]),priorBytes);
+console.log('v1.7.0 replay compatibility passed');

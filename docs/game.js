@@ -1,8 +1,8 @@
-import {calibrate} from './pad.js?v=1.7.0';
-import {clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.7.0';
-import {enableAudio,feedback} from './feedback.js?v=1.7.0';
-import {editControls,closeControls,restoreControls} from './controls.js?v=1.7.0';
-import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.7.0';
+import {calibrate} from './pad.js?v=1.8.0';
+import {clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.8.0';
+import {enableAudio,feedback} from './feedback.js?v=1.8.0';
+import {editControls,closeControls,restoreControls} from './controls.js?v=1.8.0';
+import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.8.0';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -249,6 +249,24 @@ function applyQuality(q){
  $('quality').textContent='Graphics · '+graphics[quality];
  $('graphics').querySelector('b').textContent=graphics[quality];
  persist('kestrel-render',String(q));
+}
+function setupWeather(){
+ const settings=['kestrel-harbour-rain','kestrel-reduced-lens'];
+ const values=settings.map(key=>saved(key)==='true');
+ const buttons=[$('rain'),$('lens')];
+ function refresh(){
+   render.setWeather(...values);
+   buttons.forEach((b,i)=>{
+     b.querySelector('b').textContent=values[i]?'On':'Off';
+     b.setAttribute('aria-pressed',values[i]);
+   });
+ }
+ buttons.forEach((b,i)=>b.onclick=()=>{
+   values[i]=!values[i];
+   persist(settings[i],String(values[i]));
+   refresh();
+ });
+ refresh();
 }
 function changeEvent(){
  const modes=course===0?['drive','timed','crash','cup']:['drive','timed','cup'];
@@ -741,23 +759,24 @@ $('wide').onclick=async()=>{
 orientation();
 async function init(){
  loading('STARTING GRAPHICS');
- render=await import('./render.js?v=1.7.0');
+ render=await import('./render.js?v=1.8.0');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  render.setThermal(window.kestrelThermalStatus??-1);
  motion(saved('kestrel-stable')==='true');
+ setupWeather();
  audioOn=saved('kestrel-tyres')==='true';
  const q=Number(saved('kestrel-render'));
  applyQuality([0,1,2,3].includes(q)?q:0);
  $('quality').disabled=false;
  loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.7.0')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.8.0')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
    const button=t.button=document.createElement('button');
    button.className='track';
-   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.7.0")');
+   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.8.0")');
    button.innerHTML='<svg viewBox="0 0 140 122">'+t.map+'</svg><div><b>'+t.name+
     '</b><small><span class="type">'+t.type+' · </span>'+(t.length/1000).toFixed(2)+' km</small></div>';
    button.onclick=()=>choose(model,i);

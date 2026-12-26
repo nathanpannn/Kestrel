@@ -138,11 +138,18 @@ int main(int argc,char** argv){
         assert(p.read(legacy)&&p.cap==2&&p.scale==1&&p.terrain==1&&p.water==1);
         p.economy();
         assert(graphics::caps[p.cap]==60&&!p.reflections&&p.water==0&&p.terrain==0);
-        p.water=2;p.mapping=false;
+        std::istringstream v170("2 3 1 4 1 2 1 0 0 1 1 0 2 0 1");
+        assert(p.read(v170)&&p.base==0&&!p.reducedLens&&p.mapping&&p.water==2);
+        p.water=2;p.mapping=false;p.base=2;p.reducedLens=true;
         std::stringstream stored;
         p.write(stored);
         graphics::Profile restored;
         assert(restored.read(stored)&&restored.water==2&&restored.terrain==0&&!restored.mapping);
+        assert(restored.base==2&&restored.reducedLens);
+        restored.select(graphics::Quality);
+        assert(restored.reducedLens&&restored.base==2);
+        std::istringstream bad_base("3 3 1 4 1 2 1 0 0 1 1 0 2 0 1 4 1");
+        assert(!restored.read(bad_base)&&restored.base==2);
         std::istringstream out_of_range("2 3 1 4 1 2 1 0 0 1 1 0 3 0 1");
         assert(!restored.read(out_of_range)&&restored.water==2);
     }

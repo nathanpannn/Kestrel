@@ -27,10 +27,13 @@ namespace kestrel::graphics
             vars.SetValueFromString(name,value);
         };
         set("r.dynamic_resolution","0");
+        const auto probe=[](const char* arg){return Engine::IsHeadless() && Engine::HasArgument(arg);};
+        set("r.lens_rain",probe("--kestrel-no-lens")?"0":current.reducedLens?"0.32":"1");
+        if(probe("--kestrel-no-bloom"))set("r.bloom","0");
         set("r.resolution_scale",std::to_string(scales[current.scale_for(mounted)]*.01f).c_str());
         set("r.rt_half_res",current.halfRays?"1":"-1");
         set("r.ssao_half_res",current.halfAO?"1":"-1");
-        set("r.ray_traced_reflections",current.reflections&&!raster?"1":"0");
+        set("r.ray_traced_reflections",current.reflections&&!raster&&!probe("--kestrel-no-reflections")?"1":"0");
         active_reflections=!raster && current.reflections && vars.GetAs<float>("r.ray_traced_reflections")>0;
         set("r.ray_traced_gi",current.gi&&!raster?"1":"0");
         set("r.ray_traced_local_shadows",current.local&&!raster?"1":"0");
@@ -40,7 +43,6 @@ namespace kestrel::graphics
         set("r.vsync","0");
         Timer::SetFpsLimit(uncapped?10000.f:float(caps[current.cap]));
         // Isolated, non-persistent comparisons for the developer replay.
-        const auto probe=[](const char* arg){return Engine::IsHeadless() && Engine::HasArgument(arg);};
         proving_view::set_environment_detail(probe("--kestrel-water-low")?0:current.water,
             probe("--kestrel-terrain-low")?0:current.terrain,current.mapping&&!probe("--kestrel-simple"));
         proving_view::set_grass_distance(probe("--kestrel-full-grass")?0.f:float(distances[current.grass]));
@@ -86,10 +88,36 @@ namespace kestrel::graphics
             mounted=track;
             apply();
         }
+        // Commit once after the OS has finished resizing. Use output rather
+        // than the current DLSS input as the source, avoiding a feedback loop.
+        const auto output=Renderer::GetResolutionOutput();
+        output_width=int(output.x);
+        output_height=int(output.y);
+        if(GameManifest::IsPackaged()&&!Engine::IsHeadless()&&output_width>=320&&output_height>=180){
+            static int last_w=0,last_h=0,last_base=-1;
+            static double due=-1;
+            const int mode=recovery?3:current.base;
+            if(last_w!=output_width||last_h!=output_height||last_base!=mode){
+                last_w=output_width;last_h=output_height;last_base=mode;
+                due=Timer::GetTimeSec()+.3;
+            }
+            if(due>=0&&Timer::GetTimeSec()>=due&&!Window::IsFullScreenTogglePending()){
+                due=-1;
+                const int limits[]={1080,output_height,900,720};
+                const int h=std::min(output_height,limits[mode]);
+                const int w=int(std::lround(double(h)*output_width/output_height));
+                const auto dims=Renderer::GetResolutionRender();
+                if(int(dims.x)!=w||int(dims.y)!=h){
+                    Renderer::SetResolutionRender(uint32_t(w),uint32_t(h));
+                    cut();
+                }
+            }
+        }
         // DLSS and fallback reconstructors can clamp their input independently
         // of the saved scale. Report the real subrect, even after a resize.
         const float scale=Renderer::GetResolutionScale();
         const auto& dims=Renderer::GetResolutionRender();
+        base_width=int(dims.x);base_height=int(dims.y);
         internal_width=int(Renderer::GetScaledDimension(uint32_t(dims.x),scale));
         internal_height=int(Renderer::GetScaledDimension(uint32_t(dims.y),scale));
         effective_scale=int(100*scale+.5f);

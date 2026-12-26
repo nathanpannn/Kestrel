@@ -1,7 +1,7 @@
 import {Y,box,face,beam,pipe,cos,sin,mix,sat,smooth,tau} from './geometry.mjs';
 
 // Water has its own static geometry. u is a shoreline-to-depth weight, v a
-// low-frequency tint variation. Both paths can drop normal animation without
+// wind exposure. Both paths can drop normal animation without
 // losing the shore profile. World-space waves never move the waterline.
 function sheet(g,n,columns,point){
  const width=columns.length;
@@ -9,8 +9,7 @@ function sheet(g,n,columns,point){
    const row=g.v.length/8;
    for(const [i,d] of columns.entries()){
      const [[x,y,z],depth]=point(d,j/n);
-     const tint=.5+.23*sin(.117*x+.041*z)+.17*cos(.09*z-.037*x)+.09*sin(.3*x-.136*z);
-     g.v.push(x,y,z,0,1,0,sat(depth),tint);
+     g.v.push(x,y,z,0,1,0,sat(depth),1);
      if(i&&j){
        const a=row+i-width-1,b=a+1,c=a+width+1,h=c-1;
        const p=g.v;
@@ -24,12 +23,36 @@ function sheet(g,n,columns,point){
  }
 }
 
+// Stamp the real obstacle footprints onto the water grid at bake time.
+// The lee extends downwind (+X, slightly +Z). Overlap by taking the strongest
+// shelter so adjacent rocks and pilings never give a negative wave amplitude.
+export function shelter(ctx,x,z,rx,rz){
+ (ctx.obstacles??=[]).push({x,z,rx,rz});
+}
+export function windMask(ctx){
+ const v=ctx.m('water').v;
+ for(let k=0;k<v.length;k+=8){
+   const x=v[k],z=v[k+2],depth=v[k+6];
+   let cover=0;
+   for(const o of ctx.obstacles){
+     const dx=x-o.x,dz=z-o.z;
+     const trail=Math.min(Math.max(dx,0),o.rx*2);
+     const u=(dx-trail)/(o.rx+3),w=(dz-.24*trail)/(o.rz+3);
+     const d2=u*u+w*w;
+     if(d2<4)cover=Math.max(cover,(1-smooth((d2-.35)/3.65))*(1-.17*trail/o.rx));
+   }
+   const gust=.5+.27*sin(.035*x+.016*z)+.23*cos(.058*z-.021*x);
+   const open=ctx.name==='alpine'?.49+.51*gust:.79+.21*gust;
+   v[k+7]=sat(open*(.44+.56*depth)*(1-.94*cover));
+ }
+}
+
 export function lake(g,edge,polar){
  // Vary the width of the shelf instead of painting a concentric stripe.
  sheet(g,280,[0,1,3,6,11,19,38,72,130,215,300,360],(d,t)=>{
    const a=tau*t,r=edge(a),shelf=11+4*sin(8*a)+2*cos(21*a);
    const depth=d<=38?d:mix(38,r,(d-38)/322);
-   return [polar(a,r-depth,.003),smooth(depth/shelf)];
+   return [polar(a,r-depth,.003),smooth(depth/(shelf*1.27))];
  });
 }
 
@@ -69,7 +92,8 @@ export function breakers(ctx,x,z,rx,rz,ring,previous){
    const hi=j=>at(j,-.96+.067*sin(j*3+x),.039);
    face(wet,at(k,-1.23,.039),at(n,-1.23,.039),hi(n),hi(k),-1);
    if((previous[k][0]-x)/rx>.06 || sin(z+3*k)<-.67)continue;
-   const white=(j,t)=>at(j,-1.132+.019*cos(j+z),.04+t*(.6+.34*sin(z*.142+2*j)));
+   const fetch=sat((x-previous[k][0])/rx);
+   const white=(j,t)=>at(j,-1.132+.019*cos(j+z),.04+t*(.35+.92*fetch)*(.71+.48*sin(z*.142+2*j)));
    face(pale,white(k,0),white(n,0),white(n,.72),white(k,.85),Y);
  }
 }
@@ -83,7 +107,7 @@ export function dock(ctx){
  // straight bows 4.36 m towards the sea. Recess the shore and quay around
  // this bend rather than letting the old rectangle clip the dry road.
  const inset=z=>port?5.9*smooth((z+184)/52)*smooth((182-z)/54):0;
- sheet(g,port?65:96,[0,.6,1.8,4,9,16,31,54,83,123,174,236,width],(d,t)=>{
+ sheet(g,port?260:320,[0,.6,1.8,4,8,13,19,25,32,43,58,73,95,123,174,236,width],(d,t)=>{
    const z=mix(z0,z1,t);
    return [[x-d-inset(z)*(1-d/width),y,z],smooth(d/(port?11+2*sin(.036*z):8+1.4*cos(.045*z)))];
  });
@@ -111,6 +135,7 @@ export function dock(ctx){
    course(damp,-.315,.489,.091,.081);
    course(stone,.087,.604,1.019,.177);
    if(i%2)continue;
+   shelter(ctx,xx,z,1.31,1.44);
    pipe(timber,[xx,-.16,z],[xx,1.55,z],.41,.36,7,true);
    pipe(damp,[xx,-.07,z],[xx,.42,z],.433,.421,7);
    pipe(iron,[xx,1.19,z],[xx,1.38,z],.398,.392,7);
@@ -123,6 +148,7 @@ export function dock(ctx){
  }
  if(port)for(let i=0;i<8;i++){
    const z=-184+i*58,px=-64-i%2*43;
+   shelter(ctx,px,z,24.5,12.5);
    box(damp,[px+24.52,.3,z],[.15,.625,24.95]);
    for(let j=-2;j<=2;j++){
      const u=z+5*j;

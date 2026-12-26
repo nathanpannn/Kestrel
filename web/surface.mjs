@@ -12,7 +12,13 @@ for(const [profile,names] of [
 ])for(const name of names)surfaces.set(name,profile);
 
 export function surfaceProfile(name){
- return surfaces.get(name)??(name==='ridge'||name.startsWith('ridge ')?1:name.startsWith('bark ')?3:0);
+ return surfaces.get(name)??(name.startsWith('ridge')?1:name.startsWith('bark ')?3:0);
+}
+
+// A separate blue channel lets sheltered water keep its lakebed colour.
+// Evaluate on the unsplit mesh, never once per shaded pixel.
+export function waterTint(x,z){
+ return .5+.23*Math.sin(.117*x+.041*z)+.17*Math.cos(.09*z-.037*x)+.09*Math.sin(.3*x-.136*z);
 }
 
 // Blend at authoring positions so adjacent batches agree at common edges.
@@ -21,8 +27,11 @@ export function terrainTint(profile,x,y,z,ny){
  if(profile===0||profile===5)return 1;
  const flat=Math.abs(ny);
  if(profile===1){
+   // Break up repeated strata with broad weathered patches that remain
+   // visible when the handheld renderer drops the detail texture.
    const bed=Math.sin(y*1.88+.33*Math.sin(x*.061+z*.093));
-   return .81+.16*flat+.078*bed+.045*Math.sin(x*.08-z*.134+y*.31);
+   const patch=Math.sin(x*.016+z*.027+y*.041)*Math.cos(z*.011-x*.023);
+   return .81+.16*flat+.058*bed+.083*patch+.038*Math.sin(x*.08-z*.134+y*.31);
  }
  if(profile===2){
    const hummock=Math.sin(.174*x+.051*z)*Math.sin(.118*z-.035*x);

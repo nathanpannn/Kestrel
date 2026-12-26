@@ -258,7 +258,9 @@ export function clip(track,car,pin=false){
  const bad={play:empty,error:'Damaged recording'};
  try{
    const [duration,,,,meta]=JSON.parse(packed);
-   if(!meta||meta.build!==build)return {play:empty,error:'Different game version'};
+   // Pose format, gates and rules are unchanged between these releases.
+   // Keep the original bytes for checksum and circuit validation below.
+   if(!meta||(meta.build!==build&&!(build==='1.8.0'&&meta.build==='1.7.0')))return {play:empty,error:'Different game version'};
    if(meta.revision!==(track.revision??1))return {play:empty,error:'Different circuit version'};
    if(!modes.includes(meta.mode)||meta.mode!==meta.settings.mode||
       meta.rules!==rules(track,car,meta.settings)||!Array.isArray(meta.gates)||meta.gates.length>2||

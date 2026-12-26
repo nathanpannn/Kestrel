@@ -93,7 +93,7 @@ void ray_gen()
         return;
     }
     float coat, alpha;
-    get_rt_reflection_roughness(uv, coat, alpha);
+    float visible_roughness = get_rt_reflection_roughness(uv, coat, alpha);
 
     // Owen-scrambled 2D Sobol per pixel eliminates directional wave scrolling while converging rapidly in NRD REBLUR;
     // under checkerboard each pixel is only traced every second frame, so shift frame by 1 to keep full Sobol stratification;
@@ -121,7 +121,7 @@ void ray_gen()
     // the sea mostly reflects sky, and misses already sample it prefiltered by roughness, a jittered lobe only adds sparkle noise
     // the sea surface is not in the tlas either, a wave slope reflecting below the horizon would pass through it and return the seabed
     // on real water that ray meets the next wave and mirrors the sky above it, so fold it back over the horizon
-    if (material_is_open_water(mat) && buffer_frame.ocean_enabled > 0.5f)
+    if ((material_is_open_water(mat) && buffer_frame.ocean_enabled > 0.5f) || kestrel_is_water(mat.terrain_coating_scale))
     {
         R   = reflect(-V, normal_ws);
         R.y = max(abs(R.y), 0.01f);
@@ -132,7 +132,10 @@ void ray_gen()
     // keeps the glossy ray until enough water fills the gaps between stones.
     if ((mat.flags & (1u << 22)) != 0 && mat.thickness > 0.0f && normal_ws.y > 0.94f && V.y > 0.0f)
     {
-        float mirror = smoothstep(0.00025f, 0.0035f, mat.thickness);
+        // Thickness applies to the whole strip. Only the resolved smooth
+        // fraction in each pixel may suppress the glossy ray.
+        float filled = 1.0f - smoothstep(0.095f,0.215f,visible_roughness);
+        float mirror = filled * smoothstep(0.00025f, 0.0035f, mat.thickness);
         float3 plane_ray = reflect(-V, float3(0.0f, 1.0f, 0.0f));
         R = normalize(lerp(R, plane_ray, mirror));
     }

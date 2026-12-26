@@ -1,6 +1,6 @@
 import {Y,O,add,mul,sub,unit,cross,lerp,beam,pipe,face,box,cos,sin,tau,grid} from './geometry.mjs';
 import {scree} from './terrain.mjs';
-import {lake} from './water.mjs';
+import {lake,shelter} from './water.mjs';
 import {nursery} from './plants.mjs';
 
 // Continuous erosion bands. The snow line follows the whole profile and
@@ -14,6 +14,8 @@ export function ridges({name,m}){
    [[.051,.105,.081],[.091,.143,.075],[.112,.187,.124],[.18,.244,.178],[.208,.282,.198]];
  for(let layer=0;layer<2;layer++){
    const rocks=colors.map((rgb,i)=>m('ridge'+layer+'_'+i,[...rgb.map((c,k)=>layer?c*.705+[.116,.144,.176][k]:c),.948]));
+   if(alpine)rocks.push(m('ridge'+layer+'_weathered',layer?
+     [.147,.186,.212,.975]:[.082,.118,.129,.975]));
    const N=240,H=14,phase=layer*3;
    const contour=(a,t)=>{
      const rise=.55+.18*sin(7*a+phase)+.149*cos(13*a-1.5*layer)+.059*sin(32*a)+.027*sin(73*a+1.23);
@@ -40,7 +42,18 @@ export function ridges({name,m}){
      const band=t+.13*sin(a*7+phase)+.038*cos(a*43+3*t);
      // Shelves retain snow below the snowline. Steep outcrops stay exposed.
      const slope=Math.abs(normals[i][j][1]);
-     const shade=alpine&&slope<.49?2:(alpine||sakura)&&h>line+(alpine?44*(.73-slope):0)?4:(alpine||sakura)&&h>.83*line?3:band>.64?2:band>.24?1:0;
+     let shade=(alpine||sakura)&&h>.83*line?3:band>.64?2:band>.24?1:0;
+     if(alpine){
+       const hollow=(at(i-1,j)[1]+at(i+1,j)[1])*.5-at(i,j)[1];
+       const ledge=at(i,j+1)[1]-2*at(i,j)[1]+at(i,j-1)[1];
+       const snow=h>line+24*(.84-slope)&&hollow>1.3&&slope>.57;
+       const shadow=normals[i][j][0]<-.26||hollow>3.5;
+       // Leave wind-scoured crests bare. Broad shaded faces, stained
+       // recesses and isolated snow pockets remain legible at distance.
+       if(snow)shade=4;
+       else if((ledge<-.58&&shadow)||hollow>7)shade=5;
+       else if(shadow||slope<.49)shade=Math.max(0,shade-1);
+     }else if(sakura&&h>line)shade=4;
      const g=rocks[shade],map=maps[shade];
      const vertex=(u,v)=>{
        const k=(u%N)*(H+1)+v;
@@ -86,6 +99,7 @@ export function alpinePark(ctx){
        }
        const t=a+j*.007, r=edge(t)-1.9+2.55*cos(7*i+j*3);
        const h=.52+.26*sin(i*3.1+j),center=polar(t,r,h);
+       shelter(ctx,center[0],center[2],2.1,1);
        const ring=Array.from({length:6},(_,k)=>{
          const phi=k*tau/6,dx=2.1*cos(phi),dz=sin(phi);
          return [polar(t+dz/370,r+dx,-.13),

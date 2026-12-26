@@ -1,7 +1,7 @@
 // Cape Sol. The ocean follows the headland on the negative X side. The
 // visible shelf ends above the water and the racing surface stays dry.
 import {Y,add,mul,grid,face,pipe,lathe,box,obox,beam,cos,sin,mix,tau} from './geometry.mjs';
-import {ocean,breakers} from './water.mjs';
+import {ocean,breakers,shelter} from './water.mjs';
 import {nursery} from './plants.mjs';
 
 export function cape(ctx){
@@ -38,6 +38,7 @@ export function cape(ctx){
  // Isolated eroded stacks. Each ring shares its footprint with adjacent
  // strata, but has independent fissures and a gently tilted crown.
  function headland(x,z,rx,rz,h,limestone=true){
+   if(limestone)shelter(ctx,x,z,rx*.81,rz*.81);
    const base=rand(0,tau),slope=rand(-.17,.17),N=12;
    const ribs=Array.from({length:N},(_,j)=>{
      const a=base+tau*j/N,w=rand(.78,1);

@@ -121,7 +121,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
     buildVenue({name,venue,world,m,frames,point,count,clearance,rand,paint,accent,black,concrete,steel,glass,red,neon,glow});
   }else if(!port){
    // Sandstone tables, eroded ledges, rock gardens and the desert floor.
-   const strata=[[.298,.088,.039],[.445,.141,.056],[.562,.228,.1],[.713,.376,.17],[.403,.126,.047]].map((c,j)=>m('ridge'+j,[...c,.95]));
+   const strata=[[.298,.088,.039],[.445,.141,.056],[.562,.228,.1],[.713,.376,.17],[.403,.126,.047]].map((c,j)=>m('ridge'+j,[...c,[.975,.89,.806,.912,.958][j]]));
    const bush=m('juniper',[.16,.214,.081,.84]),stem=m('cacti',[.064,.152,.067,.76]);
    box(sand,[160,-.101,135],[1830,.19,1820]);
    const mesas={name,venue,world,m,frames,point,count,clearance,rand,paint,accent,black,concrete,steel,glass,red,neon,glow};
@@ -155,7 +155,9 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
          // Offset the same plane on both sides of each fault. Reducing
          // its throw towards the cap keeps the crest continuous.
          const fault=j%4===0&&a+.74*b>.21?.041*(1-height):0;
-         const shelf=tilt*a+.015*sin(n*3+phase)+fault;
+         // One regional dip, also used by the arch. Preserve the
+         // original random phase as small local erosion.
+         const shelf=(.052*a-.027*b)*s*r/h+.22*tilt*a+.01*sin(n*3+phase)+fault;
          return [x+a*r*s+.093*h*height*cos(phase),
          h*(height+shelf*(1-.52*height**4)),z+b*r*s+.112*height*r];
        });
@@ -164,7 +166,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
          if(before){
            const ledge=profile[k-1][1]-profile[k][1];
            const sheltered=pts[t][0]<-.34&&pts[l][0]<-.34;
-           const dust=sheltered&&ledge>.21&&height<.41;
+           const dust=sheltered&&ledge>.145&&(height<.46||profile[k+1]?.[1]>width);
            face(dust?rust:strata[strataSeq[k]],before[t],row[t],row[l],before[l],sub(row[t],[x,row[t][1],z]));
          }
          if(k===profile.length-1)face(strata[3],row[t],row[l],top,null,Y);

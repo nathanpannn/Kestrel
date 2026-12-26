@@ -1,5 +1,6 @@
-import {terrainHeight,rootShade,scree} from './terrain.mjs';
-import {X,Y,Z,add,mul,sub,unit,cross,face,grid,beam,obox,box,pipe,tau,sin,cos} from './geometry.mjs';
+import {writeFileSync} from 'node:fs';
+import {terrainHeight,rootShade,scree,markGround} from './terrain.mjs';
+import {X,Y,Z,add,mul,sub,unit,cross,lerp,face,grid,beam,obox,box,pipe,tau,sin,cos} from './geometry.mjs';
 import {nursery} from './plants.mjs';
 
 // The side structures stand beyond the physical rails. Both spans are
@@ -246,8 +247,12 @@ export function ember(ctx){
  const floor=m('floor',[.154,.126,.048,.97]);
  grid(floor,46,46,(u,v)=>[230+(u-.5)*1900,-.004,140+(v-.5)*1900],Y);
  for(let layer=0;layer<2;layer++){
-   const colors=layer?[[.176,.149,.171],[.244,.227,.244],[.338,.308,.302],[.594,.556,.494]]:
-     [[.082,.069,.046],[.094,.112,.077],[.145,.114,.103],[.215,.151,.112]];
+   // Cooler foot and higher value on the distant band. Use absolute
+   // height, so a low saddle cannot form a bright line at the horizon.
+   const colors=layer?[[.142,.133,.157],[.174,.157,.182],[.213,.19,.205],
+     [.249,.227,.236],[.294,.268,.263],[.348,.31,.289]]:
+     [[.065,.072,.046],[.082,.099,.062],[.098,.112,.078],
+     [.129,.116,.091],[.157,.122,.097],[.189,.143,.11]];
    const cliff=colors.map((c,i)=>m('ridge ember '+layer+'_'+i,[...c,.973]));
    const n=323,steps=7;
    const shape=(j,k)=>{
@@ -261,11 +266,15 @@ export function ember(ctx){
    };
    const lines=Array.from({length:n},(_,j)=>Array.from({length:steps+1},(_,k)=>shape(j,k)));
    for(let j=0;j<n;j++)for(let k=0;k<steps;k++){
-     const a=lines[j],b=lines[(j+1)%n],tier=layer?(a[k+1][1]>275?3:a[k][1]>183?2:k>2?1:0):
-       (k<2?0:k<4?1:cos(j*.71)<0?2:3);
+     const a=lines[j],b=lines[(j+1)%n];
+     const height=(a[k][1]+a[k+1][1]+b[k][1]+b[k+1][1])*.25;
+     const cut=sin(j*tau/n*17-k/steps*3+layer)*sin(j*tau/n*44+k/steps*6);
+     const tier=Math.max(0,Math.min(5,Math.floor(height/(layer?57:24)+.56*cut)));
      face(cliff[tier],a[k],b[k],b[k+1],a[k+1],Y);
    }
  }
+ const finish=markGround(ctx,[moss,shale,concrete]),talus=[];
+ const seam=m('shale seam',[.084,.072,.052,.96]);
  // Rounded mounds and splintered cuts break up level turf at the verge.
  for(let i=22;i<frames.length-17;i+=3){
    for(const s of signs){
@@ -280,14 +289,32 @@ export function ember(ctx){
        const a=j*tau/8,b=(j+1)*tau/8;
        for(let k=0;k<3;k++){
          const g=!stone||k===2?moss:(j%3===0?concrete:shale);
-         face(g,strata(a,k),strata(b,k),strata(b,k+1),strata(a,k+1),Y);
+         const u=strata(a,k),v=strata(b,k),w=strata(b,k+1),t=strata(a,k+1);
+         face(g,u,v,w,t,Y);
+         if(stone&&k===0&&clearance(u[0],u[2])<39){
+           // Follow both triangles across the actual ledge diagonal.
+           const strip=(l,r,f)=>add(lerp(l,r,f),[0,.018,0]);
+           const lip=(l,r)=>strip(l,r,.95),toe=(l,r)=>strip(l,r,.91);
+           face(seam,toe(u,t),toe(u,w),lip(u,w),lip(u,t),Y);
+           face(seam,toe(u,w),toe(v,w),lip(v,w),lip(u,w),Y);
+           talus.push(lerp(u,v,.44+.2*cos(i+j)));
+         }
        }
        face(moss,strata(a,3),strata(b,3),rim(0,0,1),null,Y);
      }
    }
  }
 
- ctx.height=terrainHeight(ctx,['moss','shale']);
+ finish();
+ ctx.height=terrainHeight(ctx.support);
+ for(const [i,[x,,z]] of talus.entries()){
+   const y=ctx.height(x,z);
+   if(y>.32||clearance(x,z)<12||ctx.reserved(x,z,1))continue;
+   const r=.29+.17*sin(1.71*x+.34*z);
+   scree(i%4?shale:seam,[x,y,z],r,r*.74,i);
+ }
+ const report=process.env.KESTREL_SUPPORT_FILE;
+ if(report)ctx.patches=[];
  // Reuse the blossom atlas for the maple crowns, with warm leaf clusters
  // on the outer boughs and darker patches inside each canopy.
  const palette={'cherry dawn':[1,.314,.019],'cherry snow':[1,.69,.061],'cherry rose':[.867,.111,.023]};
@@ -322,4 +349,5 @@ export function ember(ctx){
      }
    }
  }
+ if(report)writeFileSync(report,JSON.stringify({faces:ctx.support,patches:ctx.patches}));
 }

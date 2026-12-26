@@ -313,8 +313,9 @@ RaySurface ray_surface_reconstruct(float ray_t, uint instance_index, uint primit
     {
         // At a secondary hit integrate unresolved ripples into the lobe.
         uint kind = (uint(-mat.terrain_coating_scale) - 16u) >> 2u;
-        kestrel_water_bed(kind,saturate(texcoord),mat.color.rgb,albedo);
-        roughness = saturate(roughness + 0.085f);
+        float2 shore = saturate(uv0*bary.x + uv1*bary.y + uv2*bary.z);
+        kestrel_water_bed(kind,shore,hit_pos.xz,mat.color.rgb,albedo);
+        roughness = saturate(mat.roughness + (kind == 3u ? 0.13f : 0.085f)*lerp(0.55f,1.0f,shore.y));
     }
     else
         puddle_water = ground_water_apply(terrain_shaded, is_road, is_paint, hit_pos, geometric, relief, footprint,

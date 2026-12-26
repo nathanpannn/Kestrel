@@ -40,6 +40,7 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
   const end=data.readUInt32LE(0)+4;
   const groups=JSON.parse(data.toString('utf8',4,end));
   let cursor=end,total=0,low=0,water=0,shore=0,deep=0,profiles=0;
+  const tints=new Set(),winds=new Set(),crossfall=new Set();
   for(const group of groups){
     const nv=group[7],ni=group[8],lod=group[15];
     assert(nv>0&&nv<=65536);
@@ -53,23 +54,29 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
       profiles++;
     }
     if(group[0]==='water'){
-      assert.equal(group[5],16,model+' requires baked water depth');
+      assert.equal(group[5],48,model+' requires depth and wind masks');
       for(let v=0;v<nv;v++){
         const p=cursor+v*12+9;
         if(data[p]===0)shore++;
         if(data[p]===255)deep++;
-        assert.equal(data[p+2],0);
+        winds.add(data[p+1]);tints.add(data[p+2]);
         water++;
       }
     }
     cursor+=12*nv;
+    if(group[0]==='road'&&model==='harbour'){
+      assert.equal(group[5],32,'Port Azure needs a crossfall mask');
+      for(let v=0;v<nv;v++)crossfall.add(data[cursor++]);
+    }
     if(['canopy','decals','livery'].includes(group[0]))cursor+=2*nv;
     for(let i=0;i<ni+lod;i++,cursor+=2)assert(data.readUInt16LE(cursor)<nv);
     total+=ni/3;low+=(lod||ni)/3;
   }
   assert.equal(cursor,data.length);
+  if(model==='harbour')assert(crossfall.has(0)&&crossfall.has(255),'missing road edge coordinates');
   if(['alpine','harbour','marina','cape'].includes(model)){
     assert(water&&shore&&deep,model+' needs shallow and deep gradients');
+    assert(winds.size>8&&tints.size>32,model+' missing shelter or bed variation');
   }else assert.equal(water,0,model+' unexpected water material');
   if(['alpine','harbour','marina','cape','mesa','verde','sakura','quay','ember'].includes(model))
     assert(profiles>0,model+' missing surface profiles');

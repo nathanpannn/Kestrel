@@ -1749,7 +1749,7 @@ namespace spartan
                 }
             }
 
-            if (water > 0.0f)
+            if (water > 0.0f && Weather::SprayEnabled())
             {
                 // The shoulder displaces a lateral fan of large drops. Only the
                 // finest fraction hangs in the wake, especially on a thin film.

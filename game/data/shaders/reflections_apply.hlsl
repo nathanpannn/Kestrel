@@ -7,6 +7,7 @@ Commercial use requires written permission and negotiated payment terms.
 
 //= INCLUDES ==================
 #include "common.hlsl"
+#include "kestrel_environment.hlsl"
 #include "common_glass.hlsl"
 #include "fog_volume.hlsl"
 #include "brdf.hlsl"
@@ -353,7 +354,17 @@ void main_cs(uint3 thread_id : SV_DispatchThreadID, uint3 group_id : SV_GroupID,
 #ifdef RAY_TRACING_ENABLED
         if (cell_share > 0.0f)
         {
-            if (mat.is_foliage() && sample_material.g < 0.05f && mat.clearcoat <= 0.001f &&
+            if (kestrel_is_water(mat.terrain_coating_scale) && !is_ray_traced_gi_enabled())
+            {
+                // Replace only the unresolved share. A normal lookup points
+                // at the zenith, use the reflected view for the horizon.
+                float3 reflected = reflect(camera_to_pixel,normal);
+                reflected.y = max(abs(reflected.y),0.01f);
+                float sky_mip = max(pass_float(pass_reflections_apply::mip_count)-1.0f,0.0f)*sample_material.r;
+                float3 sky = tex5.SampleLevel(samplers[sampler_trilinear_clamp],direction_sphere_uv(reflected),sky_mip).rgb;
+                reflection = lerp(reflection,sky*sample_material.a,cell_share);
+            }
+            else if (mat.is_foliage() && sample_material.g < 0.05f && mat.clearcoat <= 0.001f &&
                 cell_share >= 1.0f && !is_ray_traced_gi_enabled())
             {
                 // Without probes the broad lobe falls back to the sky. When GI is
@@ -381,7 +392,7 @@ void main_cs(uint3 thread_id : SV_DispatchThreadID, uint3 group_id : SV_GroupID,
                 float  cell_occlusion     = specular_occlusion_bent(bent_normal, visibility, dominant_direction, n_dot_v, roughness, roughness * roughness);
 
                 // when screen-probe rt gi is active, rt_gi_raw already holds temporally denoised diffuse irradiance (E/PI)
-                // at every pixel — 1 coherent 2D fetch instead of scattered 12MB hash-table probes and zero 0.25m cell seams
+                // at every pixel â€” 1 coherent 2D fetch instead of scattered 12MB hash-table probes and zero 0.25m cell seams
                 float  cell_confidence;
                 float3 cell;
                 if (is_ray_traced_gi_enabled())

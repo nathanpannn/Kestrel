@@ -38,6 +38,9 @@ namespace spartan
         static float GetRainPuddliness();
         // overrides the soak and the rain filled puddles, they then follow the rain again from there
         static void SetWetness(float wetness, float puddles);
+        static bool SprayEnabled();
+        struct Work { uint32_t rays, pending, hits, particles; float ms, rate; };
+        static inline Work work{};
         static inline float driving_spray = 0;
 
         // metres of water standing on the ground at a world point, the rain film plus the puddles the renderer draws there

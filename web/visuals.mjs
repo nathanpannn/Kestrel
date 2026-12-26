@@ -15,7 +15,8 @@ const host=http.createServer((req,res)=>{
  if(n==='/')return res.setHeader('Content-Type','text/html').end('<link rel="icon" href="data:,"><style>*{margin:0;overflow:hidden}canvas{width:100%;height:100%}</style><canvas id="scene"></canvas>');
  const f=path.resolve(root,'.'+n);
  if(!f.startsWith(root+path.sep)||!fs.statSync(f,{throwIfNoEntry:false})?.isFile())return res.writeHead(404).end();
- res.setHeader('Content-Type',({'.js':'text/javascript','.json':'application/json'})[path.extname(n)]||'application/octet-stream');
+ res.setHeader('Content-Type',({'.js':'text/javascript','.json':'application/json','.html':'text/html; charset=utf-8',
+  '.css':'text/css','.svg':'image/svg+xml','.jpg':'image/jpeg','.webmanifest':'application/manifest+json'})[path.extname(n)]||'application/octet-stream');
  if((task==='surfaces'||task==='details')&&n==='/render.js'){
    // Only the isolated review server exposes these light and decal switches.
    res.end(fs.readFileSync(f,'utf8')+"\n"+`
@@ -148,7 +149,7 @@ function monitorStorage(){
 let browser;
 try{
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome',args:[...(task==='loading'?['--enable-precise-memory-info']:[]),'--enable-gpu','--use-angle=d3d11','--disable-background-timer-throttling']});
- const film=task==='film',phone=task==='bench'||task==='loading',bench=task==='bench'||task==='bench-desktop',cal=task==='studio';
+ const film=task==='film',phone=task==='bench'||task==='loading'||task==='rain-phone',bench=task==='bench'||task==='bench-desktop',cal=task==='studio';
  const dims=film?[960,540]:phone?[844,390]:[1280,720];
  const page=await browser.newPage({viewport:{width:dims[0],height:dims[1]},deviceScaleFactor:phone?3:1,hasTouch:phone});
  page.on('pageerror',e=>{console.error(e.message.slice(0,200));process.exitCode=1});
@@ -239,6 +240,90 @@ try{
      console.log('loading',id,result.firstFrameMs.toFixed(1),'ms',result.peakTextures,'peak texture bytes');
      fs.writeFileSync(path.join(output,'loading.json'),JSON.stringify(scores,null,2));
    }
+ }else if(task==='rain'||task==='rain-phone'){
+   await select('harbour','berlinetta');
+   for(const speed of [20,45])for(const camera of [0,1,2,3]){
+     const result=await page.evaluate(([speed,camera])=>{
+       const canvas=document.querySelector('#scene');
+       const copy=document.createElement('canvas');
+       copy.width=480;copy.height=270;
+       const g=copy.getContext('2d',{willReadFrequently:true});
+       const pixels=()=>{
+         g.drawImage(canvas,0,0,copy.width,copy.height);
+         return g.getImageData(0,0,copy.width,copy.height).data;
+       };
+       const start=track.segments.findIndex(seg=>seg.distance>=200);
+       r.setQuality(0);r.setWeather(false,false);
+       window.pose(start/track.segments.length,speed);s.cut=true;
+       r.draw(s,1/60,false,camera);
+       if(r.getStats().rain)throw Error('Dry default failed');
+       r.setWeather(true,false);
+       for(let n=0;n<26;n++){
+         const metres=200+n*speed/60;
+         const i=track.segments.findIndex(seg=>seg.distance>=metres)-1;
+         const segment=track.segments[i];
+         window.pose((i+(metres-segment.distance)/segment.length)/track.segments.length,speed);
+         s.braking=n>=20;
+         r.draw(s,1/60,false,camera);
+       }
+       // Identical cut, position, time, weather and camera for both images.
+       const capture=reduced=>{
+         r.setWeather(true,reduced);s.cut=true;r.draw(s,0,false,camera);
+         const stats=r.getStats();
+         if(stats.rain!==1||stats.lens===reduced)throw Error('Rain visibility '+JSON.stringify(stats));
+         return {bytes:pixels(),jpg:canvas.toDataURL('image/jpeg',.95)};
+       };
+       const wet=capture(false),clear=capture(true);
+       let changed=0,central=0;
+       for(let j=0;j<wet.bytes.length;j+=4){
+         const x=(j/4)%copy.width;
+         if(Math.abs(wet.bytes[j]-clear.bytes[j])+Math.abs(wet.bytes[j+1]-clear.bytes[j+1])+
+            Math.abs(wet.bytes[j+2]-clear.bytes[j+2])<4)continue;
+         changed++;
+         if(Math.abs(x/copy.width-.5)<.32)central++;
+       }
+       if(!changed||central)throw Error('Lens coverage '+JSON.stringify({changed,central}));
+       return {changed,central,wet:wet.jpg,clear:clear.jpg,...r.getStats()};
+     },[speed,camera]);
+     const label='harbour-'+speed+'-view'+camera;
+     write(label+'-rain',result.wet);write(label+'-reduced',result.clear);
+     delete result.wet;delete result.clear;scores[label]=result;
+   }
+   await page.evaluate(()=>{
+     r.setWeather(true,false);
+     for(const [heat,quality] of [[2,0],[4,0],[-1,3]]){
+       r.setThermal(heat);r.setQuality(quality);r.draw(s,1/60,false,0);
+       const stats=r.getStats();
+       if(stats.rain||stats.lens)throw Error('Thermal or saver fallback '+JSON.stringify(stats));
+     }
+     r.setQuality(0);
+   });
+   await select('cape','berlinetta');
+   await page.evaluate(()=>{
+     window.pose(.08,20);r.draw(s,1/60,false,0);
+     if(r.getStats().rain)throw Error('Weather leaked to Cape Sol');
+   });
+   // Confirm that changing visual preferences leaves the race setup intact.
+   await page.goto('http://127.0.0.1:'+host.address().port+'/index.html');
+   const open=async()=>{
+     await page.locator('#tune').click();
+     await page.locator('[data-tab=style]').click();
+   };
+   await open();
+   const setup=()=>page.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('kestrel-setup-')).sort());
+   const before=JSON.stringify(await setup());
+   for(const id of ['rain','lens']){
+     const b=page.locator('#'+id);
+     if(await b.getAttribute('aria-pressed')!=='false')throw Error('Default '+id);
+     await b.click();
+   }
+   await page.locator('#done').click();
+   if(JSON.stringify(await setup())!==before)throw Error('Setup changed with cosmetic settings');
+   await page.reload();await open();
+   for(const id of ['rain','lens'])if(await page.locator('#'+id).getAttribute('aria-pressed')!=='true')
+     throw Error('Lost preference '+id);
+   fs.writeFileSync(path.join(output,'rain.json'),JSON.stringify(scores,null,2));
+   console.log('Rain, lens coverage, heat, saver and persistence passed for',Object.keys(scores).length,'views and speeds');
  }else if(task==='landscape'){
    const fits=await page.evaluate(async names=>{
      const {fitGantry,titleWidth}=await import('./landscape.js');
@@ -267,7 +352,7 @@ try{
    for(const [id,distance] of Object.entries(locations)){
      const start=performance.now();
      await select(id,'berlinetta');
-     const fraction=distance/await page.evaluate(()=>track.length);
+     const fraction=await page.evaluate(d=>track.segments.findIndex(seg=>seg.distance>=d)/track.segments.length,distance);
      await shot(id+'-grid',0,0,false,0,0);
      const firstImageMs=performance.now()-start;
      await shot(id+'-shore',fraction,1,false,0,0);
@@ -307,8 +392,9 @@ try{
    }
  }else if(task==='details'){
    for(const [id,side,stations] of [
-     ['marina',-1,[1099,1152,1205,1258]],['harbour',1,[946]],['quay',-1,[126]],
-     ['sakura',-1,[892,937,992]],['alpine',1,[1220,1360]],['verde',1,[921,1002]]
+     ['marina',-1,[1099,1152,1205,1258,3040,3170,3302]],['harbour',1,[156,235,315,946]],['quay',-1,[126]],
+     ['sakura',-1,[892,937,992]],['alpine',1,[1192,1220,1360,1466]],['verde',1,[921,1002]],
+     ['cape',-1,[152,215,365]],['ember',1,[130]]
    ]){
      await select(id,'berlinetta');
      for(const metres of stations){

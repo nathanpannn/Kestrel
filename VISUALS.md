@@ -1,4 +1,4 @@
-# Kestrel Motorsport circuit guide · v1.7.0
+# Kestrel Motorsport circuit guide · v1.8.0
 
 ## Garage and camera controls
 
@@ -30,7 +30,7 @@ Each lap has four stretches of distinctive scenery. Use the gaps between them to
 | **Cape Sol** · 3,409 m | Beacon point 152–365 | Upper terrace 935–1,110 | Aqueduct road 1,895–2,290 | Sailing club 2,900–3,190 |
 | **Ember Pass** · 3,420 m | Timber crossing 264–475 | Railway cut 818–1,080 | Maple bend 2,045–2,300 | Fire lookout 2,820–3,175 |
 
-## What to look for in v1.7.0
+## What to look for in v1.8.0
 
 - **Alpine Ring** · Blue markers lead into the ice and snow section at roughly 780–1,020 m. Beyond it, turquoise shallows meet wet stone slabs and loose pebbles.
 - **Red Mesa** · Sandstone layers run through the arch pillars. Fragments collect at the foot of the stepped quarry.
@@ -69,13 +69,14 @@ In [corridor.mjs](game/proving_ground/art/corridor.mjs), each zone stores start 
 After [setup](README.md) and copying the updated game overlay into the engine directory, run these commands there.
 
 ```sh
-node --max-old-space-size=4096 proving_ground/build_world.mjs
+KESTREL_SUPPORT_FILE=support.json node --max-old-space-size=4096 proving_ground/build_world.mjs
 node proving_ground/check_patches.mjs
 node proving_ground/check_track.mjs
 node proving_ground/check_venues.mjs
+node proving_ground/check_terrain.mjs support.json
 ```
 
-The venue check reads all nine meshes, validates districts, wheel pivots, water levels and depth ranges, and checks vertex clearance near the road. The track check verifies the collision barriers. The v1.7.0 course meshes range from 215,645 to 387,988 triangles before culling. Each must stay below 400,000 triangles and at or below 1,024 groups.
+The venue check reads all nine meshes, validates districts, wheel pivots, water levels and depth ranges, and checks vertex clearance near the road. The track check verifies the collision barriers. Each must stay below 400,000 triangles and at or below 1,024 groups.
 
 From the repository root, refresh and check the assets shared by the web game and Android package.
 
@@ -85,3 +86,20 @@ node web/landscape.test.mjs
 node web/render-profile.test.mjs
 node web/performance.test.mjs
 ```
+
+## Timing a drive
+
+Launch the Windows game with `--kestrel-frame-log`, drive, then quit normally. Keep both CSV files from `logs` together when archiving a test. The first file tracks engine updates, simulation waits, delayed GPU samples, distance, weather, rain work and actual dimensions. The second contains raw compositor counters. Gaps or repeated IDs do not establish a complete display cadence. The logger is opt-in and stops after 240,000 samples.
+
+In a built developer checkout, run the following commands from the engine root. Use a fresh output directory for each drive.
+
+```sh
+node tools/mcp/spartan_engine/kestrel_visuals.mjs --trace --no-stills --full-lap --kestrel-60 --tracks=ember,harbour
+node tools/mcp/spartan_engine/kestrel_visuals.mjs --trace --no-stills --balanced --cut --kestrel-approach
+node tools/mcp/spartan_engine/kestrel_visuals.mjs --trace --no-stills --balanced --kestrel-rain
+python tools/car_validation/frame_report.py --compact logs/kestrel-frames.csv
+```
+
+The report also accepts a trace JSON file or the runner's console log. The short Ember approach starts at 2,370 m. Use `--kestrel-slow` or `--kestrel-fast` to step at 20 or 45 m/s at 60 updates per second. A full lap overrides the approach. On Port Azure, `--kestrel-rain` holds the visual weather steady for replay comparisons. The live three-lap event checks transitions and scoring.
+
+Change one variable per run. Compare `--kestrel-stock-workers`, `--kestrel-fresh-grid`, `--kestrel-full-rain`, `--kestrel-half-rain`, `--kestrel-no-spray`, `--kestrel-no-reflections`, `--kestrel-no-bloom` or `--kestrel-no-lens` against a run at the same output, base and input dimensions. Check the rain and particle columns. A centreline replay cannot measure spray from a live tyre contact patch.

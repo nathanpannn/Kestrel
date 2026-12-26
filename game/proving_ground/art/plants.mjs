@@ -1,4 +1,4 @@
-import {terrainHeight,rootShade} from './terrain.mjs';
+import {terrainHeight,rootShade,markGround,litter} from './terrain.mjs';
 import {Y,add,mul,sub,unit,cross,lerp,face,pipe,beam,box,cos,sin,tau} from './geometry.mjs';
 
 // Foliage uses a single UV atlas, with a quarter turn of variation between
@@ -16,6 +16,10 @@ function spray(g,tile,a,b,span,up,flip=false){
  g.i.push(base,base+1,base+2,base,base+2,base+3);
 }
 const radial=(a,w,h=0)=>[cos(a)*w,h,sin(a)*w];
+// The same light gaps drive inner crown density and clusters of understory.
+function sunGap([x,,z]){
+ return .5+.31*cos(.065*x-.031*z)+.19*sin(.094*z+.07*x);
+}
 export function nursery(ctx){
  const {m,rand}=ctx;
  const leaf=(n,r,g,b)=>m(n,[r,g,b,.89,0,0,512]);
@@ -52,6 +56,7 @@ export function nursery(ctx){
    const family=Math.floor(rand(0,3));
    const phase=rand(0,tau),lean=radial(phase,h*rand(.023,[.065,.101,.161][family]));
    const density=.107*cos(root[0]*.069)+.068*sin(root[2]*.112);
+   const cover=ctx.name==='verde'||ctx.name==='sakura'?1.15-.53*sunGap(root):1;
    const spread=[.88,1.08,.94][family]*(1+density),height=[1.19,.92,.95][family];
    const at=(x,y,z=0)=>add(root,add(mul(lean,y),radial(phase+z,x*h,y*h)));
    const mid=pine?rand(.51,.64):rand(.20,.35);
@@ -81,7 +86,8 @@ export function nursery(ctx){
      const branches=close?5:3;
      for(let k=0;k<branches;k++){
        const t=angle+k*2.39996+rand(-.31,.31);
-       const breadth=h*rand(.302,.465)*(close?1:1.28)*spread;
+       // Preserve the outer leading bough and the silhouette of each tip.
+       const breadth=h*rand(.302,.465)*(close?1:1.28)*spread*(k===0?1:cover);
        const start=lerp(joint,tip,rand(.52,.93));
        const d=h*rand(.102,.22);
        const end=add(tip,radial(t,d,h*rand(.125,pine?.178:.29)));
@@ -155,6 +161,7 @@ export function parkland(ctx){
  // Banked ground above the verges breaks up the horizon and buries the
  // bases of the distant groves. Low perimeter vertices meet the ground.
  const moss=[m('foothill lawn',pink?[.083,.132,.053,.98]:[.083,.17,.032,.98]),m('foothill moss',pink?[.105,.145,.058,.97]:[.117,.189,.047,.97])];
+ const finish=markGround(ctx,moss);
  for(let i=18;i<count-14;i+=4){
    for(const sign of [-1,1]){
      const center=point(i,sign*rand(31,87),-.2);
@@ -180,7 +187,8 @@ export function parkland(ctx){
      }
    }
  }
- ctx.height=terrainHeight(ctx,['foothill lawn','foothill moss']);
+ finish();
+ ctx.height=terrainHeight(ctx.support);
  // The mowing bands along Pine Avenue darken under the pines.
  // Use the surface ribbon for colour, then ramp up to short tufts.
  if(name==='verde'){
@@ -212,16 +220,17 @@ export function parkland(ctx){
      if(rand(0,1)<.48+.1*grove){
        const b=point(i,s*rand(11.6,15.3),-.05);
        if(clearance(b[0],b[2])<11.5)continue;
-       const a=rand(0,tau);
+       const a=rand(0,tau),light=sunGap(b),vigor=.56+.61*light;
        for(let k=0;k<4;k++){
-         const v=add(b,radial(a+k*1.56,rand(.1,1.32)));
+         const v=add(b,radial(a+k*1.56,rand(.1,1.32)*vigor));
          v[1]+=ctx.height(v[0],v[2]);
-         plants.tuft(v,rand(.64,1.68),rand(1.24,2.85),k%2?2:0);
+         plants.tuft(v,rand(.64,1.68)*vigor,rand(1.24,2.85)*vigor,k%2?2:light>.71?1:0);
        }
        if(i%3===0){
          for(let j=0;j<4;j++){
            const r=rand(.62,1.1),v=add(b,radial(a+j*1.57,r*.48,-.21));
-           spray(pink&&i%2?m('cherry dawn'):m('leaf deep'),pink&&i%2?0:1,v,add(v,radial(a+j,1.07,1.74*r)),radial(a+j+1.57,2.32),Y);
+           v[1]+=ctx.height(v[0],v[2]);
+           spray(pink&&i%2?m('cherry dawn'):m('leaf deep'),pink&&i%2?0:1,v,add(v,radial(a+j,1.07*vigor,1.74*r*vigor)),radial(a+j+1.57,2.32),Y);
          }
        }
      }
@@ -250,9 +259,10 @@ export function parkland(ctx){
    for(let k=0;k<8;k++)face(cover,edge[k],edge[(k+1)%8],top,null,Y);
    for(let k=0;k<6;k++)plants.tuft(lerp(edge[k],top,.23),rand(.43,.926),rand(1.3,2.5),k%3);
    if(pink)for(let k=0;k<7;k++){
-     const d=rand(11.04,13.68),f=rand(-3.42,3.42),base=at(d,f);
-     const h=ctx.height(base[0],base[2])+rand(.017,.031);
-     face(petals,at(d-.21,f,h),at(d,f+.24,h),at(d+.15,f+.02,h),at(d,f-.14,h),Y);
+     const d=rand(11.04,13.68),f=rand(-3.42,3.42);
+     const lift=rand(.017,.031),a=at(d-.21,f),b=at(d,f+.24),c=at(d+.15,f+.02),e=at(d,f-.14);
+     litter(ctx,petals,[a,b,c],lift);
+     litter(ctx,petals,[a,c,e],lift);
    }
  }
  // Plant a line of near trees just beyond the garages.

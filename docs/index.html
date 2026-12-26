@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="application-version" content="1.7.0">
+<meta name="application-version" content="1.8.0">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a0f16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kestrel Motorsport</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="garage.css?v=1.7.0">
+<link rel="stylesheet" href="garage.css?v=1.8.0">
 </head>
 <body>
 <canvas id="scene" aria-label="Kestrel race view"></canvas>
@@ -88,7 +88,10 @@
 <div class="choices">
 <button data-pref="rim">Wheels <b></b></button><button data-pref="sound">Tyre sounds <b></b></button>
 <button id="layout">Arrange controls <b>EDIT</b></button><button id="graphics">Graphics <b></b></button>
+<button id="rain" aria-describedby="weatherNote">Port Azure rain <b>Off</b></button>
+<button id="lens" aria-describedby="weatherNote">Reduce lens effects <b>Off</b></button>
 </div>
+<p id="weatherNote">Rain changes the view only. Reduce lens effects to clear droplets from the camera. Battery Saver and high heat pause rain.</p>
 <div id="calibrate">
 <label>Keyboard response<input id="keyRate" type="range" min="0.4" max="2" step="0.1"></label>
 <label>Stick dead zone<input id="dead" type="range" min="0" max="0.4" step="0.01"></label>
@@ -120,6 +123,6 @@
   <button id="wide" hidden>OPEN LANDSCAPE</button>
 </section>
 <div id="error" hidden role="alert"><span id="errorText"></span><button id="retry">RETRY</button></div>
-<script type="module" src="game.js?v=1.7.0"></script>
+<script type="module" src="game.js?v=1.8.0"></script>
 </body>
 </html>

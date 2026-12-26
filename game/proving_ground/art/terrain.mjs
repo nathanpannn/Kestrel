@@ -1,4 +1,4 @@
-import {Y,add,face,cos,sin,tau} from './geometry.mjs';
+import {Y,add,face,cos,sin,tau,lerp} from './geometry.mjs';
 
 // A connected lip, drainage channel and tapering back slope. Drop both ends
 // below grade where the channel runs into a district or a paved apron.
@@ -11,6 +11,7 @@ export function roadBanks(ctx){
  const wet=m('drain bed',dry?[.269,.104,.043,.96]:[.081,.071,.048,.79]);
  const grass=m('bank turf',dry?[.467,.238,.096,.946]:rock?[.124,.156,.064,.94]:
    coast?[.241,.205,.068,.93]:name==='ember'?[.146,.12,.049,.93]:[.094,.145,.043,.97]);
+ const finish=markGround(ctx,[stone,wet,grass]);
  for(const side of [-1,1]){
    const rows=Array.from({length:count},(_,i)=>{
      if(i<20||i>count-16)return;
@@ -33,39 +34,82 @@ export function roadBanks(ctx){
      }
    }
  }
+ finish();
 }
 
-// Index the actual, already triangulated banks once at bake time. Interpolate
-// the highest ground under each plant, even where several hillocks overlap.
-export function terrainHeight(ctx,names){
+// Capture only indices emitted in this scope. Other uses of a shared
+// material (roofs, headwalls or scattered stones) do not support plants.
+export function markGround(ctx,groups){
+ const ranges=groups.map(g=>[g,g.i.length]);
+ return ()=>{
+   const faces=ctx.support??=[];
+   for(const [g,start] of ranges){
+     for(let i=start;i<g.i.length;i+=3){
+       const corners=g.i.slice(i,i+3).map(k=>add(g.origin,g.v.slice(k*8,k*8+3)));
+       faces.push({material:g.name,index:i/3,corners});
+     }
+   }
+ };
+}
+
+export function terrainHeight(faces){
  const bins=new Map(),cell=x=>Math.floor(x/16),key=(x,z)=>x*65536+z;
- for(const name of [...names,'verge gravel','bank turf','drain bed']){
-   const group=ctx.world.groups.get(name);
-   if(!group)continue;
-   const {v,i}=group;
-   for(let j=0;j<i.length;j+=3){
-     const [a,b,c]=i.slice(j,j+3).map(k=>v.slice(8*k,8*k+3));
-     const [ax,ay,az]=a,bx=b[0]-ax,bz=b[2]-az,cx=c[0]-ax,cz=c[2]-az;
-     const den=bx*cz-bz*cx;
-     if(Math.abs(den)<1e-6)continue;
-     const height=(x,z)=>{
-       const u=((x-ax)*cz-(z-az)*cx)/den,w=((z-az)*bx-(x-ax)*bz)/den;
-       return u>=0&&w>=0&&u+w<=1?ay+(b[1]-ay)*u+(c[1]-ay)*w:0;
-     };
-     for(let x=cell(Math.min(ax,b[0],c[0]));x<=cell(Math.max(ax,b[0],c[0]));x++){
-       for(let z=cell(Math.min(az,b[2],c[2]));z<=cell(Math.max(az,b[2],c[2]));z++){
-         const k=key(x,z);
-         if(!bins.has(k))bins.set(k,[]);
-         bins.get(k).push(height);
-       }
+ for(const {material,index,corners:[a,b,c]} of faces){
+   const [ax,ay,az]=a,bx=b[0]-ax,bz=b[2]-az,cx=c[0]-ax,cz=c[2]-az;
+   const den=bx*cz-bz*cx;
+   if(Math.abs(den)<1e-6)continue;
+   const slope=Math.hypot(((b[1]-ay)*cz-(c[1]-ay)*bz)/den,((c[1]-ay)*bx-(b[1]-ay)*cx)/den);
+   const sample=(x,z)=>{
+     const u=((x-ax)*cz-(z-az)*cx)/den,w=((z-az)*bx-(x-ax)*bz)/den;
+     if(u<0||w<0||u+w>1)return;
+     return {y:ay+(b[1]-ay)*u+(c[1]-ay)*w,material,index,slope};
+   };
+   for(let x=cell(Math.min(ax,b[0],c[0]));x<=cell(Math.max(ax,b[0],c[0]));x++){
+     for(let z=cell(Math.min(az,b[2],c[2]));z<=cell(Math.max(az,b[2],c[2]));z++){
+       const k=key(x,z);
+       if(!bins.has(k))bins.set(k,[]);
+       bins.get(k).push(sample);
      }
    }
  }
- return (x,z)=>{
-   let y=0;
-   for(const sample of bins.get(key(cell(x),cell(z)))||[])y=Math.max(y,sample(x,z));
-   return y;
- };
+ const base={y:0,material:'floor',index:-1,slope:0};
+ function hit(x,z){
+   let best=base;
+   for(const sample of bins.get(key(cell(x),cell(z)))||[]){
+     const h=sample(x,z);
+     if(h&&h.y>best.y)best=h;
+   }
+   return best;
+ }
+ const height=(x,z)=>hit(x,z).y;
+ height.hit=hit;
+ return height;
+}
+
+// Refine only the triangle spanning a crease. Midpoints catch ridges
+// that miss the centre. Keep the original centre covered by child faces.
+function drape(ctx,g,a,b,c,lift,depth=0){
+ const points=[a,b,c],mid=points.map((v,i)=>lerp(v,points[(i+1)%3],.5));
+ const center=lerp(mid[0],c,1/3);
+ let error=0;
+ for(const p of [...mid,center]){
+   const hit=ctx.height.hit(p[0],p[2]);
+   if(hit.slope>3.73)return; // No litter on walls steeper than 75 degrees.
+   const y=hit.y+lift;
+   error=Math.max(error,Math.abs(p[1]-y));
+   p[1]=y;
+ }
+ if(error<.037||depth===4){
+   face(g,a,b,c,null,Y);
+   return;
+ }
+ for(let i=0;i<3;i++)drape(ctx,g,points[i],mid[i],mid[(i+2)%3],lift,depth+1);
+ drape(ctx,g,...mid,lift,depth+1);
+}
+
+export function litter(ctx,g,points,lift=.017){
+ const corners=points.map(([x,,z])=>[x,ctx.height(x,z)+lift,z]);
+ drape(ctx,g,...corners,lift);
 }
 
 // Small non-circular patches of litter densest at the stem. Drape every
@@ -76,15 +120,19 @@ export function rootShade(ctx,[x,,z],r){
    pink?ctx.m('root loam',[.086,.061,.041,.97]):ctx.m('pine litter',[.124,.081,.039,.92]);
  const at=(k,d)=>{
    const a=k*tau/7+x*.11,u=x+d*cos(a),w=z+.83*d*sin(a);
-   return [u,.017+ctx.height(u,w),w];
+   return [u,0,w];
  };
  const rim=k=>at(k,r*(1+.17*cos(k*tau*3/7+z)));
- for(let k=0;k<7;k++)face(g,at(0,0),rim(k),rim(k+1),null,Y);
+ for(let k=0;k<7;k++){
+   const start=g.i.length/3,points=[at(0,0),rim(k),rim(k+1)];
+   litter(ctx,g,points);
+   if(ctx.patches)ctx.patches.push({start,end:g.i.length/3,points});
+ }
  if(autumn||pink){
    const leaves=pink?ctx.m('fallen blossom',[.79,.435,.476,.79]):ctx.m('ochre leaf',[.51,.173,.018,.94]);
    for(const k of [1,3,5]){
-     const p=add(at(k,r*(.62+.19*cos(x+k))),[0,.017,0]);
-     face(leaves,add(p,[-.09,0,0]),add(p,[0,0,.10]),add(p,[.17,0,-.06]),null,Y);
+     const p=at(k,r*(.62+.19*cos(x+k)));
+     litter(ctx,leaves,[add(p,[-.09,0,0]),add(p,[0,0,.10]),add(p,[.17,0,-.06])],.034);
    }
  }
 }

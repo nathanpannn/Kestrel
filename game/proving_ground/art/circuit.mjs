@@ -1,5 +1,5 @@
 import {roadBanks} from './terrain.mjs';
-import {dock} from './water.mjs';
+import {dock,windMask,shelter} from './water.mjs';
 import {cape} from './cape.mjs';
 import {ember} from './ember.mjs';
 import {districts,stencil} from './corridor.mjs';
@@ -199,6 +199,11 @@ function yacht(ctx,x,z,length,bearing){
  const X=[cos(bearing),0,-sin(bearing)],Z=[sin(bearing),0,cos(bearing)];
  const f=length/25;
  const p=(u,y,t)=>[x+f*(u*X[0]+t*Z[0]),f*y,z+f*(u*X[2]+t*Z[2])];
+ // Sample the hull along its keel so tilted yachts shelter the right side.
+ for(const t of [-8,-2,4,9]){
+   const [u,,v]=p(0,0,t);
+   shelter(ctx,u,v,(t===9?2:3.4)*f,3.8*f);
+ }
  const sections=[[-12,2.9],[-10,3.72],[-4,4.21],[2,4.12],[6,3.37],[10,1.88],[13,.08]];
  for(let j=1;j<sections.length;j++){
    const [u,w]=sections[j-1],[v,r]=sections[j];
@@ -466,12 +471,12 @@ export function buildVenue(ctx){
  roadBanks(ctx);
  if(ctx.name==='mesa')return;
  if(ctx.name!=='harbour')paddock(ctx);
- if(ctx.name==='cape'){cape(ctx);return}
+ if(ctx.name==='cape'){cape(ctx);windMask(ctx);return}
  if(ctx.name==='ember'){ember(ctx);return}
  if(ctx.name==='quay'){freightYard(ctx);return}
- if(ctx.name==='marina'){skyline(ctx);waterfront(ctx);return}
- if(ctx.name==='harbour'){waterfront(ctx);return}
+ if(ctx.name==='marina'){skyline(ctx);waterfront(ctx);windMask(ctx);return}
+ if(ctx.name==='harbour'){waterfront(ctx);windMask(ctx);return}
  ridges(ctx);
- if(ctx.name==='alpine')alpinePark(ctx);
+ if(ctx.name==='alpine'){alpinePark(ctx);windMask(ctx)}
  else gardens(ctx);
 }

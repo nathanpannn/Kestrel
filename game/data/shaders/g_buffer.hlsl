@@ -2193,8 +2193,9 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
         if ((material.flags & (1u << 22)) != 0 && material.thickness > 0.0f && road_geom_n.y > 0.99f)
         {
             float depth_m = material.thickness;
-            float fill = smoothstep(0.00025f, 0.0035f, depth_m);
-            float film = lerp(0.54f, 1.0f, fill);
+            float retention = kestrel_road_retention(position_world.xz,height_map,road_footprint);
+            float fill = smoothstep(0.00025f, 0.0035f, depth_m) * smoothstep(0.19f,0.80f,retention);
+            float film = lerp(0.34f + 0.20f*retention, 1.0f, fill);
             albedo.rgb *= 1.0f - 0.31f * film;
             roughness = lerp(roughness, lerp(0.21f, 0.068f, fill), film);
             normal = normalize(lerp(normal, road_geom_n, film * 0.98f));
@@ -2241,8 +2242,6 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
         foliage_sun_shadow = max(foliage_sun_shadow, (1.0f - crown_ao) * 0.48f);
     }
 
-    // V measures metres downstream, wrapped at 32 m. Integer cycles per
-    // interval keep the phases continuous across segment boundaries.
     [branch]
     if (scenic_water)
     {
@@ -2251,16 +2250,16 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
         uint detail = code & 3u;
         float2 shore = saturate(vertex.uv_misc.xy);
         float3 bed;
-        kestrel_water_bed(kind,shore,material.color.rgb,bed);
+        kestrel_water_bed(kind,shore,position_world.xz,material.color.rgb,bed);
         float2 world_uv = position_world.xz;
         float2 dx = dpdx_world.xz;
         float2 dy = dpdy_world.xz;
         float pixel_m = max(length(dx),length(dy));
         float offshore = smoothstep(0.0f,0.31f,shore.x);
-        float wave_strength = kind == 0u ? 0.13f : kind == 1u ? 0.28f : kind == 2u ? 0.20f : 0.115f;
-        float tiling = kind == 1u ? 0.052f : kind == 2u ? 0.24f : 0.105f;
-        float speed = kind == 1u ? 0.054f : kind == 2u ? 0.061f : 0.031f;
-        float t = (float)buffer_frame.time * speed;
+        float tiling = kind == 1u ? 0.052f : kind == 3u ? 0.24f : 0.105f;
+        float speed = kind == 1u ? 0.054f : kind == 3u ? 0.061f : 0.031f;
+        float seconds = (float)buffer_frame.time;
+        float t = seconds * speed;
         float2 slope = 0.0f;
         float cutoff_m = detail == 0u ? 56.0f : detail == 1u ? 132.0f : 220.0f;
         float resolved = (1.0f - smoothstep(0.46f * cutoff_m,cutoff_m,distance)) *
@@ -2283,11 +2282,15 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
         }
         // The wave normals are the only motion. No silhouette displacement,
         // screen-space film, transparent sorting or travelling shoreline.
-        float activity = resolved * lerp(0.34f,1.0f,offshore);
-        slope *= activity * wave_strength;
+        slope = resolved * kestrel_water_slope(kind,world_uv,shore,slope,seconds,pixel_m);
+        [branch]
+        if (kind == 2u && rain_weather_rain() > 0.0f && pixel_m < 0.024f && resolved > 0.0f)
+            slope += rain_ripples(world_uv,rain_weather_rain(),seconds) *
+                (0.38f*resolved*(1.0f-smoothstep(0.006f,0.024f,pixel_m)));
         normal = normalize(float3(-slope.x,1.0f,-slope.y));
         albedo.rgb = bed;
-        roughness = clamp(material.roughness + 0.115f*(1.0f-resolved) + 0.035f*(1.0f-offshore),0.095f,0.36f);
+        float distant_blur = kind == 3u ? 0.176f : 0.115f;
+        roughness = clamp(material.roughness + distant_blur*(1.0f-resolved) + 0.035f*(1.0f-offshore),0.095f,0.39f);
         metalness = 0.0f;
         // PBR handles Fresnel with IOR 1.333 and the same visible scene
         // reflections as the car. Sky IBL is available on the raster path.
@@ -2690,6 +2693,13 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
             float3 exterior = normal * rain_face_sign;
             rain_apply(rain_surface, albedo.rgb, exterior, roughness, metalness, pass_is_transparent());
             normal = exterior * rain_face_sign;
+            if (is_road && !is_paint && wet > 0.0f)
+            {
+                float retention = kestrel_road_retention(position_world.xz,height_map,footprint);
+                float pool = smoothstep(0.08f,0.63f,puddle_water);
+                float damp = lerp(0.105f,-0.043f,retention) * wet * (1.0f-pool);
+                roughness = max(0.06f,lerp(roughness+damp,min(roughness,0.085f),pool));
+            }
         }
         else if (skin_layers)
         {

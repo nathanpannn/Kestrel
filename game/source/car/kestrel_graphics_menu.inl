@@ -32,14 +32,14 @@ if(!garage.settings)
         }
         auto p=gfx::current;
         static int focus=0;
-        if(key(KeyCode::Arrow_Down))focus=(focus+2)%16;
-        if(key(KeyCode::Arrow_Up))focus=(focus+14)%16;
+        if(key(KeyCode::Arrow_Down))focus=(focus+2)%18;
+        if(key(KeyCode::Arrow_Up))focus=(focus+16)%18;
         if(key(KeyCode::Arrow_Left)||key(KeyCode::Arrow_Right))focus^=1;
         auto button=[&](int i,const char* title,const char* value,bool enabled=true){
-            const float px=x+32+(i%2)*380.f,py=y0+71+int(i/2)*54.f;
-            const bool hot=enabled&&hover(px,py,364,46);
-            canvas->AddRectFilled(pt(px,py),pt(px+364,py+46),hot?IM_COL32(53,66,79,255):IM_COL32(29,39,51,255),5*s);
-            if(focus==i)canvas->AddRect(pt(px,py),pt(px+364,py+46),orange,5*s);
+            const float px=x+32+(i%2)*380.f,py=y0+71+int(i/2)*48.f;
+            const bool hot=enabled&&hover(px,py,364,43);
+            canvas->AddRectFilled(pt(px,py),pt(px+364,py+43),hot?IM_COL32(53,66,79,255):IM_COL32(29,39,51,255),5*s);
+            if(focus==i)canvas->AddRect(pt(px,py),pt(px+364,py+43),orange,5*s);
             label(px+14,py+15,16,enabled?milk:muted,title);
             label(px+268,py+14,16,enabled?orange:muted,value,true);
             if(enabled)arrow(px+344,py+23,1,milk);
@@ -48,6 +48,7 @@ if(!garage.settings)
         };
         bool changed=true,custom=false;
         const bool rt=!gfx::raster;
+        const char* bases[]={"1080p cap","Native","900p cap","720p cap"};
         const char* levels[]={"Low","Balanced","High"};
         const char* capNames[]={"60","90","120","144","240","Uncapped","80"};
         const char* distances[]={"90 m","180 m","300 m","Unlimited"};
@@ -73,6 +74,8 @@ if(!garage.settings)
         else if(button(13,"60 FPS setup","Apply"))p.economy();
         else if(button(14,"Restore defaults","Reset")){p=gfx::Profile{};if(gfx::recovery){p.select(gfx::Performance);p.upscaler=2;}}
         else if(button(15,"Surface textures",p.mapping?"Detailed":"Simple")){p.mapping=!p.mapping;custom=true;}
+        else if(button(16,"Rain on lens",p.reducedLens?"Reduced":"Full"))p.reducedLens=!p.reducedLens;
+        else if(button(17,"Render base",bases[gfx::recovery?3:p.base],!gfx::recovery))p.base=(p.base+1)%4;
         else changed=false;
         if(changed){
             // Taking control of one option must not change a floodlit
@@ -84,14 +87,14 @@ if(!garage.settings)
             gfx::change(p);
             return;
         }
-        snprintf(text,sizeof(text),"ACTIVE    %d x %d   /   %d%%   /   %s   /   %s",
-            gfx::internal_width,gfx::internal_height,gfx::effective_scale,gfx::reconstruction[gfx::appliedAA],
-            gfx::active_reflections?"RT reflections":"Environment reflections");
+        snprintf(text,sizeof(text),"OUTPUT  %dx%d     BASE  %dx%d     INPUT  %dx%d  (%d%%)",
+            gfx::output_width,gfx::output_height,gfx::base_width,gfx::base_height,
+            gfx::internal_width,gfx::internal_height,gfx::effective_scale);
         label(x+32,y0+510,16,milk,text);
-        label(x+32,y0+536,16,dim,p.upscaler!=gfx::appliedAA?
-            "Requested reconstruction unavailable. Showing the active fallback.":
-            p.preset==gfx::Balanced?"Balanced uses 75% at Port Azure and Marina Lights, 83% elsewhere.":
-            "F5 during a drive cycles Performance, Balanced and Quality.");
+        snprintf(text,sizeof(text),"%s%s    /    %s    /    Requested %d%%",
+            gfx::reconstruction[gfx::appliedAA],p.upscaler==gfx::appliedAA?"":" (fallback)",
+            gfx::active_reflections?"RT reflections":"Environment reflections",gfx::scales[p.scale_for(garage.track)]);
+        label(x+32,y0+536,16,dim,text);
         label(x+32,y0+584,16,dim,"Arrows   Select      Enter   Change");
         const bool back=hover(x+528,y0+566,248,53);
         canvas->AddRectFilled(pt(x+528,y0+566),pt(x+776,y0+619),back?orange:panel,6*s);

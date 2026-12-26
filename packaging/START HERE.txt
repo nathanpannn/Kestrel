@@ -1,4 +1,4 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.7.0
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.8.0
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.
@@ -53,14 +53,20 @@ Existing frame caps are preserved. Change display mode in Graphics and
 press Enter within 15 seconds to keep it.
 Use G in the garage and choose 60 FPS setup for a lighter configuration.
 Water detail and Terrain detail can be adjusted separately. The live
-readout shows the internal resolution and active reconstruction method.
-If you copy v1.6.0 replays, matching clips remain playable in v1.7.0.
+readout shows output, render base and actual reconstruction input.
+Render base follows the window up to 1080p by default. Choose Native for
+the whole display or a lower cap to save GPU time. The active upscaler
+can adjust the requested scale. Reduce Rain on lens to keep braking boards
+visible without affecting tyre spray, handling or scoring.
+Compatible clips from v1.6.0 and v1.7.0 remain playable in v1.8.0.
 
 For optional local frame timing, run Kestrel.exe --kestrel-frame-log.
 On normal exit the game writes up to 240,000 engine frame intervals to
 logs/kestrel-frames.csv. The log covers engine updates,
 physics, camera cuts, graphics settings, shader jobs, mesh loads and saves.
-Use a presentation capture tool to assess display timing separately.
+The same folder includes kestrel-presents.csv with raw DXGI counters.
+Missing or discontinuous display samples require a separate capture.
+The engine update rate alone cannot establish displayed FPS.
 
 DRIVING
 Q           Toggle between close and high chase. Z toggles camera motion.

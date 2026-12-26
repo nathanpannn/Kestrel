@@ -197,6 +197,11 @@ static void apply_environment_surface(const std::shared_ptr<Material>& mat,std::
         {"foothill moss",P::Scrub,.23f,.34f},{"sand drift",P::Generic,.36f,.53f},
         {"limestone",P::Rock,.51f,.34f},{"limestone bank",P::Rock,.52f,.34f},
         {"basalt",P::Rock,.56f,.31f},{"ridge chalk",P::Rock,.48f,.15f},
+        // Mesa strata share one rock grain. Keep each layer's own albedo
+        // and base roughness from the baked mesh material.
+        {"ridge0",P::Rock,.43f,.18f},{"ridge1",P::Rock,.43f,.18f},
+        {"ridge2",P::Rock,.43f,.18f},{"ridge3",P::Rock,.43f,.18f},
+        {"ridge4",P::Rock,.43f,.18f},
         {"ridge amber",P::Rock,.48f,.15f},{"wet chalk",P::Rock,.31f,.25f},
         {"arch recess",P::Rock,.51f,.34f},{"shingle wet",P::Shale,.45f,.74f},
         {"shingle",P::Shale,.56f,.74f},{"shale",P::Shale,.52f,.45f},

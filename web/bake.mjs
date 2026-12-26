@@ -3,7 +3,7 @@
 // position grid, signed normals, vertex colours and a 16-bit index buffer.
 import {MeshoptSimplifier as simplifier} from 'meshoptimizer';
 import fs from 'node:fs';
-import {surfaceProfile,terrainTint} from './surface.mjs';
+import {surfaceProfile,terrainTint,waterTint} from './surface.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
@@ -70,12 +70,16 @@ for(const id of [...models,...tracks]){
      (name==='brick'||name==='brick shade'||name==='brick sun')?'brick':name==='shoulder'||name==='kerb'?name:name==='plinth'?'concrete':
      name==='white line'?'lane':name==='tyre bloom'?'rubber':style&512?'canopy':name.startsWith('spruce')||name.startsWith('bark')?'trees':name.startsWith('juniper')||name==='wild grass'||name.startsWith('grass ')?'brush':name==='floor'?'floor':name==='tire line'?'rubber':name==='track'?'road':name==='glass'?'glass':name==='water'?'water':name==='ice'?'ice':name==='snow'?'snow':emit>.03?'lamp':metal>.52?'steel':'scenery';
    const scenic=landscape&&kind==='water';
+   const drainage=id==='harbour'&&kind==='road';
+   // Isolate sub-metre grass from full tree crowns. Both use the same
+   // atlas, shader and UV encoding, but only grass uses the brush radius.
+   const grass=kind==='canopy'&&name.startsWith('grass ');
    const surface=landscape&&['scenery','trees','floor','concrete','steel','brick'].includes(kind)?surfaceProfile(name):0;
    const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura','cape','ember'].includes(id));
-   const keyBase=(far?'far:':'')+kind+':';
+   const keyBase=(far?'far:':grass?'grass:':'')+kind+':';
    const tiled=landscape&&!['road','water','skywheel','flags','decals','lane','kerb','shoulder','rubber'].includes(kind);
-   const info=[kind,moving||pivoted?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving||kind==='decals'?style:scenic?16:0,far?1:0];
-   const tile=far?880:kind==='canopy'?68:kind==='trees'?68:kind==='brush'?62:kind==='floor'?410:id==='alpine'?80:105;
+   const info=[kind,moving||pivoted?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving||kind==='decals'?style:scenic?48:drainage?32:grass?64:0,far?1:0];
+   const tile=far?880:grass?88:kind==='canopy'?68:kind==='trees'?68:kind==='brush'?62:kind==='floor'?410:id==='alpine'?80:105;
    for(let i=0;i<indices.length;i+=3){
      const k=indices[i]*8;
      // Office windows are 16 cm deep boxes against a solid facade. The
@@ -103,14 +107,17 @@ for(const id of [...models,...tracks]){
            bucket.min[axis]=Math.min(bucket.min[axis],t);
            bucket.max[axis]=Math.max(bucket.max[axis],t);
          }
+         // Preserve lane coordinate across each port road segment.
+         if(drainage)bucket.uv.push(byte(vertices[offset+6]*255));
          if(kind==='canopy'||kind==='decals'||kind==='livery')bucket.uv.push(byte(vertices[offset+6]*255),byte(vertices[offset+7]*255));
          bucket.v.push(vertices[offset+3],vertices[offset+4],-vertices[offset+5]);
          if(scenic){
            // Scenic water has its own palette. Reuse the colour channels
-           // for artist-authored depth and wave exposure, both linear.
+           // for depth, wind exposure and independent tint, all linear.
            const depth=vertices[offset+6],exposure=vertices[offset+7];
            if(!(depth>=0&&depth<=1&&exposure>=0&&exposure<=1))throw Error('Water mask out of range: '+id);
-           bucket.v.push(byte(depth*255),byte(exposure*255),0);
+           const tint=waterTint(vertices[offset]+origin[0],vertices[offset+2]+origin[2]);
+           bucket.v.push(byte(depth*255),byte(exposure*255),byte(tint*255));
          }else{
            const runs=bucket.surfaces;
            if(surface!==(runs.at(-1)??0))runs.push(n,surface);

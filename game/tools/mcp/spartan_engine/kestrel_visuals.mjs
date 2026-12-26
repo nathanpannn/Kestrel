@@ -9,13 +9,53 @@ const size=arg('size','1920x1080');
 if(!['1920x1080','2560x1440','3840x2160'].includes(size)) throw Error('Unsupported output size');
 const trace=process.argv.includes('--trace');
 const full=process.argv.includes('--full-lap');
-const experiments=['--kestrel-60','--kestrel-water-low','--kestrel-terrain-low','--kestrel-simple','--kestrel-full-grass'];
+// Keep engine arguments explicit. These probes only run in the developer
+// checkout and do not change a saved profile or a packaged player's replay.
+const experiments=['--kestrel-60','--kestrel-water-low','--kestrel-terrain-low','--kestrel-simple','--kestrel-full-grass',
+  '--kestrel-fresh-grid','--kestrel-stock-workers','--kestrel-full-rain','--kestrel-half-rain',
+  '--kestrel-no-spray','--kestrel-no-bloom','--kestrel-no-lens','--kestrel-no-reflections',
+  '--kestrel-rain','--kestrel-approach','--kestrel-fast','--kestrel-slow'];
 const flags=[...experiments.filter(arg=>process.argv.includes(arg)),
     ...(process.argv.includes('--uncapped')?['--kestrel-uncapped']:[]),
              ...(process.argv.includes('--white')?['--kestrel-white']:[]),...(trace?['--kestrel-trace']:[]), ...(full?['--kestrel-full-lap']:[]),
              ...(process.argv.includes('--raster')?['--safe-mode']:[])];
 if (process.argv.includes('--kestrel-60') && (process.argv.includes('--balanced') || process.argv.includes('--quality'))) {
   throw Error('Use --kestrel-60 without another preset');
+}
+for(const [a,b] of [['--kestrel-fast','--kestrel-slow'],['--kestrel-full-rain','--kestrel-half-rain'],
+                    ['--rain','--kestrel-rain'],['--full-lap','--kestrel-approach']]){
+  if(process.argv.includes(a)&&process.argv.includes(b))throw Error('Choose either '+a+' or '+b);
+}
+// Port Azure uses a static heavy storm. Ember's 600-frame approach starts at
+// 2370 m. Specifying --tracks overrides the matching default route.
+const defaultTracks=flags.includes('--kestrel-rain')?'harbour':
+                    flags.includes('--kestrel-approach')?'ember':'marina,sakura';
+const tracks=arg('tracks',defaultTracks).split(',');
+const repeats=Number(arg('repeat','1'));
+if(trace&&(!Number.isInteger(repeats)||repeats<1||repeats>10))throw Error('Use --repeat=1 through --repeat=10');
+
+// C++ writes the entire frame series on replay completion. Wait for the
+// final newline and a stable size before archiving a potentially long lap.
+async function readTrace(file){
+  for(let attempt=0;attempt<30;attempt++){
+    const raw=await fs.readFile(file);
+    await wait(100);
+    if(raw.at(-1)!==10 || raw.length!==(await fs.stat(file)).size)continue;
+    const [header,...rows]=raw.toString('utf8').trimEnd().split(/\r?\n/);
+    const columns=header.split(',');
+    if(columns.slice(0,3).join(',')!=='update_ms,cpu_sample_ms,gpu_sample_ms')
+      throw Error('Unknown frame trace header in '+file);
+    // CPU and GPU samples can lag the update. Do not add them to its time.
+    // Keep all new diagnostics, in their original order and precision, in raw.
+    const times=rows.map(row=>{
+      const cells=row.split(',');
+      if(cells.length!==columns.length)throw Error('Incomplete trace row in '+file);
+      return Number(cells[0]);
+    });
+    if(times.length<600||times.some(n=>!(n>0)||!Number.isFinite(n)))throw Error('Incomplete frame trace in '+file);
+    return {raw,columns,times};
+  }
+  throw Error('Frame trace write did not finish in '+file);
 }
 const host='127.0.0.1', port=await find_free_port(host,48810);
 const child=spawn_engine(path.join(engine_root,'spartan_d3d12.exe'),engine_root,[
@@ -26,6 +66,14 @@ const preset=process.argv.includes('--quality')?'quality':process.argv.includes(
 const name='visual_'+preset+'_'+Date.now();
 const metadata={preset,build:process.env.KESTREL_BUILD,driver:process.env.KESTREL_DRIVER,
  gpu:process.env.KESTREL_GPU,output:size.split("x").map(Number),flags,captures:[]};
+const layerSettings=async settings=>{
+  // Optional cvars differ across renderer revisions. Missing counters should
+  // not invalidate a baseline run with a previous executable.
+  for(const key of ['lens_rain','bloom_scatter','ray_traced_reflections_checkerboard','upscaler_max_input_height']){
+    const result=await call('cvar_get',{name:'r.'+key});
+    if(result.ok&&result.value!=null)settings[key]=result.value;
+  }
+};
 const capture=async(label)=>{
   const profile=await call('profiler_snapshot');
   const car=await call('vehicle_get');
@@ -35,6 +83,7 @@ const capture=async(label)=>{
     const value=await call('cvar_get',{name:'r.'+name});
     settings[name]=value.value??null;
   }
+  await layerSettings(settings);
   metadata.captures.push({label,settings,car,profile});
   await fs.writeFile(path.join(engine_root,name+'.json'),JSON.stringify(metadata,null,2));
   const r=await call('screenshot_take',{path:name+'_'+label+'.png'});
@@ -174,8 +223,6 @@ try{
   }else if(trace){
     // Use a clean engine checkout. The engine only enables this path in
     // headless developer mode. It never writes into a player's replay slots.
-    const tracks=arg('tracks','marina,sakura').split(',');
-    const repeats=Math.min(10,Math.max(1,Number(arg('repeat','1'))));
     const extra=JSON.parse(arg('settings','{}'));
     const controls=['resolution_scale','rt_half_res','ssao_half_res','ray_traced_reflections',
       'ray_traced_local_shadows','ray_traced_gi','motion_blur','bloom','antialiasing_upsampling',
@@ -200,6 +247,7 @@ try{
         if(!q.ok)throw Error('Cannot read '+key);
         settings[key]=q.value;
       }
+      await layerSettings(settings);
       await wait(1800);
       for(let attempt=0;attempt<repeats;attempt++){
         const csv=path.join(engine_root,'logs','kestrel_trace_'+(++run)+'.csv');
@@ -238,8 +286,10 @@ try{
           const result=await call('video_recording',{action:'stop'});
           console.log('Recording',result.path,result.error);
         }
-        const times=(await fs.readFile(csv,'utf8')).trim().split(/\r?\n/).slice(1).map(l=>+l.split(',')[0]);
-        if(times.length<600||times.some(n=>!(n>0)))throw Error('Incomplete frame trace');
+        const {raw,columns,times}=await readTrace(csv);
+        const occurrence=(metadata.traces??[]).filter(t=>t.stats.id===id).length+1;
+        const archive=name+'-'+id+'-'+occurrence+'.csv';
+        await fs.writeFile(path.join(engine_root,archive),raw,{flag:'wx'});
         const sorted=times.slice().sort((a,b)=>a-b);
         const pct=p=>sorted[Math.ceil(p*times.length)-1];
         const duration=times.reduce((sum,t)=>sum+t,0);
@@ -258,9 +308,8 @@ try{
           worst60avg:+(worstWindow/span).toFixed(3),maxPhysicsWait:maxField('wait_ms'),
           maxSimulation:maxField('simulation_ms'),maxCallbacks:maxField('callbacks_ms'),maxSteps:maxField('steps')});
         console.log('trace',JSON.stringify(stats));
-        await fs.copyFile(csv,path.join(engine_root,name+'-'+id+'-'+(attempt+1)+'.csv'));
         metadata.traces??=[];
-        metadata.traces.push({stats,settings,samples,times,t0,t1,cutFrame});
+        metadata.traces.push({stats,settings,samples,times,t0,t1,cutFrame,csv:archive,columns});
         await write();
         if(attempt===repeats-1&&!process.argv.includes('--no-stills'))await capture('trace-'+id);
       }

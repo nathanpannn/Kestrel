@@ -67,11 +67,13 @@ export function shadeLand(shader,detail){
 // Linear water colours, world-space ripple frequency and slope amplitude.
 // z and pitch match the pile lights in the waterfront generator. Suppress
 // the glow at unlit piles and outside the actual promenade.
+// Wind is expressed in WebGL's reflected Z basis. xy points downwind,
+// z sets lateral frequency and w sets propagation speed in cycles/s.
 export const waters={
- alpine:{shallow:[.081,.307,.265],deep:[.016,.145,.179],sea:[.18,.043,0,0]},
- cape:{shallow:[.056,.428,.395],deep:[.009,.167,.258],sea:[.11,.103,0,0]},
- harbour:{shallow:[.038,.144,.134],deep:[.028,.088,.129],sea:[.29,.072,211,7.4]},
- marina:{shallow:[.018,.123,.147],deep:[.009,.038,.086],sea:[.21,.056,279,8.8]}
+ alpine:{shallow:[.105,.335,.273],deep:[.016,.145,.179],sea:[.16,.048,0,0],wind:[.96,-.28,.81,.038]},
+ cape:{shallow:[.056,.428,.395],deep:[.009,.167,.258],sea:[.082,.125,0,0],wind:[.8,-.6,.39,.063]},
+ harbour:{shallow:[.038,.144,.134],deep:[.028,.088,.129],sea:[.29,.072,211,7.4],wind:[.96,-.28,.84,.064]},
+ marina:{shallow:[.018,.123,.147],deep:[.009,.038,.086],sea:[.21,.062,279,8.8],wind:[.8,-.6,.7,.044]}
 };
 
 // Analytic periodic derivatives. The same filtered field serves every
@@ -104,11 +106,11 @@ export function shadeWater(shader,uniforms){
    varying vec3 vWaterPos;
    uniform sampler2D uRipple;
    uniform vec3 uShoal,uDeep,uHorizon,uSky,uKey,uSun;
-   uniform vec4 uSea;
-   uniform float uWaterClock,uWaterDetail;
+   uniform vec4 uSea,uWindField;
+   uniform float uWaterClock,uWaterDetail,uRain;
  `+shader.fragmentShader.replace('#include <color_fragment>',`
    float depth=vColor.r;
-   float variation=vColor.g-.5;
+   float wind=vColor.g;\n   float variation=vColor.b-.5;
    vec3 bed=mix(uShoal,uDeep,smoothstep(.0,1.,depth+variation*.13));
    bed*=.70+.30*smoothstep(.0,.085,depth);
    diffuseColor.rgb=bed*(1.+variation*.24);
@@ -119,9 +121,25 @@ export function shadeWater(shader,uniforms){
    float detail=1.-smoothstep(24.,145.,dist);
    vec2 slope=vec2(0.);
    if(uWaterDetail>.5){
-     vec2 p=vWaterPos.xz*uSea.x*vec2(.79,1.09);
-     slope=texture2D(uRipple,p+uWaterClock*vec2(.022,-.031)).rg*2.-1.;
-     slope*=uSea.y*detail*(.64+.36*depth);
+     vec2 along=uWindField.xy,across=vec2(-along.y,along.x);
+     vec2 p=vec2(dot(vWaterPos.xz,across)*uWindField.z,dot(vWaterPos.xz,along))*uSea.x;
+     float phase=uWaterClock*uWindField.w;
+     vec2 chop=texture2D(uRipple,p+vec2(.24,-1.)*phase).rg*2.-1.;
+     // One filtered sample on phones. Secondary waves and impact rings
+     // use the same program and disappear first under sustained load.
+     if(uWaterDetail>1.5){
+       vec2 back=texture2D(uRipple,p.yx*1.81+vec2(-.83,.52)*phase).rg*2.-1.;
+       chop+=vec2(back.y,back.x)*(.15+.24*wind);
+       if(uRain>0.){
+         vec2 cell=vWaterPos.xz*1.81;
+         vec2 seed=fract(floor(cell)*vec2(.337,.681));
+         float age=fract(dot(seed,seed.yx+2.71)+uWaterClock*2.84);
+         vec2 offset=fract(cell)-.4-.2*seed;
+         float ring=1.-smoothstep(.02,.09,abs(length(offset)-age*.41));
+         chop+=offset*ring*(1.-age)*6.*uRain;
+       }
+     }
+     slope=(along*chop.y+across*chop.x)*uSea.y*detail*(.19+.81*wind)*(.62+.38*depth);
    }
    vec3 N=normalize(vec3(slope.x,1.,slope.y));
    vec3 R=reflect(-eye,N);
@@ -130,19 +148,28 @@ export function shadeWater(shader,uniforms){
    vec3 env=mix(uHorizon*.52,uSky,.14+.81*clamp(R.y,0.,1.));
    // Broaden reflected sunlight smoothly at grazing distances.
    float shine=max(dot(R,uKey),0.);
-   float spec=pow(shine,mix(32.,125.,detail));
+   float spec=pow(shine,mix(32.,149.-43.*wind,detail));
    env+=uSun*spec*(.07+.66*detail);
    outgoingLight=mix(outgoingLight,env,fresnel);
-   if(uWaterDetail>1.5 && uSea.w>0.){
-     float phase=(uSea.z-vWaterPos.z+slope.y*17.)/uSea.w;
+   // The chalk shelf stays fixed. Flecks of foam gather where swell
+   // meets exposed reef, without moving the collision or beach edge.
+   if(uWaterDetail>.5 && uSea.y>.11){
+     float shelf=smoothstep(.015,.105,depth)*(1.-smoothstep(.16,.46,depth));
+     float foam=smoothstep(.017,.077,slope.x+.43*slope.y+.07*variation);
+     outgoingLight=mix(outgoingLight,vec3(.64,.79,.75),shelf*foam*wind*.56);
+   }
+   if(uWaterDetail>.5 && uSea.w>0.){
+     float phase=(uSea.z-vWaterPos.z+slope.y*(14.+12.*wind))/uSea.w;
      float index=2.*floor(.5*phase+.5);
      float extent=uSea.z>240.?86.:61.;
      bool lit=uSea.z>240.?mod(index,8.)<3.:mod(index,6.)!=2.;
      if(lit&&index>=0.&&index<extent){
        float edge=1.-smoothstep(.52,1.,depth);
-       float streak=1.-smoothstep(.025,.14,abs(phase-index));
+       float width=mix(.26,.108,detail);
+       float streak=1.-smoothstep(.024,width,abs(phase-index));
        vec3 lamp=uSea.z>240.?vec3(.08,.33,.68):vec3(.65,.23,.05);
-       outgoingLight+=lamp*(streak*detail*edge)*(.38+.65*variation);
+       float broken=clamp(.62+.5*variation+12.*slope.x,.09,1.);
+       outgoingLight+=lamp*(streak*detail*edge)*broken;
      }
    }
    #include <opaque_fragment>

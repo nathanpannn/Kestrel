@@ -94,17 +94,22 @@ export function renderProfile(quality, level, thermal=-1, handheld=false) {
   // Severe Android heat uses the same pacing as the user-selected
   // battery saver. In Auto the normal target remains 60 updates/s.
   const capped=saver||thermal>=4;
-  // Tier 2 adds pile reflections. Tier 1 has a single animated ripple
+  // Tier 2 adds crosswind chop and rain rings. Tier 1 has a single animated ripple
   // field. Tier 0 retains baked depth and the Fresnel sky gradient.
   const waterDetail=load>=2?0:handheld||load?1:2;
   const terrainDetail=!handheld&&load<2;
   const brushRange=high?465:[123,110,93,74,58,44][load];
+  // Keep the cockpit, tree crowns and braking boards intact before
+  // trading distant shadow texels or update frequency on a phone.
+  const shadowSize=handheld?(high?1536:load>=4?512:load>=2?768:1024):
+    high?2048:load>=4?640:load>=2?896:1280;
+  const shadowRate=saver?15:handheld?(load>=4?20:load>=1?30:60):load>=4?30:60;
+  const showers=effects&&thermal<2;
   return {
+    shadowSize,shadowRate,showers,
     high,load,effects,saver,capped,waterDetail,terrainDetail,brushRange,
     pixels:high?3100000:saver?580000:quality===2?770000:1350000,
     scale:[1,.91,.81,.72,.63,.54][Math.max(level,heat)],
-    shadowSize:high?2048:load>=4?640:load>=2?896:1280,
-    shadowExtent:high?32:[27,26,24,21,19,17][load],
-    shadowRate:saver?15:load>=4?30:60
+    shadowExtent:high?32:[27,26,24,21,19,17][load]
   };
 }

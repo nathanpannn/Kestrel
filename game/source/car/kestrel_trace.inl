@@ -2,6 +2,27 @@
 // Feed the same pose per frame through the game's regular replay and camera.
 namespace kestrel::trace
 {
+    struct Scene
+    {
+        uint64_t frame;
+        float distance,rain,wet;
+        int phase,ow,oh,bw,bh,iw,ih,percent,aa;
+        Weather::Work work;
+        static constexpr const char* fields="current_frame,route_m,rain,wetness,phase,output_w,output_h,base_w,base_h,input_w,input_h,actual_pct,active_aa,exposure_queries,exposure_backlog,cache_hits,exposure_ms,emission_rate,particles_estimate";
+        void write(std::ostream& out) const
+        {
+            out<<','<<frame<<','<<distance<<','<<rain<<','<<wet<<','<<phase<<','<<ow<<','<<oh<<','<<bw<<','<<bh
+               <<','<<iw<<','<<ih<<','<<percent<<','<<aa<<','<<work.rays<<','<<work.pending<<','<<work.hits
+               <<','<<work.ms<<','<<work.rate<<','<<work.particles<<'\n';
+        }
+    };
+    static Scene scene(Session& ui,float distance)
+    {
+        return {Renderer::GetFrameNumber(),distance,Weather::GetRain(),Weather::GetWetness(),
+            ui.changing_grip()?int(ui.laps):-1,graphics::output_width,graphics::output_height,
+            graphics::base_width,graphics::base_height,graphics::internal_width,graphics::internal_height,
+            graphics::effective_scale,graphics::appliedAA,Weather::work};
+    }
     // Opt-in packaged diagnostics. Buffer on the game thread without per-frame
     // allocations or file I/O. The timer includes frame pacing and any stalls.
     static void live(Session& ui)
@@ -21,6 +42,7 @@ namespace kestrel::trace
             unsigned steps,cuts,mounts,shaders,pipelines;
             int generation,preset,scale,width,height,upscaler,cap;
             bool saving,shared,rt;
+            Scene view;
         };
         struct Log
         {
@@ -31,15 +53,17 @@ namespace kestrel::trace
                 std::ofstream out("logs/kestrel-frames.csv");
                 out<<"time_ms,update_ms,lap_s,track,laps,garage,replay,running,unix_ms,cpu_sample_ms,gpu_sample_ms,render_sample_ms,"
                        "sample_frame,physics_wait_ms,physics_ms,steps,ram_sample_mb,vram_sample_mb,cut_count,mount_count,"
-                       "last_mount_ms,shared_geometry,shader_queue,pipeline_queue,saving,generation,preset,scale_pct,width,height,upscaler,cap,rt_reflections\n";
+                       "last_mount_ms,shared_geometry,shader_queue,pipeline_queue,saving,generation,preset,scale_pct,width,height,upscaler,cap,rt_reflections,"<<Scene::fields<<'\n';
                 out<<std::fixed<<std::setprecision(4);
-                for(const auto& r:rows)
+                for(const auto& r:rows){
                     out<<r.time<<','<<r.delta<<','<<r.elapsed<<','<<r.track<<','<<r.laps<<','
                        <<r.garage<<','<<r.replay<<','<<r.running<<','<<r.wall<<','<<r.cpu<<','<<r.gpu<<','
                        <<r.render<<','<<r.sample<<','<<r.wait<<','<<r.physics<<','<<r.steps<<','<<r.ram<<','<<r.vram<<','
                        <<r.cuts<<','<<r.mounts<<','<<r.mount<<','<<r.shared<<','<<r.shaders<<','<<r.pipelines<<','
                        <<r.saving<<','<<r.generation<<','<<r.preset<<','<<r.scale<<','<<r.width<<','<<r.height<<','
-                       <<r.upscaler<<','<<r.cap<<','<<r.rt<<'\n';
+                       <<r.upscaler<<','<<r.cap<<','<<r.rt;
+                    r.view.write(out);
+                }
             }
         };
         static Log log;
@@ -53,7 +77,7 @@ namespace kestrel::trace
             float(proving_view::last_mount_ms),Profiler::GetCapturedFrameNumber(),stats.steps,graphics::cuts,
             proving_view::mount_count,RHI_Compiler::Shaders().GetPendingCount(),RHI_Compiler::Pipelines().GetPendingCount(),
             ui.generation,graphics::current.preset,graphics::effective_scale,graphics::internal_width,graphics::internal_height,
-            graphics::appliedAA,graphics::caps[graphics::current.cap],ui.pending_save.valid(),proving_view::last_shared,graphics::active_reflections});
+            graphics::appliedAA,graphics::caps[graphics::current.cap],ui.pending_save.valid(),proving_view::last_shared,graphics::active_reflections,scene(ui,ui.progress_m)});
     }
 
     static bool enabled()
@@ -61,8 +85,9 @@ namespace kestrel::trace
         static const bool trace=Engine::IsHeadless() && !GameManifest::IsPackaged() && Engine::HasArgument("--kestrel-trace");
         return trace;
     }
-    struct Interval {double ms; float cpu,gpu;};
+    struct Interval {double ms; float cpu,gpu,wait;uint64_t sample;Scene view;};
     static std::vector<Interval> intervals;
+    static float start=0,stride=.5f;
     static int frame=0,frames=0,run=0;
     static void begin(Session& ui)
     {
@@ -71,8 +96,9 @@ namespace kestrel::trace
         if(points.size()<8||route.length<100)return;
         // A 10-second approach, or a full lap. One sample per 0.5 m.
         const bool full=Engine::HasArgument("--kestrel-full-lap");
-        const float start=full?0:ui.track==4?870.f:ui.track==5?1040.f:0.f;
-        frames=full?int(route.length*2):600;
+        stride=Engine::HasArgument("--kestrel-fast")?.75f:Engine::HasArgument("--kestrel-slow")?1.f/3:.5f;
+        start=full?0:Engine::HasArgument("--kestrel-approach")?2370.f:ui.track==4?870.f:ui.track==5?1040.f:0.f;
+        frames=full?int(route.length/stride):600;
         frame=0;
         intervals.clear();
         intervals.reserve(frames);
@@ -81,7 +107,7 @@ namespace kestrel::trace
         ui.replay.gates[0]=frames/180.f;
         ui.replay.gates[1]=frames/90.f;
         for(int i=0;i<=frames;i++){
-            const float distance=start+(full?route.length*float(i)/frames:i*.5f);
+            const float distance=start+(full?route.length*float(i)/frames:i*stride);
             const float u=distance*points.size()/route.length;
             const size_t j=size_t(u);
             const auto a=points[j%points.size()],b=points[(j+1)%points.size()];
@@ -97,12 +123,13 @@ namespace kestrel::trace
     static void step(Session& ui)
     {
         if(frame>frames)return;
-        if(frame>0)intervals.push_back({Timer::GetDeltaTimeRealMs(),Profiler::GetTimeCpuLast(),Profiler::GetTimeGpuLast()});
+        if(frame>0)intervals.push_back({Timer::GetDeltaTimeRealMs(),Profiler::GetTimeCpuLast(),Profiler::GetTimeGpuLast(),
+            PhysicsWorld::GetStepStatistics().wait_ms,Profiler::GetCapturedFrameNumber(),scene(ui,start+(frame-1)*stride)});
         ui.play_time=frame/60.f;
         if(frame++==frames){
             std::ofstream out("logs/kestrel_trace_"+std::to_string(++run)+".csv");
-            out<<"update_ms,cpu_sample_ms,gpu_sample_ms\n";
-            for(const auto& row:intervals)out<<row.ms<<','<<row.cpu<<','<<row.gpu<<'\n';
+            out<<"update_ms,cpu_sample_ms,gpu_sample_ms,physics_wait_ms,sample_frame,"<<Scene::fields<<'\n';
+            for(const auto& row:intervals){out<<row.ms<<','<<row.cpu<<','<<row.gpu<<','<<row.wait<<','<<row.sample;row.view.write(out);}
         }
     }
 }

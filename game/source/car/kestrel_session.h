@@ -69,7 +69,7 @@ namespace spartan::kestrel
     // Revision one retains the v1.4 route IDs and rule bits. A centreline
     // change must bump the matching revision before importing old records.
     constexpr int revision=1;
-    inline constexpr char replay_version[]="1.7.0";
+    inline constexpr char replay_version[]="1.8.0";
     constexpr int signature_id(int track,int car,int event,int rules)
     {
         return (((100*revision+track)*model_count+car)*4+event)*65536+rules;
@@ -491,7 +491,7 @@ namespace spartan::kestrel
             float duration;
             Clip loaded;
             std::string build;
-            if(!(in>>build>>rev>>i>>j>>loaded.key>>loaded.gates[0]>>loaded.gates[1]>>duration)||(build!=replay_version&&build!="1.6.0")||rev!=revision||
+            if(!(in>>build>>rev>>i>>j>>loaded.key>>loaded.gates[0]>>loaded.gates[1]>>duration)||(build!=replay_version&&build!="1.7.0"&&build!="1.6.0")||rev!=revision||
                i!=course||j!=model||!matches(loaded.key,i,j)||!(0<loaded.gates[0]&&loaded.gates[0]<loaded.gates[1]&&loaded.gates[1]<duration)||
                !read_frames(in,loaded.frames,duration)){
                 discard_confirm=false;

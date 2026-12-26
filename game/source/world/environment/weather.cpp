@@ -23,6 +23,8 @@ Commercial use requires written permission and negotiated payment terms.
 #include <array>
 #include <vector>
 #include <mutex>
+#include <chrono>
+#include "../../core/game_manifest.h"
 //=======================================
 
 //= NAMESPACES ===============
@@ -89,12 +91,24 @@ namespace spartan
             return value & static_cast<int32_t>(resolution - 1);
         }
 
+        // Kestrel mounts a complete, static circuit. A tagged direct-mapped
+        // cache preserves half-metre roof samples across cuts and reversals.
+        // Exact coordinates and world generation prevent stale aliasing.
+        struct Roof { int32_t x,z; uint32_t generation; float height,top; };
+        static array<Roof,512*512> roofs{};
+        static uint32_t generation=0;
+        static Roof& roof(uint32_t slot)
+        {
+            return roofs[(uint32_t(grid.cell_z[slot])&511u)*512u+(uint32_t(grid.cell_x[slot])&511u)];
+        }
+
         void grid_reset()
         {
             grid.heights.fill(height_exposed);
             grid.cell_x.fill(INT32_MIN);
             grid.cell_z.fill(INT32_MIN);
             grid.traced.fill(0);
+            ++generation;
             grid.refresh_cursor = 0;
             grid.initialized    = true;
         }
@@ -162,6 +176,9 @@ namespace spartan
         {
             SP_PROFILE_CPU();
 
+            const auto start = chrono::steady_clock::now();
+            static const bool reuse = (GameManifest::IsPackaged() || Engine::HasArgument("--proving-ground"))
+                && !Engine::HasArgument("--kestrel-fresh-grid");
             if (!grid.initialized)
             {
                 grid_reset();
@@ -216,6 +233,18 @@ namespace spartan
             uint32_t rays = 0;
             auto queue_ray = [&](uint32_t slot)
             {
+                if (reuse)
+                {
+                    const auto& sample=roof(slot);
+                    if (sample.generation==generation && sample.x==grid.cell_x[slot] &&
+                        sample.z==grid.cell_z[slot] && fabsf(sample.top-top_y)<4.f)
+                    {
+                        grid.heights[slot]=sample.height;
+                        grid.traced[slot]=1;
+                        ++Weather::work.hits;
+                        return;
+                    }
+                }
                 slots[rays] = slot;
                 origins[rays++] = Vector3((grid.cell_x[slot] + 0.5f) * cell_size, top_y, (grid.cell_z[slot] + 0.5f) * cell_size);
             };
@@ -237,19 +266,23 @@ namespace spartan
             // what is left refreshes the window round robin so streamed in or moved geometry is picked up.
             // On dry days the shelter grid only serves ambient falling leaves, so trim steady-state refreshes.
             const uint32_t refresh_cap = (rain > 0.0f || wetness > 0.0f) ? ray_refresh : max<uint32_t>(1u, ray_refresh / 4u);
-            budget = min(budget, refresh_cap);
+            Weather::work.pending=uint32_t(pending.size()-min<size_t>(pending.size(),ray_budget));
+            budget = reuse ? 0u : min(budget, refresh_cap);
             for (uint32_t i = 0; i < budget; i++)
             {
                 queue_ray(grid.refresh_cursor);
                 grid.refresh_cursor = (grid.refresh_cursor + 1) % cell_count;
             }
 
-            PhysicsWorld::RaycastStaticHeights(origins.data(), heights.data(), rays, ray_length, height_exposed);
+            if (rays) PhysicsWorld::RaycastStaticHeights(origins.data(), heights.data(), rays, ray_length, height_exposed);
             for (uint32_t i = 0; i < rays; ++i)
             {
                 grid.heights[slots[i]] = heights[i];
                 grid.traced[slots[i]]  = 1;
+                if (reuse) roof(slots[i])={grid.cell_x[slots[i]],grid.cell_z[slots[i]],generation,heights[i],top_y};
             }
+            Weather::work.rays=rays;
+            Weather::work.ms=chrono::duration<float,milli>(chrono::steady_clock::now()-start).count();
         }
 
         ParticleSystem* rain_particles(bool create)
@@ -344,7 +377,11 @@ namespace spartan
             }
 
             // drizzle is sparse fine drops, a downpour is dense and fat
-            particles->SetEmissionRate(drops_per_second * rain * (0.35f + 0.65f * rain));
+            static const float density=Engine::HasArgument("--kestrel-half-rain") ? .5f :
+                Engine::HasArgument("--kestrel-full-rain") ? 1.f : .75f;
+            Weather::work.rate=drops_per_second * density * rain * (0.35f + 0.65f * rain);
+            particles->SetEmissionRate(Weather::work.rate);
+            Weather::work.particles=particles->GetEstimatedLiveParticles();
             float size = 0.004f + 0.003f * rain;
             particles->SetStartSize(size);
             particles->SetEndSize(size);
@@ -394,8 +431,15 @@ namespace spartan
         }
     }
 
+    bool Weather::SprayEnabled()
+    {
+        static const bool enabled=!Engine::HasArgument("--kestrel-no-spray");
+        return enabled;
+    }
+
     void Weather::Reset()
     {
+        work={};
         initialized = false;
         rain = wetness = puddles = shelter = 0.0f;
         rain_entity_id = sound_entity_id = 0;
@@ -407,6 +451,7 @@ namespace spartan
 
     void Weather::Tick(float delta_time)
     {
+        work={};
         SP_PROFILE_CPU();
 
         delta_time = clamp(delta_time, 0.0f, 0.1f);

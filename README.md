@@ -2,17 +2,17 @@
 
 Drive four original cars across nine circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the Swift 1.6.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.7.0/Kestrel-v1.7.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.7.0/Kestrel-v1.7.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.8.0/Kestrel-v1.8.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.8.0/Kestrel-v1.8.0-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/v150/garage.jpg)
 
-## Inside v1.7.0
+## Inside v1.8.0
 
-**All nine circuits have a scenery update.** Look for the shallow edges of Alpine Ring and Cape Sol, the new harbour wall at Port Azure and the lights on the water at Marina. Trees, terrain, roadside materials and landmarks use the same course geometry across Windows, Android and the browser. [See the circuit guide](VISUALS.md).
+**The same nine circuits return with their timing gates intact.** Look for plants rooted in the banks at Ember Pass, more varied rock faces at Red Mesa and waves that break differently in sheltered water and along exposed shores. [See the circuit guide](VISUALS.md).
 
-**On Windows**, press **G** in the garage. Select **60 FPS setup** to start with a lighter configuration. Check the actual resolution and upscaler in that menu, or tune water, terrain and material detail separately. The default cap remains 80 FPS. Compatible v1.6.0 replay files still work. Run with `--kestrel-frame-log` to collect local timing information when troubleshooting.
+**On Windows**, press **G** in the garage. The **60 FPS setup** is a starting point for slower systems. **Render base** follows the window up to 1080p by default. Select Native, 900p or 720p to change it. The readout shows output, render base and the actual input to reconstruction, which can differ from the requested percentage. Choose **Rain on lens → Reduced** to clear the view without changing grip, spray or scoring. Compatible v1.6.0 and v1.7.0 replays still work.
 
-**On the web and Android**, course titles now fit between the stripes. The renderer reduces distant detail, water motion and shadow work as load increases. Detail returns gradually when there is headroom. Battery Saver targets 30 FPS. [See the tests and hardware limits](screenshots/v170/README.md).
+**On the web and Android**, try the optional rain at Port Azure. It changes the view only. Battery Saver targets 30 FPS and pauses the rain effect. Auto adjusts detail to pursue 60 FPS. [See the measurements and hardware limits](screenshots/v180/README.md).
 
 ## Returning from v1.6.0
 
@@ -79,7 +79,7 @@ Records stay on the current device and installation. If local storage is blocked
 
 ## Windows
 
-Download **Kestrel-v1.7.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.8.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -106,7 +106,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.7.0/Kestrel-v1.7.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.8.0/Kestrel-v1.8.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All four cars and nine circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 
