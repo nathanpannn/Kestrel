@@ -2471,8 +2471,5 @@
 <render mesh_name="" mesh_path="" sub_mesh_index="0" material_name="white" material_path="resources/kestrel/materials/white.xml" material_default="false" flags="1" max_render_distance="1800" max_shadow_distance="450"/>
 <text_3d text="PORT AZURE" font_path="data/fonts/OpenSans/OpenSans-Medium.ttf" size="0.99" depth="0.035" weight="0" resolution="96" alignment="1"/>
 </Entity>
-<Entity name="dock_water" id="803643" active="true" position="-168.1 0.006 52" rotation="0 0 0 1" scale="312 0.014 1040" >
-<render mesh_name="standard_cube" mesh_path="" sub_mesh_index="0" material_name="bath" material_path="resources/kestrel/materials/bath.xml" material_default="false" flags="1" max_render_distance="1800" max_shadow_distance="450"/>
-</Entity>
  </Entities>
 </World>

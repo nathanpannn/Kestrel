@@ -227,8 +227,8 @@ if(garage.open)
         if(garage.load_clip(pin)){garage.forecast=false;garage.launch=true;}
         return;
     }
-    if(galleryKey(499,104,"Q   Angle"))garage.next_view();
-    if(galleryKey(387,126,"L   Materials",garage.calibration))garage.reference();
+    if(galleryKey(499,104,"Q   Angle")){garage.next_view();kestrel::graphics::cut();}
+    if(galleryKey(387,126,"L   Materials",garage.calibration)){garage.reference();kestrel::graphics::cut();}
     if(galleryKey(253,134,garage.stable?"Z   Stable":"Z   Dynamic",garage.stable))garage.stable=!garage.stable;
     if(galleryKey(111,111,"F6   Clean"))garage.clean=true;
     for(int j=0;j<kestrel::course_count;j++)

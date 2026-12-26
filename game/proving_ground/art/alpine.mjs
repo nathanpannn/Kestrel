@@ -1,4 +1,6 @@
 import {Y,O,add,mul,sub,unit,cross,lerp,beam,pipe,face,box,cos,sin,tau,grid} from './geometry.mjs';
+import {scree} from './terrain.mjs';
+import {lake} from './water.mjs';
 import {nursery} from './plants.mjs';
 
 // Continuous erosion bands. The snow line follows the whole profile and
@@ -15,7 +17,8 @@ export function ridges({name,m}){
    const N=240,H=14,phase=layer*3;
    const contour=(a,t)=>{
      const rise=.55+.18*sin(7*a+phase)+.149*cos(13*a-1.5*layer)+.059*sin(32*a)+.027*sin(73*a+1.23);
-     const crest=(alpine?178:sakura?120:59)*(.46+rise)*(1+.86*layer);
+     const saddle=.12*cos(a*3+phase)-.095*sin(a*4-.7*layer);
+     const crest=(alpine?178:sakura?120:59)*(.46+rise+saddle)*(1+.86*layer);
      const edge=(alpine?503:811)+layer*305+13*sin(a*14)+9*cos(31*a);
      const gully=sin(23*a+.84*t+phase)*sin(11*a-3*t)+.38*sin(68*a+t*4.9);
      const r=edge+t*261+12*gully*t+4*sin(a*3+3*t);
@@ -65,18 +68,22 @@ export function alpinePark(ctx){
  const rock=m('limestone',[.173,.196,.202,.91]);
  const plants=nursery(ctx);
  // Close the shore against a damp intertidal strip, then pebbled banks.
+ const edge=t=>369+5*sin(6*t)+4*cos(13*t)+1.61*cos(38*t);
+ lake(water,edge,polar);
  for(let i=0;i<280;i++){
    const a=tau*i/280,b=tau*(i+1)/280;
-   const edge=t=>369+5*sin(6*t)+4*cos(13*t)+1.61*cos(38*t);
    const u=polar(a,edge(a),.003),v=polar(b,edge(b),.003);
    const p=t=>polar(t,edge(t)+2.8+sin(27*t),.168);
-   face(water,[400,.003,0],u,v,null,Y);
    face(damp,u,p(a),p(b),v,Y);
    face(bank,p(a),polar(a,383,.026),polar(b,383,.026),p(b),Y);
    // Exposed points on the lake lookout. Split slabs meet the
    // waterline with a dark wet lower edge and a lighter broken cap.
    if(a>2.98&&a<3.67){
      for(let j=0;j<3;j++){
+       for(let k=0;k<6;k++){
+         const theta=a+j*.007+.0011*k,size=.23+.16*sin(k*4+i);
+         scree(k%2?damp:rock,polar(theta,edge(theta)+1.15+1.85*cos(i+j+k),.054),size,.57*size,i+k);
+       }
        const t=a+j*.007, r=edge(t)-1.9+2.55*cos(7*i+j*3);
        const h=.52+.26*sin(i*3.1+j),center=polar(t,r,h);
        const ring=Array.from({length:6},(_,k)=>{

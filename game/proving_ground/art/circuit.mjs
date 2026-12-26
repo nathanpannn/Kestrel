@@ -1,3 +1,5 @@
+import {roadBanks} from './terrain.mjs';
+import {dock} from './water.mjs';
 import {cape} from './cape.mjs';
 import {ember} from './ember.mjs';
 import {districts,stencil} from './corridor.mjs';
@@ -240,6 +242,7 @@ function yacht(ctx,x,z,length,bearing){
 function waterfront(ctx){
  const {name,clearance,rand,count,point,concrete,black,glow,steel,paint,accent,neon}=ctx;
  const plants=nursery(ctx),port=name==='harbour';
+ dock(ctx);
  if(port){
    for(let i=0;i<8;i++){
      const z=-184+i*58,x=-64-i%2*43,lift=(i%3-1)*3;
@@ -278,23 +281,8 @@ function waterfront(ctx){
 
 function skyline(ctx){
  const {m,clearance,rand,steel,glow,red,neon,black,paint,glass,accent}=ctx;
- const lagoon=m('water',[.025,.086,.129,.108,.32,0,16]);
  const rose=m('magenta',[.765,.031,.188,.32,.22,1.18,64]);
  const gold=m('office',[.842,.461,.173,.28,.13,.89,64]);
- // The western quay stays behind the outer barrier. Short cells keep the
- // water plane well-conditioned on phone depth buffers.
- for(let i=0;i<36;i++)for(let j=0;j<7;j++){
-   const p=(a,b)=>[-11.4-52*(a+j),.005,-640+43*(b+i)];
-   face(lagoon,p(0,0),p(1,0),p(1,1),p(0,1),Y);
- }
- // Piled timber edge breaks up the reflected roofline at the moorings.
- const wet=m('pile tide',[.045,.066,.081,.28,.16]);
- for(let i=0;i<43;i++){
-   const z=-279+i*17.6;
-   if(clearance(-13.04,z)<12.68)continue;
-   pipe(wet,[-13.04,-.31,z],[-13.04,1.61,z],.41,.36,7,true);
-   pipe(steel,[-13.04,1.22,z],[-13.04,1.41,z],.392,.392,7);
- }
  for(let i=0;i<16;i++){
    const x=-rand(27,115),z=-324+i*53;
    yacht(ctx,x,z,rand(20,31),rand(-.68,.68));
@@ -475,6 +463,7 @@ function freightYard(ctx){
 
 export function buildVenue(ctx){
  districts(ctx);
+ roadBanks(ctx);
  if(ctx.name==='mesa')return;
  if(ctx.name!=='harbour')paddock(ctx);
  if(ctx.name==='cape'){cape(ctx);return}

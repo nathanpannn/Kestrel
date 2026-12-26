@@ -2,11 +2,19 @@
 
 Drive four original cars across nine circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the Swift 1.6.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.6.0/Kestrel-v1.6.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.6.0/Kestrel-v1.6.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.7.0/Kestrel-v1.7.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.7.0/Kestrel-v1.7.0-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/v150/garage.jpg)
 
-## Inside v1.6.0
+## Inside v1.7.0
+
+**All nine circuits have a scenery update.** Look for the shallow edges of Alpine Ring and Cape Sol, the new harbour wall at Port Azure and the lights on the water at Marina. Trees, terrain, roadside materials and landmarks use the same course geometry across Windows, Android and the browser. [See the circuit guide](VISUALS.md).
+
+**On Windows**, press **G** in the garage. Select **60 FPS setup** to start with a lighter configuration. Check the actual resolution and upscaler in that menu, or tune water, terrain and material detail separately. The default cap remains 80 FPS. Compatible v1.6.0 replay files still work. Run with `--kestrel-frame-log` to collect local timing information when troubleshooting.
+
+**On the web and Android**, course titles now fit between the stripes. The renderer reduces distant detail, water motion and shadow work as load increases. Detail returns gradually when there is headroom. Battery Saver targets 30 FPS. [See the tests and hardware limits](screenshots/v170/README.md).
+
+## Returning from v1.6.0
 
 **Cup now keeps its own reference lap.** Your time, sector splits and ghost belong to the same event, car, circuit, handling, assists and conditions. Your overall best and earlier medals remain visible. If an old Cup time has no matching ghost, your next valid Cup lap creates a usable reference.
 
@@ -16,7 +24,7 @@ Drive four original cars across nine circuits. Learn controlled slides in Arcade
 
 **Windows graphics.** Open **G** in the garage for graphics options. **F5** during a drive cycles Performance (67% internal resolution), Balanced (75% on Port Azure and Marina Lights, 83% elsewhere) and Quality (100%). New profiles start with an 80 FPS cap to leave GPU headroom. Existing frame caps are retained. Balanced uses half-resolution rays and ambient occlusion, with ray-traced local shadows and global illumination off. Display changes revert after 15 seconds without confirmation. See the [measurements and remaining checks](screenshots/v160/README.md) and [matched scenery views](screenshots/v160/art/README.md).
 
-**Windows replays.** Press **P** at the finish or in the garage to watch your latest valid lap for the selected car and course. **Enter** pins it and **O** opens the pinned clip in the garage. Use **J / K** for sector gates, **H** for half speed, **Space** to pause, **V** for the camera, **R** to replay and **Backspace** to drive. Replay files are version-specific. If a clip cannot be opened, **U** twice discards just that clip.
+**Windows replays.** Press **P** at the finish or in the garage to watch your latest valid lap for the selected car and course. **Enter** pins it and **O** opens the pinned clip in the garage. Use **J / K** for sector gates, **H** for half speed, **Space** to pause, **V** for the camera, **R** to replay and **Backspace** to drive. Replay files are checked for compatible versions and circuit revisions. If a clip cannot be opened, **U** twice discards just that clip.
 
 **Experimental on Windows.** Select Port Azure and press **B** in the garage for three laps through dry, wet and drying conditions. The clock scores the whole run, with a separate bonus for avoiding contact. **R** restarts all three laps. This event does not change Cup or regular lap records.
 
@@ -71,7 +79,7 @@ Records stay on the current device and installation. If local storage is blocked
 
 ## Windows
 
-Download **Kestrel-v1.6.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.7.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -98,7 +106,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.6.0/Kestrel-v1.6.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.7.0/Kestrel-v1.7.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All four cars and nine circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 

@@ -1,0 +1,97 @@
+import {Y,add,face,cos,sin,tau} from './geometry.mjs';
+
+// A connected lip, drainage channel and tapering back slope. Drop both ends
+// below grade where the channel runs into a district or a paved apron.
+// These distances are outside the rail and never modify the driving surface.
+export function roadBanks(ctx){
+ const {m,name,count,point,clearance}=ctx;
+ if(['harbour','marina','quay'].includes(name))return;
+ const dry=name==='mesa',coast=name==='cape',rock=name==='alpine';
+ const stone=m('verge gravel',dry?[.392,.195,.079,.89]:coast?[.364,.294,.18,.87]:[.207,.203,.155,.93]);
+ const wet=m('drain bed',dry?[.269,.104,.043,.96]:[.081,.071,.048,.79]);
+ const grass=m('bank turf',dry?[.467,.238,.096,.946]:rock?[.124,.156,.064,.94]:
+   coast?[.241,.205,.068,.93]:name==='ember'?[.146,.12,.049,.93]:[.094,.145,.043,.97]);
+ for(const side of [-1,1]){
+   const rows=Array.from({length:count},(_,i)=>{
+     if(i<20||i>count-16)return;
+     const phase=side*2.9+i*.137,meander=.58*sin(phase)+.38*cos(.413*i+side);
+     const at=(u,y)=>point(i,side*u,y);
+     const row=[at(10.21,-.06),at(10.46,.123),at(10.98+.13*meander,.012),
+       at(12.27+.67*meander,.38+.227*meander),at(14.54+.85*meander,-.11)];
+     const [x,,z]=row[3];
+     if(ctx.reserved(x,z,1.85)||name==='ember'&&Math.abs(z-160)<34&&Math.abs(x)<20)return;
+     if(name==='verde'&&side>0&&Math.abs(i/count*3315-945)<144)return;
+     if(row.some(([a,,b])=>clearance(a,b)<10.05))return;
+     return row;
+   });
+   for(const [i,row] of rows.entries()){
+     if(!row)continue;
+     if(!rows[i-1]||!rows[i+1])for(const p of row)p[1]=-.061;
+     if(!rows[i-1])continue;
+     for(const [k,g] of [stone,wet,dry||rock?stone:grass,grass].entries()){
+       face(g,rows[i-1][k],row[k],row[k+1],rows[i-1][k+1],Y);
+     }
+   }
+ }
+}
+
+// Index the actual, already triangulated banks once at bake time. Interpolate
+// the highest ground under each plant, even where several hillocks overlap.
+export function terrainHeight(ctx,names){
+ const bins=new Map(),cell=x=>Math.floor(x/16),key=(x,z)=>x*65536+z;
+ for(const name of [...names,'verge gravel','bank turf','drain bed']){
+   const group=ctx.world.groups.get(name);
+   if(!group)continue;
+   const {v,i}=group;
+   for(let j=0;j<i.length;j+=3){
+     const [a,b,c]=i.slice(j,j+3).map(k=>v.slice(8*k,8*k+3));
+     const [ax,ay,az]=a,bx=b[0]-ax,bz=b[2]-az,cx=c[0]-ax,cz=c[2]-az;
+     const den=bx*cz-bz*cx;
+     if(Math.abs(den)<1e-6)continue;
+     const height=(x,z)=>{
+       const u=((x-ax)*cz-(z-az)*cx)/den,w=((z-az)*bx-(x-ax)*bz)/den;
+       return u>=0&&w>=0&&u+w<=1?ay+(b[1]-ay)*u+(c[1]-ay)*w:0;
+     };
+     for(let x=cell(Math.min(ax,b[0],c[0]));x<=cell(Math.max(ax,b[0],c[0]));x++){
+       for(let z=cell(Math.min(az,b[2],c[2]));z<=cell(Math.max(az,b[2],c[2]));z++){
+         const k=key(x,z);
+         if(!bins.has(k))bins.set(k,[]);
+         bins.get(k).push(height);
+       }
+     }
+   }
+ }
+ return (x,z)=>{
+   let y=0;
+   for(const sample of bins.get(key(cell(x),cell(z)))||[])y=Math.max(y,sample(x,z));
+   return y;
+ };
+}
+
+// Small non-circular patches of litter densest at the stem. Drape every
+// vertex over the bank instead of leaving a floating horizontal decal.
+export function rootShade(ctx,[x,,z],r){
+ const pink=ctx.name==='sakura',autumn=ctx.name==='ember';
+ const g=autumn?ctx.m('maple litter',[.164,.065,.023,.94]):
+   pink?ctx.m('root loam',[.086,.061,.041,.97]):ctx.m('pine litter',[.124,.081,.039,.92]);
+ const at=(k,d)=>{
+   const a=k*tau/7+x*.11,u=x+d*cos(a),w=z+.83*d*sin(a);
+   return [u,.017+ctx.height(u,w),w];
+ };
+ const rim=k=>at(k,r*(1+.17*cos(k*tau*3/7+z)));
+ for(let k=0;k<7;k++)face(g,at(0,0),rim(k),rim(k+1),null,Y);
+ if(autumn||pink){
+   const leaves=pink?ctx.m('fallen blossom',[.79,.435,.476,.79]):ctx.m('ochre leaf',[.51,.173,.018,.94]);
+   for(const k of [1,3,5]){
+     const p=add(at(k,r*(.62+.19*cos(x+k))),[0,.017,0]);
+     face(leaves,add(p,[-.09,0,0]),add(p,[0,0,.10]),add(p,[.17,0,-.06]),null,Y);
+   }
+ }
+}
+
+// Chipped angular clasts partly buried in the toe of an eroding slope.
+export function scree(g,p,r,h,a){
+ const at=k=>add(p,[cos(a+k*tau/5)*r,-.14*h-.052,.7*sin(a+k*tau/5)*r]);
+ const peak=add(p,[.35*r*cos(a),h,.31*r*sin(a)]);
+ for(let k=0;k<5;k++)face(g,at(k),at(k+1),peak,null,Y);
+}

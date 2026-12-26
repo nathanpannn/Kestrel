@@ -57,17 +57,50 @@ export class FrameBudget {
   }
 }
 
+// Raise the load floor immediately on a thermal warning. A cooler reading
+// can raise quality by only one step after sustained smooth frames. The
+// frame-time governor can independently keep a slower device at a lower tier.
+export class ThermalBudget{
+  current=-1;
+  reported=-1;
+  stable=0;
+  report(level){
+    const sensor=Number.isInteger(level)&&level>=0&&level<=6?level:-1;
+    if(sensor===this.reported)return false;
+    this.reported=sensor;this.stable=0;
+    if(sensor>=0&&sensor<this.current)return false;
+    this.current=sensor;
+    return true;
+  }
+  sample(dt){
+    if(this.reported>=this.current)return false;
+    if(!(dt>0)||dt>.25){this.stable=0;return false}
+    this.stable=dt<.019?this.stable+dt:Math.max(0,this.stable-.25);
+    if(this.stable<6)return false;
+    this.current--;this.stable=0;
+    return true;
+  }
+}
+
 // Recalculate only when the selected preset, frame budget or platform
 // thermal status changes. Android reports -1 for unavailable and 0..6
 // from normal through shutdown. Other browsers rely on frame time alone.
-export function renderProfile(quality, level, thermal=-1) {
+export function renderProfile(quality, level, thermal=-1, handheld=false) {
   const saver=quality===3;
   const heat=thermal>=4?5:thermal>=3?4:thermal>=2?2:thermal>=1?1:0;
   const load=Math.max(level,heat,quality===2?2:saver?3:0);
   const high=quality===1&&load<2;
   const effects=!saver&&load<4;
+  // Severe Android heat uses the same pacing as the user-selected
+  // battery saver. In Auto the normal target remains 60 updates/s.
+  const capped=saver||thermal>=4;
+  // Tier 2 adds pile reflections. Tier 1 has a single animated ripple
+  // field. Tier 0 retains baked depth and the Fresnel sky gradient.
+  const waterDetail=load>=2?0:handheld||load?1:2;
+  const terrainDetail=!handheld&&load<2;
+  const brushRange=high?465:[123,110,93,74,58,44][load];
   return {
-    high,load,effects,saver,
+    high,load,effects,saver,capped,waterDetail,terrainDetail,brushRange,
     pixels:high?3100000:saver?580000:quality===2?770000:1350000,
     scale:[1,.91,.81,.72,.63,.54][Math.max(level,heat)],
     shadowSize:high?2048:load>=4?640:load>=2?896:1280,

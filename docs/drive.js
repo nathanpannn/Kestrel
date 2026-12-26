@@ -151,15 +151,22 @@ function powertrain(s,car,manual,v){
  const limiter=clamp((7200-s.rpm)/240,0,1);
  return torque*ratios[s.gear]*car.finalDrive*.92*clutch*limiter/(radius*car.mass);
 }
-// Run at a fixed 120 Hz. Digital inputs are smoothed before calculating tyre
-// loads. Travel direction and body angle stay independent throughout a slide.
-export function step(s,track,car,keys,dt,options={}){
- const {simulation=false,abs=true,tc=true,stability=true,manual=false}=options;
+// Resolve keyboard and analogue inputs together before integrating a tick.
+// Keeping these reads separate also avoids intermittent brake inputs with
+// V8 Maglev during sustained, repeated key transitions.
+function buttons(keys){
  const pad=keys.pad;
  const gas=keys.has('gas')?1:pad?.gas||0,brake=keys.has('brake')?1:pad?.brake||0;
  const hand=keys.has('hand')||!!pad?.hand;
  const digital=Number(keys.has('right'))-Number(keys.has('left'));
  const input=digital||pad?.steer||0;
+ return {gas,brake,hand,digital,input};
+}
+// Run at a fixed 120 Hz. Digital inputs are smoothed before calculating tyre
+// loads. Travel direction and body angle stay independent throughout a slide.
+export function step(s,track,car,keys,dt,options={}){
+ const {simulation=false,abs=true,tc=true,stability=true,manual=false}=options;
+ const {gas,brake,hand,digital,input}=buttons(keys);
  const v=Math.abs(s.speed);
  s.noticeTime-=dt;
  s.shiftTime=Math.max(0,s.shiftTime-dt);

@@ -4,8 +4,8 @@ auto& garage=kestrel::session;
 if(!garage.settings&&!kestrel::graphics::editing){
     if(Input::GetKeyDownUnblocked(KeyCode::Z))garage.stable=!garage.stable;
     if(garage.open){
-        if(Input::GetKeyDownUnblocked(KeyCode::Q))garage.next_view();
-        if(Input::GetKeyDownUnblocked(KeyCode::L))garage.reference();
+        if(Input::GetKeyDownUnblocked(KeyCode::Q)){garage.next_view();kestrel::graphics::cut();}
+        if(Input::GetKeyDownUnblocked(KeyCode::L)){garage.reference();kestrel::graphics::cut();}
         if(Input::GetKeyDownUnblocked(KeyCode::F6))garage.clean=!garage.clean;
         else if(garage.clean && ImGui::IsMouseClicked(ImGuiMouseButton_Left))garage.clean=false;
     }else{
@@ -40,7 +40,7 @@ if(!garage.open){
     canvas->AddRectFilledMultiColor(pt(0,115),pt(384,170),IM_COL32(7,12,22,164),clear,clear,clear);
     canvas->AddRectFilledMultiColor(pt(W-252,0),pt(W,66),clear,dark,clear,clear);
 }
-if(garage.contrast&&!garage.open)canvas->AddRectFilled(pt(15,14),pt(408,157),IM_COL32(0,0,0,255),5*s);
+if(garage.contrast&&!garage.open&&!garage.playback)canvas->AddRectFilled(pt(15,14),pt(408,157),IM_COL32(0,0,0,255),5*s);
 #include "kestrel_menu.inl"
 if(garage.session_only)label(W*.5f,H-33,17,yellow,"SESSION ONLY",true);
 if(garage.changing_grip()){
@@ -90,7 +90,7 @@ if(garage.changing_grip()){
     }
 }else if(garage.missing)label(W*.5f,73,15,yellow,"Ghost unavailable. Set a new best.",true);
 snprintf(text,sizeof(text),"F5   %s %d%%    %.0f FPS",kestrel::graphics::names[kestrel::graphics::current.preset],
-    int(100*ConsoleRegistry::Get().GetAs<float>("r.resolution_scale")+.5f),ImGui::GetIO().Framerate);
+    kestrel::graphics::effective_scale,ImGui::GetIO().Framerate);
 label(W-118,25,15,dim,text,true);
 slash(28,25,6,18,orange);
 slash(37,25,6,18,milk);

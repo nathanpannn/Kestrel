@@ -14,6 +14,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "common_car_dirt.hlsl"
 #include "grass_patch.hlsl"
 #include "common_interior.hlsl"
+#include "kestrel_environment.hlsl"
 //=================================
 
 #if defined(INDIRECT_DRAW) && !defined(GRASS_SPECIALIZED) && !defined(IMPOSTOR_SPECIALIZED) && !defined(ALPHA_SPECIALIZED) && !defined(MATERIAL_BIN_TERRAIN) && !defined(MATERIAL_BIN_ROAD)
@@ -1822,10 +1823,46 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
     bool woven_detail = material.sheen > 0.15f && material.subsurface_scattering <= 0.0f &&
         !terrain_shaded && !meadow_scan && !is_road_material && !surface.is_foliage() && !surface.is_hair() &&
         surface.has_texture_normal() && get_material_texture_index(pass_get_material_index(), material_texture_index_normal + 1) != 0u;
-    if (!terrain_shaded && !meadow_scan && surface.has_texture_normal())
+    const bool scenic_water = kestrel_is_water(material.terrain_coating_scale);
+    const bool kestrel_detail = kestrel_is_detail(material.terrain_coating_scale);
+    if (!terrain_shaded && !meadow_scan && !scenic_water &&
+        material.terrain_coating_scale != -8.0f && surface.has_texture_normal())
     {
         // Sample iris color and relief at the same refracted point.
-        float3 normal_sample  = sample_texture(color_vertex, material_texture_index_normal).xyz;
+        float4 detail_sample = sample_texture(color_vertex, material_texture_index_normal);
+        float3 normal_sample = detail_sample.xyz;
+        [branch]
+        if (kestrel_detail)
+        {
+            // The packed maps share a single fetch. Apply the same response
+            // to raster and ray hits. Reconstruct Z from filtered slopes.
+            float travel = material.terrain_coating_scale == -9.0f ? 28.0f :
+                           material.terrain_coating_scale == -10.0f ? 76.0f : 135.0f;
+            distance_fade = 1.0f - smoothstep(0.49f * travel, travel, distance);
+            // Restrict extra projections to oblique rock cuts in Quality.
+            // On flat banks and vertical walls the regular planar UV is stable.
+            float3 axis = abs(vertex.normal.xyz);
+            [branch]
+            if (material.terrain_coating_scale == -11.0f && axis.y > 0.08f && axis.y < 0.91f && distance < 48.0f)
+            {
+                float2 tiling = vertex.uv_xform_ts.xy;
+                float3 weight = pow(axis, 5.0f);
+                weight /= max(dot(weight, float3(1.0f,1.0f,1.0f)), 0.001f);
+                float4 blend = GET_TEXTURE(material_texture_index_normal).SampleGrad(GET_SAMPLER(sampler_anisotropic_wrap),
+                    position_world.zy * tiling, dpdx_world.zy * tiling, dpdy_world.zy * tiling) * weight.x;
+                blend += GET_TEXTURE(material_texture_index_normal).SampleGrad(GET_SAMPLER(sampler_anisotropic_wrap),
+                    position_world.xz * tiling, dpdx_world.xz * tiling, dpdy_world.xz * tiling) * weight.y;
+                blend += GET_TEXTURE(material_texture_index_normal).SampleGrad(GET_SAMPLER(sampler_anisotropic_wrap),
+                    position_world.xy * tiling, dpdx_world.xy * tiling, dpdy_world.xy * tiling) * weight.z;
+                float mix_weight = smoothstep(0.08f,0.28f,axis.y) * (1.0f-smoothstep(0.72f,0.91f,axis.y))
+                                 * (1.0f-smoothstep(30.0f,48.0f,distance));
+                detail_sample = lerp(detail_sample,blend,mix_weight);
+                normal_sample = detail_sample.xyz;
+            }
+            roughness *= detail_sample.b;
+            occlusion *= detail_sample.a;
+            roughness = saturate(roughness + (1.0f - distance_fade) * 0.052f * material.normal);
+        }
         // BC5 only stores XY. Normalizing with an absent blue channel before
         // reconstructing Z attenuates the strongest creases.
         float3 tangent_normal = unpack(normal_sample);
@@ -1980,6 +2017,8 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
             normal_intensity *= lerp(0.015f, 0.35f, smoothstep(0.18f, 0.206f, radius));
         }
         tangent_normal.xy         *= normal_intensity;
+        if (kestrel_detail)
+            tangent_normal.z = sqrt(saturate(1.0f - dot(tangent_normal.xy, tangent_normal.xy)));
         if (is_eye_mat)
             tangent_normal.z = sqrt(saturate(1.0f - dot(tangent_normal.xy, tangent_normal.xy)));
         normal                     = normalize(mul(tangent_normal, tangent_to_world).xyz);
@@ -2204,7 +2243,56 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
 
     // V measures metres downstream, wrapped at 32 m. Integer cycles per
     // interval keep the phases continuous across segment boundaries.
-    if (surface.is_river())
+    [branch]
+    if (scenic_water)
+    {
+        uint code = uint(-material.terrain_coating_scale) - 16u;
+        uint kind = code >> 2u;
+        uint detail = code & 3u;
+        float2 shore = saturate(vertex.uv_misc.xy);
+        float3 bed;
+        kestrel_water_bed(kind,shore,material.color.rgb,bed);
+        float2 world_uv = position_world.xz;
+        float2 dx = dpdx_world.xz;
+        float2 dy = dpdy_world.xz;
+        float pixel_m = max(length(dx),length(dy));
+        float offshore = smoothstep(0.0f,0.31f,shore.x);
+        float wave_strength = kind == 0u ? 0.13f : kind == 1u ? 0.28f : kind == 2u ? 0.20f : 0.115f;
+        float tiling = kind == 1u ? 0.052f : kind == 2u ? 0.24f : 0.105f;
+        float speed = kind == 1u ? 0.054f : kind == 2u ? 0.061f : 0.031f;
+        float t = (float)buffer_frame.time * speed;
+        float2 slope = 0.0f;
+        float cutoff_m = detail == 0u ? 56.0f : detail == 1u ? 132.0f : 220.0f;
+        float resolved = (1.0f - smoothstep(0.46f * cutoff_m,cutoff_m,distance)) *
+                         (1.0f - smoothstep(0.04f,0.20f,pixel_m * tiling));
+        [branch]
+        if (surface.has_texture_normal() && resolved > 0.0f)
+        {
+            float2 uv0 = world_uv * tiling + frac(float2(0.86f,0.27f) * t);
+            slope = GET_TEXTURE(material_texture_index_normal).SampleGrad(GET_SAMPLER(sampler_anisotropic_wrap),
+                uv0,dx * tiling,dy * tiling).xy * 2.0f - 1.0f;
+            [branch]
+            if (detail > 0u)
+            {
+                float scale = tiling * 2.43f;
+                float2 uv1 = float2(world_uv.y,-world_uv.x) * scale + frac(float2(-0.23f,0.67f) * t);
+                float2 fine = GET_TEXTURE(material_texture_index_normal).SampleGrad(GET_SAMPLER(sampler_anisotropic_wrap),
+                    uv1,float2(dx.y,-dx.x)*scale,float2(dy.y,-dy.x)*scale).xy * 2.0f - 1.0f;
+                slope += float2(-fine.y,fine.x) * (0.47f * (1.0f-smoothstep(0.05f,0.25f,pixel_m * scale)));
+            }
+        }
+        // The wave normals are the only motion. No silhouette displacement,
+        // screen-space film, transparent sorting or travelling shoreline.
+        float activity = resolved * lerp(0.34f,1.0f,offshore);
+        slope *= activity * wave_strength;
+        normal = normalize(float3(-slope.x,1.0f,-slope.y));
+        albedo.rgb = bed;
+        roughness = clamp(material.roughness + 0.115f*(1.0f-resolved) + 0.035f*(1.0f-offshore),0.095f,0.36f);
+        metalness = 0.0f;
+        // PBR handles Fresnel with IOR 1.333 and the same visible scene
+        // reflections as the car. Sky IBL is available on the raster path.
+    }
+    else if (surface.is_river())
     {
         float u = vertex.uv_misc.x;
         float v = vertex.uv_misc.y * (6.2831853f / 32.0f);
@@ -2548,7 +2636,12 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
     float ground_porosity   = ground_water_porosity(terrain_shaded, is_paint);
     float rain_exposed      = 0.0f;
     float puddle_water      = 0.0f;
-    if (pass_is_opaque())
+    if (scenic_water)
+    {
+        // Keep decorative water independent of the surface wetness solver.
+        rain_exposed = 0.0f;
+    }
+    else if (pass_is_opaque())
     {
         // asphalt crevices carry low ambient occlusion, that is where the water sits
         // wheel paths are worn into shallow ruts, so the first water on a road collects in them
@@ -2562,7 +2655,7 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
     }
 
     // rain, the soak, beads and rivulets on everything the sky reaches
-    if ((rain_exposed > 0.0f || puddle_water > 0.0f || (rain_vehicle && (buffer_frame.rain_vehicle.x > 0.0f || rain_car_active()))) && !surface.is_water())
+    if ((rain_exposed > 0.0f || puddle_water > 0.0f || (rain_vehicle && (buffer_frame.rain_vehicle.x > 0.0f || rain_car_active()))) && !surface.is_water() && !scenic_water)
     {
 #if defined(INDIRECT_DRAW)
         float4x4 object_transform = _draw.transform;

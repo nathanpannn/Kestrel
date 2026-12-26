@@ -3,6 +3,7 @@ namespace kestrel::graphics
 {
     void cut()
     {
+        ++cuts;
         Renderer::NotifyCameraCut();
         RHI_VendorTechnology::ResetHistory();
     }
@@ -30,6 +31,7 @@ namespace kestrel::graphics
         set("r.rt_half_res",current.halfRays?"1":"-1");
         set("r.ssao_half_res",current.halfAO?"1":"-1");
         set("r.ray_traced_reflections",current.reflections&&!raster?"1":"0");
+        active_reflections=!raster && current.reflections && vars.GetAs<float>("r.ray_traced_reflections")>0;
         set("r.ray_traced_gi",current.gi&&!raster?"1":"0");
         set("r.ray_traced_local_shadows",current.local&&!raster?"1":"0");
         set("r.antialiasing_upsampling",std::to_string(current.upscaler).c_str());
@@ -37,7 +39,11 @@ namespace kestrel::graphics
         const bool uncapped=Engine::IsHeadless()&&Engine::HasArgument("--kestrel-uncapped");
         set("r.vsync","0");
         Timer::SetFpsLimit(uncapped?10000.f:float(caps[current.cap]));
-        proving_view::set_grass_distance(float(distances[current.grass]));
+        // Isolated, non-persistent comparisons for the developer replay.
+        const auto probe=[](const char* arg){return Engine::IsHeadless() && Engine::HasArgument(arg);};
+        proving_view::set_environment_detail(probe("--kestrel-water-low")?0:current.water,
+            probe("--kestrel-terrain-low")?0:current.terrain,current.mapping&&!probe("--kestrel-simple"));
+        proving_view::set_grass_distance(probe("--kestrel-full-grass")?0.f:float(distances[current.grass]));
         if(!recovery&&!Engine::IsHeadless()&&Window::IsFullScreen()!=current.fullscreen&&!Window::IsFullScreenTogglePending())
             Window::ToggleFullScreen();
         cut();
@@ -68,6 +74,7 @@ namespace kestrel::graphics
             raster=recovery||!RHI_Device::Caps().ray_tracing;
             if(recovery||Engine::IsHeadless()){
                 current.select(Performance);
+                if(Engine::IsHeadless()&&Engine::HasArgument("--kestrel-60"))current.economy();
                 if(recovery)current.upscaler=2;
             }else{
                 std::ifstream input(file);
@@ -79,6 +86,16 @@ namespace kestrel::graphics
             mounted=track;
             apply();
         }
+        // DLSS and fallback reconstructors can clamp their input independently
+        // of the saved scale. Report the real subrect, even after a resize.
+        const float scale=Renderer::GetResolutionScale();
+        const auto& dims=Renderer::GetResolutionRender();
+        internal_width=int(Renderer::GetScaledDimension(uint32_t(dims.x),scale));
+        internal_height=int(Renderer::GetScaledDimension(uint32_t(dims.y),scale));
+        effective_scale=int(100*scale+.5f);
+        appliedAA=std::clamp(int(Renderer::GetActiveUpscaler()),0,5);
+        static bool was_open=session.open;
+        if(was_open!=session.open){was_open=session.open;cut();}
         if(!recovery&&!Engine::IsHeadless()&&!countdown&&!Window::IsFullScreenTogglePending()&&Window::IsFullScreen()!=current.fullscreen){
             // An OS shortcut changed the mode outside our menu.
             current.fullscreen=Window::IsFullScreen();

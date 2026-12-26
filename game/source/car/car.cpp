@@ -12,6 +12,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "kestrel_graphics.h"
 #include "../core/settings.h"
 #include "../rhi/device.h"
+#include "../rhi/compiler.h"
 #include "../rhi/vendor_technology.h"
 #include "kestrel_bends.h"
 #include "../core/game_manifest.h"
@@ -3455,6 +3456,7 @@ namespace spartan
         {
             auto& ui=kestrel::session;
             kestrel::graphics::tick(ui.track);
+            ui.finish_save(false);
             kestrel::trace::live(ui);
             auto* physics=m_vehicle_entity->GetComponent<Physics>();
             auto& vehicle=CarPhysics::Get(*physics);
@@ -3621,6 +3623,7 @@ namespace spartan
                     marks->SetOpacity(.58f);
                     marks->SetMaxSegments(384);
                 }
+                proving_view::pace_car(p,true);
                 ui.apply=false;
             }
             if(auto* sim=vehicle.GetVehicleSimulation()){

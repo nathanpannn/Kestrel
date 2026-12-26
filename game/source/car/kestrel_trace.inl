@@ -8,7 +8,20 @@ namespace kestrel::trace
     {
         static const bool requested=GameManifest::IsPackaged() && Engine::HasArgument("--kestrel-frame-log");
         if(!requested)return;
-        struct Frame {double time,delta;float elapsed;int track,laps;bool garage,replay,running;};
+        // Samples from the renderer are delayed. Log their frame number
+        // separately instead of attributing that work to the current update.
+        struct Frame
+        {
+            double time,delta,wall;
+            float elapsed;
+            int track,laps;
+            bool garage,replay,running;
+            float cpu,gpu,render,wait,physics,ram,vram,mount;
+            uint64_t sample;
+            unsigned steps,cuts,mounts,shaders,pipelines;
+            int generation,preset,scale,width,height,upscaler,cap;
+            bool saving,shared,rt;
+        };
         struct Log
         {
             std::vector<Frame> rows;
@@ -16,17 +29,31 @@ namespace kestrel::trace
             ~Log()
             {
                 std::ofstream out("logs/kestrel-frames.csv");
-                out<<"time_ms,update_ms,lap_s,track,laps,garage,replay,running\n";
+                out<<"time_ms,update_ms,lap_s,track,laps,garage,replay,running,unix_ms,cpu_sample_ms,gpu_sample_ms,render_sample_ms,"
+                       "sample_frame,physics_wait_ms,physics_ms,steps,ram_sample_mb,vram_sample_mb,cut_count,mount_count,"
+                       "last_mount_ms,shared_geometry,shader_queue,pipeline_queue,saving,generation,preset,scale_pct,width,height,upscaler,cap,rt_reflections\n";
                 out<<std::fixed<<std::setprecision(4);
                 for(const auto& r:rows)
                     out<<r.time<<','<<r.delta<<','<<r.elapsed<<','<<r.track<<','<<r.laps<<','
-                       <<r.garage<<','<<r.replay<<','<<r.running<<'\n';
+                       <<r.garage<<','<<r.replay<<','<<r.running<<','<<r.wall<<','<<r.cpu<<','<<r.gpu<<','
+                       <<r.render<<','<<r.sample<<','<<r.wait<<','<<r.physics<<','<<r.steps<<','<<r.ram<<','<<r.vram<<','
+                       <<r.cuts<<','<<r.mounts<<','<<r.mount<<','<<r.shared<<','<<r.shaders<<','<<r.pipelines<<','
+                       <<r.saving<<','<<r.generation<<','<<r.preset<<','<<r.scale<<','<<r.width<<','<<r.height<<','
+                       <<r.upscaler<<','<<r.cap<<','<<r.rt<<'\n';
             }
         };
         static Log log;
-        if(log.rows.size()<240000)
-            log.rows.push_back({Timer::GetTimeMs(),Timer::GetDeltaTimeRealMs(),ui.elapsed,
-                ui.track,ui.laps,ui.open,ui.playback,ui.running});
+        if(log.rows.size()>=240000)return;
+        const auto stats=PhysicsWorld::GetStepStatistics();
+        const auto& meta=Profiler::GetCapturedMetadata();
+        const double wall=std::chrono::duration<double,std::milli>(std::chrono::system_clock::now().time_since_epoch()).count();
+        log.rows.push_back({Timer::GetTimeMs(),Timer::GetDeltaTimeRealMs(),wall,ui.elapsed,
+            ui.track,ui.laps,ui.open,ui.playback,ui.running,Profiler::GetTimeCpuLast(),Profiler::GetTimeGpuLast(),
+            Profiler::GetTimeRenderThreadActiveLast(),stats.wait_ms,stats.simulation_ms,meta.ram_used_mb,meta.vram_used_mb,
+            float(proving_view::last_mount_ms),Profiler::GetCapturedFrameNumber(),stats.steps,graphics::cuts,
+            proving_view::mount_count,RHI_Compiler::Shaders().GetPendingCount(),RHI_Compiler::Pipelines().GetPendingCount(),
+            ui.generation,graphics::current.preset,graphics::effective_scale,graphics::internal_width,graphics::internal_height,
+            graphics::appliedAA,graphics::caps[graphics::current.cap],ui.pending_save.valid(),proving_view::last_shared,graphics::active_reflections});
     }
 
     static bool enabled()

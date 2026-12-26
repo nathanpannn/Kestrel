@@ -1,39 +1,82 @@
-// Generate a seamless height field once per mesh and let Spartan pack the
-// associated roughness and occlusion channels using its normal material path.
+// Native KSM materials have ExcludeFromTerrainBlend, so their unused coating
+// scale can carry the local material ID without changing Spartan's GPU ABI.
+// Positive scales remain exclusively Spartan coating parameters. Keep the ID
+// ranges paired with data/shaders/kestrel_environment.hlsl.
+static int water_detail=1, terrain_detail=1;
+static bool mapping_enabled=true;
+struct EnvironmentBinding
+{
+    std::weak_ptr<Material> material;
+    int base;
+    void update(Material& mat) const
+    {
+        const int detail=base>=16?water_detail:(mapping_enabled?terrain_detail+1:0);
+        mat.SetPropertyRuntime(MaterialProperty::TerrainCoatingScale,-float(base+detail));
+    }
+};
+static std::vector<EnvironmentBinding> environment_materials;
+static void set_environment_detail(int water,int terrain,bool mapping=true)
+{
+    if(water==water_detail && terrain==terrain_detail && mapping==mapping_enabled)return;
+    water_detail=std::clamp(water,0,2);
+    terrain_detail=std::clamp(terrain,0,2);
+    mapping_enabled=mapping;
+    std::erase_if(environment_materials,[](const EnvironmentBinding& binding){
+        if(auto m=binding.material.lock()){binding.update(*m);return false;}
+        return true;
+    });
+}
+
+// The GPU mip builder averages RGBA8 in linear space. Pack XY slopes, surface
+// roughness and cavity in one shared texture. Reconstruct Z after filtering in
+// the shader. All coverage values exceed the cutout threshold. No per-group
+// mask pack, BC encoder invocation or synchronous GPU readback is needed.
 struct SurfaceGrain
 {
-    enum class Profile { Generic, Rock, Bark, Concrete, Enamel };
-    Profile profile = Profile::Generic;
-    std::shared_ptr<RHI_Texture> normals, roughness, cavities;
-    void apply(Material& mat, float strength, float tile, bool world_space)
+    enum class Profile { Generic, Rock, Bark, Concrete, Enamel, Scrub, Shale, Timber, Limewash, Water, Count };
+    Profile profile=Profile::Generic;
+    std::shared_ptr<RHI_Texture> normals;
+    void apply(const std::shared_ptr<Material>& mat, float strength, float tile, bool world_space)
     {
-        if (!normals) build();
-        mat.SetTexture(MaterialTextureType::Normal, normals.get(), 0, false);
-        mat.SetTexture(MaterialTextureType::Roughness, roughness.get(), 0, false);
-        mat.SetTexture(MaterialTextureType::Occlusion, cavities.get(), 0, false);
-        mat.SetProperty(MaterialProperty::Normal, strength);
-        mat.SetProperty(MaterialProperty::TextureTilingX, tile);
-        mat.SetProperty(MaterialProperty::TextureTilingY, tile);
-        mat.SetProperty(MaterialProperty::WorldSpaceUv, world_space ? 1.f : 0.f);
-        mat.PrepareForGpu();
+        if(!normals)
+        {
+            build();
+            // Prepare raw RGBA before binding. Spartan would otherwise flag
+            // normal textures for BC5 and discard roughness and occlusion.
+            normals->PrepareForGpu(false);
+            if(normals->GetMipCount()!=9 || normals->IsCompressedFormat())
+                SP_LOG_WARNING("Kestrel detail profile %u expected an RGBA8 chain with nine mips",unsigned(profile));
+        }
+        mat->SetTexture(MaterialTextureType::Normal,normals.get(),0,false);
+        mat->SetPropertyRuntime(MaterialProperty::Normal,strength);
+        mat->SetPropertyRuntime(MaterialProperty::TextureTilingX,tile);
+        mat->SetPropertyRuntime(MaterialProperty::TextureTilingY,tile);
+        mat->SetPropertyRuntime(MaterialProperty::WorldSpaceUv,world_space?1.f:0.f);
+        if(world_space || profile==Profile::Water)
+        {
+            const int track=kestrel::session.track;
+            const int water_kind=track==7?1:track==2?2:track==5?3:0;
+            EnvironmentBinding binding{mat,profile==Profile::Water?16+4*water_kind:8};
+            binding.update(*mat);
+            environment_materials.push_back(binding);
+        }
+        else
+        {
+            // Body paint and tyres use the same format and their original
+            // mesh UVs. The environment switch never affects these surfaces.
+            mat->SetPropertyRuntime(MaterialProperty::TerrainCoatingScale,-12.f);
+        }
+        mat->PrepareForGpu();
     }
     void build()
     {
-        constexpr int size = 256;
-        auto image = [](const char* name)
-        {
-            auto result = std::make_shared<RHI_Texture>(RHI_Texture_Type::Type2D, 256, 256, 1, 1,
-                RHI_Format::R8G8B8A8_Unorm, RHI_Texture_Srv, name);
-            result->SetPersistent(false);
-            result->AllocateMip();
-            return result;
-        };
-        normals = image("Kestrel grain normals");
-        roughness = image("Kestrel grain roughness");
-        cavities = image("Kestrel grain occlusion");
-        auto& n = normals->GetMip(0,0)->bytes;
-        auto& r = roughness->GetMip(0,0)->bytes;
-        auto& ao = cavities->GetMip(0,0)->bytes;
+        constexpr int size=256;
+        const std::string label="Kestrel surface "+std::to_string(unsigned(profile));
+        normals=std::make_shared<RHI_Texture>(RHI_Texture_Type::Type2D,size,size,1,1,
+            RHI_Format::R8G8B8A8_Unorm,RHI_Texture_Srv,label.c_str());
+        normals->SetPersistent(false);
+        normals->AllocateMip();
+        auto& n=normals->GetMip(0,0)->bytes;
         std::vector<float> height(size*size,0.f);
         auto index=[](int x,int y) { return (x&255) + ((y&255)<<8); };
         auto noise=[](int x,int y,int period)
@@ -46,7 +89,7 @@ struct SurfaceGrain
         for (int x=0;x<size;++x)
         {
             float h=0.f;
-            for (int f=4;f<=size;f*=2)
+            for (int f=4;f<=size && profile!=Profile::Water;f*=2)
             {
                 const float u=float(x*f)/size, v=float(y*f)/size;
                 const int i=int(u), j=int(v);
@@ -83,6 +126,29 @@ struct SurfaceGrain
                 case Profile::Enamel:
                     base = .32f + .24f*base + .06f*noise(x,y,256) + .075f*noise(x/16,y,256);
                     break;
+                case Profile::Scrub:
+                    base=.26f+.47f*base+.11f*noise(x/8,y/8,32);
+                    break;
+                case Profile::Shale:
+                {
+                    const float seam=.5f+.5f*std::sin(22.f*v+2.f*u+std::sin(3.f*u)+base*3.f);
+                    base=.61f*base+.21f*seam+.08f*noise(x/16,y/4,64);
+                    break;
+                }
+                case Profile::Timber:
+                    base=.22f+.44f*base+.093f*std::sin(32.f*v+2.3f*std::sin(2.f*u)+5.f*base);
+                    break;
+                case Profile::Limewash:
+                    base=.28f+.42f*base+.036f*std::sin(4.f*u+4.f*base)-.04f*noise(x,y,256);
+                    break;
+                case Profile::Water:
+                    // Integer-frequency directional waves form a seamless
+                    // tile. No high frequency white noise in the slopes.
+                    base=.50f+.125f*std::sin(3.f*u+5.f*v+.9f*std::sin(2.f*u-v))
+                        +.078f*std::sin(4.f*u-8.f*v+1.2f*std::sin(u+v))
+                        +.052f*std::sin(7.f*u+13.f*v+1.5f*std::sin(v-3.f*u))
+                        +.026f*std::sin(9.f*u-23.f*v+1.4f*std::sin(2.f*u));
+                    break;
                 default: break;
             }
             height[index(x,y)] = base;
@@ -95,13 +161,67 @@ struct SurfaceGrain
             const float dx=height[index(x+1,y)]-height[index(x-1,y)];
             const float dy=height[index(x,y+1)]-height[index(x,y-1)];
             const auto slope=Vector3(-3.f*dx,-3.f*dy,1.f).Normalized();
-            n[o]=byte(.5f+.5f*slope.x); n[o+1]=byte(.5f+.5f*slope.y); n[o+2]=byte(.5f+.5f*slope.z);
-            for(int c=0;c<3;++c)
-            {
-                r[o+c]=byte(1.19f-.62f*height[k]);
-                ao[o+c]=byte(.68f+.62f*height[k]);
-            }
-            n[o+3]=r[o+3]=ao[o+3]=byte(1.f);
+            n[o]=byte(.5f+.5f*slope.x);
+            n[o+1]=byte(.5f+.5f*slope.y);
+            n[o+2]=byte(1.19f-.62f*height[k]);
+            n[o+3]=byte(.68f+.62f*height[k]);
         }
     }
 };
+
+// At most ten small mip chains (~3.4 MiB). Reuse across course changes,
+// then drop GPU owners before D3D12 shuts down.
+static SurfaceGrain& surface_grain(SurfaceGrain::Profile profile)
+{
+    static std::array<SurfaceGrain,static_cast<size_t>(SurfaceGrain::Profile::Count)> cache;
+    [[maybe_unused]] static const auto cleanup=SP_SUBSCRIBE_TO_EVENT(EventType::RendererOnShutdown,
+        [](sp_variant){for(auto& grain:cache)grain.normals.reset();});
+    auto& result=cache[static_cast<size_t>(profile)];
+    result.profile=profile;
+    return result;
+}
+
+struct SurfaceRule
+{
+    std::string_view tag;
+    SurfaceGrain::Profile profile;
+    float strength,tile;
+};
+
+static void apply_environment_surface(const std::shared_ptr<Material>& mat,std::string_view name)
+{
+    using P=SurfaceGrain::Profile;
+    static constexpr SurfaceRule rules[]={
+        {"ridge maquis",P::Scrub,.24f,.31f},{"bank loam",P::Scrub,.31f,.45f},
+        {"pine litter",P::Scrub,.45f,.56f},{"maple litter",P::Scrub,.39f,.58f},
+        {"foothill moss",P::Scrub,.23f,.34f},{"sand drift",P::Generic,.36f,.53f},
+        {"limestone",P::Rock,.51f,.34f},{"limestone bank",P::Rock,.52f,.34f},
+        {"basalt",P::Rock,.56f,.31f},{"ridge chalk",P::Rock,.48f,.15f},
+        {"ridge amber",P::Rock,.48f,.15f},{"wet chalk",P::Rock,.31f,.25f},
+        {"arch recess",P::Rock,.51f,.34f},{"shingle wet",P::Shale,.45f,.74f},
+        {"shingle",P::Shale,.56f,.74f},{"shale",P::Shale,.52f,.45f},
+        {"verge gravel",P::Shale,.46f,.66f},{"stone damp",P::Rock,.34f,.42f},
+        {"quay stone",P::Rock,.48f,.55f},{"stone lintel",P::Concrete,.39f,.87f},
+        {"plinth",P::Concrete,.39f,.87f},{"shoulder",P::Concrete,.39f,.87f},
+        {"kerb",P::Concrete,.39f,.87f},{"mortar",P::Concrete,.36f,.91f},
+        {"brick",P::Concrete,.32f,.37f},{"brick shade",P::Concrete,.35f,.37f},
+        {"brick sun",P::Concrete,.32f,.37f},{"limewash",P::Limewash,.32f,.89f},
+        {"cedar",P::Timber,.38f,.72f},{"rail timber",P::Timber,.39f,.72f},
+        {"pile tide",P::Timber,.36f,.84f},{"vermilion",P::Enamel,.21f,1.42f},
+        {"trestle patina",P::Enamel,.37f,.98f},{"seam roof",P::Enamel,.21f,1.25f},
+        {"zinc",P::Enamel,.19f,1.51f},{"blue steel",P::Enamel,.19f,1.51f},
+        {"graphite",P::Enamel,.19f,1.51f},{"dock patina",P::Enamel,.34f,1.1f},
+        {"rust",P::Enamel,.49f,1.15f},{"rust runoff",P::Enamel,.42f,1.15f},
+        {"oxide",P::Enamel,.48f,1.23f},{"ice",P::Generic,.18f,1.38f}
+    };
+    for(const auto& rule:rules)
+        if(rule.tag==name)
+        {
+            surface_grain(rule.profile).apply(mat,rule.strength,rule.tile,true);
+            return;
+        }
+    // Known generated LOD suffixes. Unlisted trim, glass, signs and colour
+    // swatches retain their authored PBR values with no invented rock grain.
+    if(name=="bark" || name.starts_with("bark "))surface_grain(P::Bark).apply(mat,.51f,.72f,true);
+    else if(name=="foothill" || name.starts_with("foothill "))surface_grain(P::Scrub).apply(mat,.33f,.39f,true);
+}

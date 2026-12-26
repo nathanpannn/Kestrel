@@ -1,4 +1,4 @@
-KESTREL MOTORSPORT  /  WINDOWS x64  /  1.6.0
+KESTREL MOTORSPORT  /  WINDOWS x64  /  1.7.0
 
 Extract the entire ZIP into a writable folder and double-click Kestrel.exe.
 Keep data, resources, worlds, third_party and game.xml beside the executable.
@@ -51,10 +51,16 @@ F5 cycles Performance (67%), Balanced (75% at Port Azure and Marina
 Lights, 83% elsewhere) and Quality (100%). New profiles default to 80 FPS.
 Existing frame caps are preserved. Change display mode in Graphics and
 press Enter within 15 seconds to keep it.
+Use G in the garage and choose 60 FPS setup for a lighter configuration.
+Water detail and Terrain detail can be adjusted separately. The live
+readout shows the internal resolution and active reconstruction method.
+If you copy v1.6.0 replays, matching clips remain playable in v1.7.0.
 
 For optional local frame timing, run Kestrel.exe --kestrel-frame-log.
 On normal exit the game writes up to 240,000 engine frame intervals to
-logs/kestrel-frames.csv. This measures game updates, not monitor refresh.
+logs/kestrel-frames.csv. The log covers engine updates,
+physics, camera cuts, graphics settings, shader jobs, mesh loads and saves.
+Use a presentation capture tool to assess display timing separately.
 
 DRIVING
 Q           Toggle between close and high chase. Z toggles camera motion.

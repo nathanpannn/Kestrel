@@ -1,3 +1,4 @@
+import {scree} from './terrain.mjs';
 import {X,Y,Z,add,mul,lerp,obox,beam,face,pipe,cos,sin,tau} from './geometry.mjs';
 
 // Distances in metres. Keep the gaps between these sequences quiet so that
@@ -155,11 +156,45 @@ export function districts(ctx){
        }
      }
      if(title==='West quarry'){
+       // Horizontal bedding is exposed on each cut face of the bench.
+       const beds=[0,4,2,1,3].map(i=>m('ridge'+i));
        for(let k=0;k<3;k++){
-         local(concrete,16.9+2.2*k,1.09+k,0,3.91,2.29+2*k,8.8-k);
-         for(const t of [-2,1.7])local(black,14.5,0.048,t,.92,.065,.187);
+         let y=k*2-.047;
+         for(const [j,h] of [.41,.77,.209,.69].entries()){
+           local(beds[(j+2*k)%beds.length],16.9+2.2*k+.127*cos(j+station),y+h*.5,0,3.94,h,8.8-k);
+           y+=h;
+         }
+         for(let j=0;j<13;j++){
+           const r=.21+.13*cos(4*j+station);
+           scree(beds[(j+k)%5],p(14.49+2.2*k+.24*cos(j),2.053*k,j*.47-2.85),r,.81*r,station+j);
+         }
+       }
+       for(const t of [-2,1.7])local(black,14.5,.048,t,.92,.065,.187);
+     }
+     if(title==='Railway cut'){
+       const shale=m('shale',[.217,.195,.16,.915]),moss=m('moss',[.137,.146,.059,.96]);
+       const damp=m('stone damp',[.086,.081,.063,.45,.027]);
+       // A fractured ledge, moss cap and wet seam, tapering to grade at
+       // both ends of the exposed cutting. Keep the station markers clear.
+       let last;
+       for(let j=0;j<=16;j++){
+         const t=j*1.63-13,base=15+.58*sin(j+station);
+         const lift=sin(j*tau/32)*(4.1+.74*cos(j*3))-.05;
+         const row=[p(base,-.14,t),p(base+.67,.26*lift,t),
+           p(base+.43,.32*lift,t),p(base+1.35,.77*lift,t),
+           p(base+2.1,lift,t),p(base+7,-.18,t)];
+         if(last)for(const [k,g] of [damp,shale,j%4?shale:damp,moss,moss].entries())
+           face(g,last[k],row[k],row[k+1],last[k+1],k===4?Y:mul(frames[n].r,-axis));
+         last=row;
+         for(let q=0;q<4;q++){
+           const size=.23+.15*sin(j*5+q);
+           scree(q?shale:damp,p(base-.31-.53*cos(j+q),.036,t+.37*q),size,.82*size,j+q);
+         }
        }
      }
+     // A small buried foot and stain ground the station posts on low shadow settings.
+     local(black,12,.029,0,.51,.076,.436);
+     local(steel,12,.109,0,.237,.144,.221);
      const tall=kind==='festival'||kind==='ice'||kind==='beacon';
      const h=tall?5.4:2.95;
      beam(steel,p(12,0),p(12,h),.095);
@@ -225,12 +260,33 @@ export function districts(ctx){
    }else if(kind==='cargo'||kind==='warehouse'){
      const brick=m('brick',[.334,.117,.057,.79]);
      if(title==='Customs house'){
+       const mortar=m('mortar',[.148,.103,.084,.97]);
+       const fired=m('brick shade',[.171,.061,.034,.89]);
+       const sun=m('brick sun',[.372,.152,.077,.91]);
+       const streak=m('rust runoff',[.166,.057,.021,.831]);
+       const oak=m('rail timber',[.111,.061,.027,.832]);
+       const lime=m('limewash',[.393,.311,.249,.925]);
        // A dark rear wall visible through three shallow arched portals.
        block(brick,21.98,4.18,0,3.1,8.24,14.1);
        block(brick,18.3,6.48,0,4.3,3.61,14.12);
        block(steel,18.31,8.39,0,5.18,.24,14.6);
        for(let k=-1;k<=1;k++){
          const t=4.4*k;
+         // A weathered stone lip and recessed timber floor behind the rails.
+         block(fired,15.91,.191,t,.74,.059,3.63);
+         block(lime,15.59,.233,t,.168,.039,3.52);
+         for(let q=0;q<9;q++)
+           block(q%3?oak:mortar,16.413+q*.414,.177,t,.396,.024,3.595);
+         for(let q=-3;q<=3;q++){
+           frontage(q%2?fired:sun,16.132,5.25,t+q*.605,.584,.292);
+           if(q%2===0){
+             const u=t+q*.624,h=.6+.39*cos(k-q*2);
+             face(streak,v(16.112,8.27,u-.074),v(16.112,8.27-h,u),
+               v(16.112,8.27-h*.83,u+.039),v(16.112,8.27,u+.136),mul(out,-1));
+           }
+         }
+         block(oak,16.129,5.72,t,.24,.24,4.36);
+         block(steel,15.96,5.72,t,.121,.34,.135);
          block(black,20.23,2.39,t,.16,4.36,4.17);
          block(glass,20.08,2.78,t,.105,2.8,3.86);
          block(steel,19.94,2.71,t,.14,2.9,.15);
@@ -239,7 +295,19 @@ export function districts(ctx){
          const at=a=>v(16.08,2.54+1.94*sin(a),t+1.98*cos(a));
          for(let a=0;a<10;a++)beam(concrete,at(a*tau/20),at((a+1)*tau/20),.47,.38,out);
          for(const s of [-1,1]){
-           block(brick,17.98,1.39,t+2*s,4.24,2.65,.4);
+           const pier=t+2*s;
+           block(mortar,17.98,1.39,pier,4.24,2.65,.4);
+           for(let j=0;j<9;j++){
+             const y=.325+j*.271;
+             const color=j===0||j===1?fired:(j+k+s)%4?brick:sun;
+             block(color,15.86,y,pier,.124,.244,.374);
+             for(let n=0;n<6;n++){
+               const u=16.24+n*.66;
+               block((n+j)%5?color:fired,u,y,pier-s*.192,.637,.24,.068);
+             }
+           }
+           block(fired,15.91,.332,pier,.61,.386,.425);
+           block(lime,15.91,.563,pier,.68,.083,.444);
            block(steel,18.33,.183,t+s*1.09,4.68,.041,.093);
          }
          if(k!==1){
@@ -262,6 +330,9 @@ export function districts(ctx){
          block(glow,14.86,4.71,t,.20,.16,2.4);
        }
      }else if(title==='Bonded yard'){
+       const oxide=m('oxide',[.23,.091,.033,.76,.14]);
+       const streak=m('rust runoff',[.146,.046,.017,.92]);
+       const patina=m('dock patina',[.112,.132,.122,.584,.52]);
        const seal=m('loading gasket',[.023,.024,.027,.79]);
        const hazard=m('handling label',[.682,.445,.087,.73]);
        block(black,21,3.67,0,4.29,7.18,14.38);
@@ -274,6 +345,19 @@ export function districts(ctx){
            block(seal,18.39,2.62,t+1.76*side,.42,4.94,.19);
            block(k===0?black:color,18.61,2.61,t+.82*side,.3,4.88,1.58);
            block(seal,18.42,2.61,t+.052*side,.15,4.88,.085);
+           // Lower rub plate, chipped coating and tapered stains below
+           // the hinge pins. Keep the locking hardware proud of the paint.
+           frontage(patina,18.437,.426,t+.82*side,1.563,.491);
+           for(let q=0;q<7;q++){
+             const u=t+side*(.21+.195*q);
+             frontage(q%3?oxide:steel,18.419,.319+.117*sin(q+k),u,.081+.052*cos(q),.062);
+           }
+           for(const h of [.84,2.43,4.52]){
+             const dz=t+1.52*side,l=.41+.253*cos(h*4+k);
+             block(patina,18.387,h,dz,.166,.217,.256);
+             block(oxide,18.269,h,dz+.06*side,.116,.297,.096);
+             face(streak,v(18.428,h,dz-.081),v(18.428,h-l,dz),v(18.428,h,dz+.072),null,mul(out,-1));
+           }
            for(const offset of [.43,1.32]){
              const dz=t+side*offset;
              block(steel,18.326,2.66,dz,.085,4.7,.076);

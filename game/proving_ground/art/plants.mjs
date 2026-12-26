@@ -1,3 +1,4 @@
+import {terrainHeight,rootShade} from './terrain.mjs';
 import {Y,add,mul,sub,unit,cross,lerp,face,pipe,beam,box,cos,sin,tau} from './geometry.mjs';
 
 // Foliage uses a single UV atlas, with a quarter turn of variation between
@@ -50,7 +51,8 @@ export function nursery(ctx){
    // light spreading canopy and a more wind-swept, broken silhouette.
    const family=Math.floor(rand(0,3));
    const phase=rand(0,tau),lean=radial(phase,h*rand(.023,[.065,.101,.161][family]));
-   const spread=[.88,1.08,.94][family],height=[1.19,.92,.95][family];
+   const density=.107*cos(root[0]*.069)+.068*sin(root[2]*.112);
+   const spread=[.88,1.08,.94][family]*(1+density),height=[1.19,.92,.95][family];
    const at=(x,y,z=0)=>add(root,add(mul(lean,y),radial(phase+z,x*h,y*h)));
    const mid=pine?rand(.51,.64):rand(.20,.35);
    const a=at(.019,mid*.52),fork=at(-.007,mid);
@@ -146,6 +148,8 @@ export function parkland(ctx){
    const w=h*.452;
    if(!available(p[0],p[2],w))return;
    used.push([p[0],p[2],w]);
+   p[1]+=ctx.height(p[0],p[2]);
+   if(close)rootShade(ctx,p,h*.157);
    plants.broad(p,h,flower,close,!pink&&rand(0,1)<.42);
  }
  // Banked ground above the verges breaks up the horizon and buries the
@@ -176,6 +180,7 @@ export function parkland(ctx){
      }
    }
  }
+ ctx.height=terrainHeight(ctx,['foothill lawn','foothill moss']);
  // The mowing bands along Pine Avenue darken under the pines.
  // Use the surface ribbon for colour, then ramp up to short tufts.
  if(name==='verde'){
@@ -197,10 +202,12 @@ export function parkland(ctx){
      const phase=tau*i/count;
      const grove=sin(phase*9+.5*s)+.62*cos(phase*16+1.3);
      const curve=Math.abs(cross(ctx.frames[i].f,ctx.frames[i+6].f)[1]);
-     const near=rand(0,1)<(i<64?.76:.32+.103*grove);
+     const avenue=!pink&&s>0&&Math.abs(i/count*3315-945)<137;
+     const gap=cos(i*.173)+.55*sin(i*.41);
+     const near=rand(0,1)<(avenue?(gap<-.57?.067:.76):i<64?.76:.32+.103*grove);
      if(near){
        const h=rand(6.4,curve>.29?9.1:12.8);
-       grow(point(i,s*rand(16.5,23.5),-.16,rand(-1.7,1.7)),h,true,pink&&rand(0,1)<(i<64?.90:.697+.248*grove));
+       grow(point(i,s*(rand(16.5,23.5)+(avenue?2.7*gap:0)),-.16,rand(-1.7,1.7)),h,true,pink&&rand(0,1)<(i<64?.90:.697+.248*grove));
      }
      if(rand(0,1)<.48+.1*grove){
        const b=point(i,s*rand(11.6,15.3),-.05);
@@ -208,6 +215,7 @@ export function parkland(ctx){
        const a=rand(0,tau);
        for(let k=0;k<4;k++){
          const v=add(b,radial(a+k*1.56,rand(.1,1.32)));
+         v[1]+=ctx.height(v[0],v[2]);
          plants.tuft(v,rand(.64,1.68),rand(1.24,2.85),k%2?2:0);
        }
        if(i%3===0){
@@ -242,7 +250,8 @@ export function parkland(ctx){
    for(let k=0;k<8;k++)face(cover,edge[k],edge[(k+1)%8],top,null,Y);
    for(let k=0;k<6;k++)plants.tuft(lerp(edge[k],top,.23),rand(.43,.926),rand(1.3,2.5),k%3);
    if(pink)for(let k=0;k<7;k++){
-     const d=rand(11.04,13.68),f=rand(-3.42,3.42),h=rand(.021,.068);
+     const d=rand(11.04,13.68),f=rand(-3.42,3.42),base=at(d,f);
+     const h=ctx.height(base[0],base[2])+rand(.017,.031);
      face(petals,at(d-.21,f,h),at(d,f+.24,h),at(d+.15,f+.02,h),at(d,f-.14,h),Y);
    }
  }

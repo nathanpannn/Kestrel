@@ -107,8 +107,13 @@ static bool load_geometry(Entity* parent,const char* path,const std::shared_ptr<
     return true;
 }
 
+static double last_mount_ms=0.0;
+static unsigned mount_count=0;
+static bool last_shared=false;
+
 static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
 {
+    const auto started=std::chrono::steady_clock::now();
     ScopedTimeBlock upload("Kestrel mesh upload and materials");
     // Share only the baked source. Tyre deformation and panel fracture create
     // private meshes, and every mount still owns its materials and transforms.
@@ -119,7 +124,7 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
     };
     static std::unordered_map<std::string,Geometry> vehicles;
     [[maybe_unused]] static const auto unload=SP_SUBSCRIBE_TO_EVENT(EventType::WorldUnloading,
-        [](sp_variant){ vehicles.clear(); });
+        [](sp_variant){ vehicles.clear(); environment_materials.clear(); });
     Geometry scenery;
     auto& source=moving?vehicles[path]:scenery;
     auto mesh=source.mesh.lock();
@@ -132,11 +137,6 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
     }
     const auto& pieces=source.pieces;
     const auto count=static_cast<uint32_t>(pieces.size());
-    SurfaceGrain grain, rock, bark, concrete, enamel;
-    rock.profile = SurfaceGrain::Profile::Rock;
-    bark.profile = SurfaceGrain::Profile::Bark;
-    concrete.profile = SurfaceGrain::Profile::Concrete;
-    enamel.profile = SurfaceGrain::Profile::Enamel;
     std::shared_ptr<RHI_Texture> canopy,decals;
     for(uint32_t i=0;i<count;++i)
     {
@@ -159,26 +159,29 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         mat->SetProperty(MaterialProperty::Roughness,p.roughness);
         mat->SetProperty(MaterialProperty::Metalness,p.metalness);
         if(p.emission>0) mat->SetProperty(MaterialProperty::EmissiveFromAlbedo,p.emission);
-        if(p.style&16) mat->SetProperty(MaterialProperty::IsRoadPaint,1.f);
-        if(p.style&32) mat->SetProperty(MaterialProperty::IsRoadSurface,1.f);
+        const bool water=!moving && tag=="water";
+        if(water)
+        {
+            // KSM1 uses style bit 16 for legacy lagoon and paint groups.
+            // Scenic water has a fixed shoreline and opaque, depth-tinted
+            // bed. Spartan's IsWater is reserved for transmissive FFT oceans.
+            mat->SetPropertyRuntime(MaterialProperty::Ior,1.333f);
+            mat->SetPropertyRuntime(MaterialProperty::Metalness,0.f);
+            surface_grain(SurfaceGrain::Profile::Water).apply(mat,1.f,1.f,false);
+        }
+        else if(p.style&16) mat->SetProperty(MaterialProperty::IsRoadPaint,1.f);
+        if(!water && (p.style&32)) mat->SetProperty(MaterialProperty::IsRoadSurface,1.f);
         const std::string_view name(p.name);
         if(p.style&1)
         {
             // The dielectric clear layer uses the renderer's Fresnel term over the metallic base.
             mat->SetProperty(MaterialProperty::Clearcoat,.96f);
             mat->SetProperty(MaterialProperty::Clearcoat_Roughness,.134f);
-            if(name=="Rosso vulcano") grain.apply(*mat,.062f,6.f,false);
+            if(name=="Rosso vulcano") surface_grain(SurfaceGrain::Profile::Generic).apply(mat,.062f,6.f,false);
         }
-        if(p.style&8) grain.apply(*mat,.32f,4.f,false);
-        if(name.starts_with("ridge") || name=="limestone" || name=="limestone bank" ||
-            name=="basalt" || name=="arch recess" || name=="shingle wet")
-            rock.apply(*mat,.52f,name.starts_with("ridge") ? .15f : .34f,true);
-        else if(name.starts_with("bark")) bark.apply(*mat,.51f,.72f,true);
-        else if(name=="plinth" || name=="shoulder" || name=="kerb" || name=="stone lintel")
-            concrete.apply(*mat,.39f,.87f,true);
-        else if(name=="zinc" || name=="blue steel" || (!moving && name=="graphite"))
-            enamel.apply(*mat,.19f,1.51f,true);
-        else if(name.starts_with("foothill")) grain.apply(*mat,.41f,.39f,true);
+        if(p.style&8) surface_grain(SurfaceGrain::Profile::Generic).apply(mat,.32f,4.f,false);
+        if(!moving && !water && !(p.style&(1|2|4|8|16|32|512|1024)))
+            apply_environment_surface(mat,name);
         if(name.starts_with("spruce") || name.starts_with("juniper"))
         {
             mat->SetProperty(MaterialProperty::SubsurfaceScattering,.29f);
@@ -187,9 +190,6 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
             mat->SetProperty(MaterialProperty::SubsurfaceColorG,1.f);
             mat->SetProperty(MaterialProperty::SubsurfaceColorB,.26f);
         }
-        if(name=="sand drift" || name=="pine litter") grain.apply(*mat,.56f,.53f,true);
-        if(name=="brick" || name=="ice")
-            grain.apply(*mat,name=="ice"?.18f:.32f,name=="brick"?.37f:1.38f,true);
         if(p.style&1024)
         {
             if(!decals)decals=load_atlas(true);
@@ -223,7 +223,7 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         draw->SetMaterial(mat);
         draw->SetFlag(RenderFlags::ExcludeFromTerrainBlend);
         if(moving || (p.style&128) || tag.starts_with("wheel ") || tag=="race flags" || tag=="flag trim") draw->SetSpatiallyDynamic(true);
-        if(pace || (p.style&64) || (p.style&1024)) draw->SetFlag(RenderFlags::CastsShadows,false);
+        if(water || pace || (p.style&64) || (p.style&1024)) draw->SetFlag(RenderFlags::CastsShadows,false);
         if(tag.starts_with("grass ")) apply_grass_range(draw);
         else if(p.range)
         {
@@ -243,23 +243,34 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
             d->SetExplosionImpulse(.65f);
         }
     }
+    last_mount_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-started).count();
+    ++mount_count;
+    last_shared=reused;
     SP_LOG_INFO("Kestrel mounted %s, %u material groups%s",path,count,reused?" (shared geometry)":"");
     return true;
 }
 
 // Personal-best reference. It has no physics or collision components.
-static void pace_car(const Vector3& car_position)
+static void pace_car(const Vector3& car_position,bool prepare=false)
 {
     auto* anchor=World::GetEntityById(770121);
     if(!anchor)return;
     auto& ui=kestrel::session;
     kestrel::Sample p;
+    // Prepare the selected ghost alongside the course. Its first visible
+    // frame should only move it, never allocate materials or build wheels.
+    const bool warm=prepare && ui.active().ghost && !ui.changing_grip();
     const bool visible=ui.sample(p) && std::hypot(p.x-car_position.x,p.z-car_position.z)>3.5f;
     for(int i=0;i<kestrel::model_count;++i)
     {
-        const std::string name=std::string("pace_")+kestrel::models[i].mesh;
+        static const auto names=[]{
+            std::array<std::string,kestrel::model_count> keys;
+            for(int k=0;k<kestrel::model_count;++k)keys[k]=std::string("pace_")+kestrel::models[k].mesh;
+            return keys;
+        }();
+        const auto& name=names[i];
         auto* ref=anchor->GetChildByName(name);
-        if(!visible||i!=ui.mounted){if(ref)ref->SetActive(false);continue;}
+        if((!visible&&!warm)||i!=ui.mounted){if(ref)ref->SetActive(false);continue;}
         if(!ref)
         {
             ref=node(anchor,name.c_str(),Vector3::Zero);
@@ -271,6 +282,7 @@ static void pace_car(const Vector3& car_position)
                 tyre->SetRotationLocal(Quaternion::FromAxisAngle(Vector3::Forward,math::pi*.5f));
             }
         }
+        if(!visible){ref->SetActive(false);continue;}
         ref->SetActive(true);
         ref->SetPosition({p.x,.646f,p.z});
         ref->SetRotation(Quaternion::FromAxisAngle(Vector3::Up,p.yaw));

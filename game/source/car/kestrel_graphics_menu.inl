@@ -11,8 +11,8 @@ if(!garage.settings)
     if(!gfx::editing&&((click&&over)||key(KeyCode::G))){gfx::editing=true;return;}
     if(gfx::editing){
         canvas->AddRectFilled(pt(0,0),pt(W,H),IM_COL32(4,9,16,207));
-        const float x=W*.5f-404,y0=H*.5f-284;
-        canvas->AddRectFilled(pt(x,y0),pt(x+808,y0+568),IM_COL32(14,22,32,253),10*s);
+        const float x=W*.5f-404,y0=H*.5f-320;
+        canvas->AddRectFilled(pt(x,y0),pt(x+808,y0+640),IM_COL32(14,22,32,253),10*s);
         slash(x+32,y0+28,9,24,orange);
         label(x+58,y0+26,24,milk,"GRAPHICS");
         label(x+466,y0+30,16,orange,gfx::recovery?"SAFE MODE     /     SESSION ONLY":
@@ -32,22 +32,23 @@ if(!garage.settings)
         }
         auto p=gfx::current;
         static int focus=0;
-        if(key(KeyCode::Arrow_Down))focus=(focus+2)%12;
-        if(key(KeyCode::Arrow_Up))focus=(focus+10)%12;
+        if(key(KeyCode::Arrow_Down))focus=(focus+2)%16;
+        if(key(KeyCode::Arrow_Up))focus=(focus+14)%16;
         if(key(KeyCode::Arrow_Left)||key(KeyCode::Arrow_Right))focus^=1;
         auto button=[&](int i,const char* title,const char* value,bool enabled=true){
-            const float px=x+32+(i%2)*380.f,py=y0+79+int(i/2)*61.f;
-            const bool hot=enabled&&hover(px,py,364,51);
-            canvas->AddRectFilled(pt(px,py),pt(px+364,py+51),hot?IM_COL32(53,66,79,255):IM_COL32(29,39,51,255),5*s);
-            if(focus==i)canvas->AddRect(pt(px,py),pt(px+364,py+51),orange,5*s);
-            label(px+14,py+17,16,enabled?milk:muted,title);
-            label(px+268,py+16,16,enabled?orange:muted,value,true);
-            if(enabled)arrow(px+344,py+25,1,milk);
+            const float px=x+32+(i%2)*380.f,py=y0+71+int(i/2)*54.f;
+            const bool hot=enabled&&hover(px,py,364,46);
+            canvas->AddRectFilled(pt(px,py),pt(px+364,py+46),hot?IM_COL32(53,66,79,255):IM_COL32(29,39,51,255),5*s);
+            if(focus==i)canvas->AddRect(pt(px,py),pt(px+364,py+46),orange,5*s);
+            label(px+14,py+15,16,enabled?milk:muted,title);
+            label(px+268,py+14,16,enabled?orange:muted,value,true);
+            if(enabled)arrow(px+344,py+23,1,milk);
             if(click&&hot)focus=i;
             return enabled&&((click&&hot)||(key(KeyCode::Enter)&&focus==i));
         };
         bool changed=true,custom=false;
         const bool rt=!gfx::raster;
+        const char* levels[]={"Low","Balanced","High"};
         const char* capNames[]={"60","90","120","144","240","Uncapped","80"};
         const char* distances[]={"90 m","180 m","300 m","Unlimited"};
         const char* percentages[]={"67%","75%","83%","100%"};
@@ -67,21 +68,34 @@ if(!garage.settings)
         else if(button(8,"Global illumination",rt&&p.gi?"Ray traced":"Standard",rt)){p.gi=!p.gi;custom=true;}
         else if(button(9,"Ray resolution",!rt?"Off":p.halfRays?"Half":"Auto",rt)){p.halfRays=!p.halfRays;custom=true;}
         else if(button(10,"Ambient occlusion",p.halfAO?"Half":"Auto")){p.halfAO=!p.halfAO;custom=true;}
-        else if(button(11,"Reset settings","Defaults")){p=gfx::Profile{};if(gfx::recovery){p.select(gfx::Performance);p.upscaler=2;}}
+        else if(button(11,"Water detail",levels[p.water])){p.water=(p.water+1)%3;custom=true;}
+        else if(button(12,"Terrain detail",levels[p.terrain])){p.terrain=(p.terrain+1)%3;custom=true;}
+        else if(button(13,"60 FPS setup","Apply"))p.economy();
+        else if(button(14,"Restore defaults","Reset")){p=gfx::Profile{};if(gfx::recovery){p.select(gfx::Performance);p.upscaler=2;}}
+        else if(button(15,"Surface textures",p.mapping?"Detailed":"Simple")){p.mapping=!p.mapping;custom=true;}
         else changed=false;
         if(changed){
-            if(custom)p.preset=gfx::Custom;
+            // Taking control of one option must not change a floodlit
+            // course from the active Balanced scale to 83%.
+            if(custom){
+                if(focus!=3)p.scale=p.scale_for(garage.track);
+                p.preset=gfx::Custom;
+            }
             gfx::change(p);
             return;
         }
-        label(x+32,y0+462,16,dim,p.upscaler!=gfx::appliedAA?
+        snprintf(text,sizeof(text),"ACTIVE    %d x %d   /   %d%%   /   %s   /   %s",
+            gfx::internal_width,gfx::internal_height,gfx::effective_scale,gfx::reconstruction[gfx::appliedAA],
+            gfx::active_reflections?"RT reflections":"Environment reflections");
+        label(x+32,y0+510,16,milk,text);
+        label(x+32,y0+536,16,dim,p.upscaler!=gfx::appliedAA?
             "Requested reconstruction unavailable. Showing the active fallback.":
             p.preset==gfx::Balanced?"Balanced uses 75% at Port Azure and Marina Lights, 83% elsewhere.":
             "F5 during a drive cycles Performance, Balanced and Quality.");
-        label(x+32,y0+512,16,dim,"Arrows   Select      Enter   Change");
-        const bool back=hover(x+528,y0+493,248,53);
-        canvas->AddRectFilled(pt(x+528,y0+493),pt(x+776,y0+546),back?orange:panel,6*s);
-        label(x+652,y0+511,17,milk,"G    /    BACK TO GARAGE",true);
+        label(x+32,y0+584,16,dim,"Arrows   Select      Enter   Change");
+        const bool back=hover(x+528,y0+566,248,53);
+        canvas->AddRectFilled(pt(x+528,y0+566),pt(x+776,y0+619),back?orange:panel,6*s);
+        label(x+652,y0+584,17,milk,"G    /    BACK TO GARAGE",true);
         if((back&&click)||key(KeyCode::G)||key(KeyCode::Backspace)||key(KeyCode::Tab))gfx::editing=false;
         return;
     }

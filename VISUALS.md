@@ -1,4 +1,20 @@
-# Kestrel Motorsport circuit guide · v1.6.0
+# Kestrel Motorsport circuit guide · v1.7.0
+
+## Garage and camera controls
+
+The studio lighting makes it easier to compare paint and trim across cars. Open **Materials** to see grey, white, black, paint, glass and asphalt samples together. The samples are visual references for each renderer. Lighting and reflections vary by platform.
+
+| Action | Windows | Web and Android |
+| --- | --- | --- |
+| Inspect the car | **Q** or **Angle** cycles five views | **Q** or tap to cycle five views. Drag across the car to orbit and scroll to zoom. |
+| See material samples | **L** or **Materials** | **L** or **Material reference** |
+| Hide the interface | **F6** in the garage or on track | **F6** or the hide button. Tap to return. Hidden touch pedals release automatically. |
+| Change driving view | **V** cycles views and **C** recentres. **Q** toggles high chase. In replays **V** switches between chase and bonnet. | **V** or **CAM** cycles close chase, high chase and bonnet. Replays add a cinematic view. |
+| Reduce camera motion | **Z** or **Stable** in the garage | **Z** or **Stable camera** in setup or pause |
+
+The chase camera adjusts its height and distance for each car. Stable mode removes speed-based field-of-view changes. On Windows it also suppresses wind shake and the low parked angle. Press **F7** while stationary in chase view to start or stop a slow orbit. On web and Android, Stable mode removes body lean and pitch from the camera and pauses wind and water ripples.
+
+## Circuit landmarks
 
 Each lap has four stretches of distinctive scenery. Use the gaps between them to pick out the next landmark. The ranges below are metres along the centreline from the start of the route. They mark scenery placement, so you may see tall landmarks well before you reach them.
 
@@ -14,31 +30,41 @@ Each lap has four stretches of distinctive scenery. Use the gaps between them to
 | **Cape Sol** · 3,409 m | Beacon point 152–365 | Upper terrace 935–1,110 | Aqueduct road 1,895–2,290 | Sailing club 2,900–3,190 |
 | **Ember Pass** · 3,420 m | Timber crossing 264–475 | Railway cut 818–1,080 | Maple bend 2,045–2,300 | Fire lookout 2,820–3,175 |
 
-## What to look for
+## What to look for in v1.7.0
 
-- **Alpine Ring** follows pine slopes below a broken snowline. Blue markers lead into the ice and snow section at roughly 780–1,020 m. Look for the pebbled lakeshore beyond it.
-- **Red Mesa** opens with a sandstone arch. Layered cliffs give way to quarry equipment, windblown sand and isolated rock outcrops.
-- **Port Azure** runs from the slipway into a working port. Look for crane hooks, stacked freight and warm warehouse windows.
-- **Corsa Verde** trades the glass footbridge and crowded pit terraces for a tree-lined run into the woodland chicane.
-- **Sakura GP** puts the observation wheel above the first left. Dark evergreens break up the pink cherry canopies before the paired lanterns.
-- **Marina Lights** changes from gold to blue to orchid along the waterfront. Warm podium lights sit below cooler tower windows and stepped roofs.
-- **Old Quay** pairs brick freight sheds and copper downpipes with glass towers. Shuttered loading bays mark the old exchange.
-- **Cape Sol** starts on the seafront. Look for the striped lighthouse, a terraced village, sails and the stone aqueduct.
-- **Ember Pass** takes you through a covered timber bridge at 130 m. A logging train crosses above the northern straight. Maples and firs line the return to the pits.
+- **Alpine Ring** · Blue markers lead into the ice and snow section at roughly 780–1,020 m. Beyond it, turquoise shallows meet wet stone slabs and loose pebbles.
+- **Red Mesa** · Sandstone layers run through the arch pillars. Fragments collect at the foot of the stepped quarry.
+- **Port Azure** · Warm lamps mark the slipway. Look for rust beneath the hinges and wear around the locking bars in the bonded yard.
+- **Corsa Verde** · Clearings break up Pine avenue. Needle litter gathers around trunks above the drainage channel.
+- **Sakura GP** · Cherry crowns vary in width around the cedar grove. Fallen petals dot the darker soil under the trees.
+- **Marina Lights** · Gaps between illuminated timber piles break up the blue waterfront below the towers.
+- **Old Quay** · Recessed brick joints, timber floors and worn thresholds give depth to the three customs house arches.
+- **Cape Sol** · The reef darkens offshore. Broken foam clings to the wet edges of rock stacks below the lighthouse.
+- **Ember Pass** · Look for dark metal joints on the covered bridge at 130 m, then moss, damp ledges and loose shale in the railway cut.
 
-See [the v1.6.0 comparisons](screenshots/v160/art/README.md) for the Cedar grove, Blue galleries, lake, working port and customs house. For the earlier comparison see the [v1.4.0 gallery](screenshots/v140/README.md).
+Earlier captures show the [v1.4.0 to v1.6.0 comparisons](screenshots/v160/art/README.md) and the [v1.4.0 gallery](screenshots/v140/README.md).
+
+## Materials and water
+
+All three editions share the same bank shapes, shoreline depths and landmark geometry. Water is an opaque scenic surface. The shore stays fixed as the light moves across it. The four waterfronts sit outside the barriers and leave the driving surface dry.
+
+**Windows** packs surface normals, roughness and cavity shading into shared textures. Press **G** in the garage to open Graphics. **Terrain detail** and **Water detail** each offer Low, Balanced and High. Higher settings extend the distance at which fine detail remains visible. **Surface textures** switches between Detailed and Simple for scenery. Ray-traced reflections require compatible hardware and the Reflections option. The fallback uses environment lighting.
+
+**Web and Android** use baked colour variation for slopes, damp stone and contact shading. The renderer adds fine grain and ripples when frame time permits. At the lightest setting the water keeps its depth colours and angle-dependent sky reflection. The highest desktop browser setting adds simulated streaks from dock lights. These editions use WebGL without hardware ray tracing.
 
 ## Motion and performance
 
 Windows moves the flags as a pair of meshes. Web and Android animate flag cloth and leaves in the vertex shader. All three rotate Sakura’s five wheel parts around one hub. On web and Android, turning off effects through the graphics profile also pauses these animations.
 
-The shared 1,024 × 1,024 foliage atlas includes progressively smaller texture levels for distant trees. The web and Android renderer culls vegetation in tiles and can draw fewer triangles per tile at distance. Auto targets 60 FPS. Actual performance depends on the device and scene.
+The shared 1,024 × 1,024 foliage atlas includes progressively smaller texture levels for distant trees. Web and Android cull vegetation in tiles and reduce distant detail. Auto targets 60 FPS by adjusting resolution, shadows, vegetation range and effects. Battery Saver caps rendering at 30 FPS. The Android app also responds to thermal warnings where the device reports them. On Windows, **60 FPS setup** selects a 60 FPS cap, lowers rendering resolution and disables ray-traced reflections. Actual performance depends on the device and scene.
 
-The Windows grass distance setting applies to groups of complete tufts. The default bake uses 128 m cells. Set KESTREL_GRASS_CELL to 0 or 256 before the world bake to test whole groups or larger cells. Recheck all venue and barrier limits after changing the bake.
+The Windows grass distance setting applies to groups of complete tufts. The default bake uses 128 m cells. Set `KESTREL_GRASS_CELL` to 0 or 256 before the world bake to test whole groups or larger cells. Recheck all venue and barrier limits after changing the bake.
 
 ## Editing the shared scenery
 
 In [corridor.mjs](game/proving_ground/art/corridor.mjs), each zone stores start and end metres, bank (−1 or +1), name, prop set and linear RGB accent. Leave gaps between zones. In the [art directory](game/proving_ground/art/), edit `circuit.mjs` for pits and city landmarks, `alpine.mjs` for alpine terrain, `courses.mjs` for desert and harbour scenery, and `plants.mjs` and `atlas.mjs` for vegetation.
+
+[terrain.mjs](game/proving_ground/art/terrain.mjs) shapes the verges and samples the height of triangulated banks for planting. [water.mjs](game/proving_ground/art/water.mjs) stores depth in the first UV component and tint in the second. Keep material names aligned with the [Windows profiles](game/source/car/kestrel_materials.inl) and [web and Android profiles](web/surface.mjs).
 
 After [setup](README.md) and copying the updated game overlay into the engine directory, run these commands there.
 
@@ -49,11 +75,13 @@ node proving_ground/check_track.mjs
 node proving_ground/check_venues.mjs
 ```
 
-The venue check reads all nine baked meshes, validates district groups and wheel pivots, and checks vertex clearance near the road. The separate track check verifies collision barriers. Course meshes in this release range from 203,183 to 378,584 triangles before culling, below the 400,000 triangle limit per course.
+The venue check reads all nine meshes, validates districts, wheel pivots, water levels and depth ranges, and checks vertex clearance near the road. The track check verifies the collision barriers. The v1.7.0 course meshes range from 215,645 to 387,988 triangles before culling. Each must stay below 400,000 triangles and at or below 1,024 groups.
 
 From the repository root, refresh and check the assets shared by the web game and Android package.
 
 ```sh
 node --max-old-space-size=4096 web/bake.mjs build/SpartanEngine
+node web/landscape.test.mjs
+node web/render-profile.test.mjs
 node web/performance.test.mjs
 ```

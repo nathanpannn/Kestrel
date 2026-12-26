@@ -39,17 +39,40 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
   const data=gunzipSync(readFileSync(new URL('../docs/assets/'+model+'.bin',import.meta.url)));
   const end=data.readUInt32LE(0)+4;
   const groups=JSON.parse(data.toString('utf8',4,end));
-  let cursor=end,total=0,low=0;
+  let cursor=end,total=0,low=0,water=0,shore=0,deep=0,profiles=0;
   for(const group of groups){
     const nv=group[7],ni=group[8],lod=group[15];
     assert(nv>0&&nv<=65536);
     assert(ni>0&&ni%3===0&&lod>=0&&lod<=ni&&lod%3===0);
+    const runs=group[16]||[];
+    assert(runs.length%2===0);
+    for(let i=0;i<runs.length;i+=2){
+      assert(Number.isInteger(runs[i])&&runs[i]>=0&&runs[i]<nv);
+      assert(i===0||runs[i-2]<runs[i]);
+      assert(Number.isInteger(runs[i+1])&&runs[i+1]>=0&&runs[i+1]<=6);
+      profiles++;
+    }
+    if(group[0]==='water'){
+      assert.equal(group[5],16,model+' requires baked water depth');
+      for(let v=0;v<nv;v++){
+        const p=cursor+v*12+9;
+        if(data[p]===0)shore++;
+        if(data[p]===255)deep++;
+        assert.equal(data[p+2],0);
+        water++;
+      }
+    }
     cursor+=12*nv;
     if(['canopy','decals','livery'].includes(group[0]))cursor+=2*nv;
     for(let i=0;i<ni+lod;i++,cursor+=2)assert(data.readUInt16LE(cursor)<nv);
     total+=ni/3;low+=(lod||ni)/3;
   }
   assert.equal(cursor,data.length);
+  if(['alpine','harbour','marina','cape'].includes(model)){
+    assert(water&&shore&&deep,model+' needs shallow and deep gradients');
+  }else assert.equal(water,0,model+' unexpected water material');
+  if(['alpine','harbour','marina','cape','mesa','verde','sakura','quay','ember'].includes(model))
+    assert(profiles>0,model+' missing surface profiles');
   if(['harbour','mesa','verde','sakura','marina','quay','cape','ember'].includes(model)){
     assert(groups.some(g=>g[0]==='canopy'),model+' has no detailed foliage');
   }

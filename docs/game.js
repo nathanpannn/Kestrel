@@ -1,8 +1,8 @@
-import {calibrate} from './pad.js?v=1.6.0';
-import {clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.6.0';
-import {enableAudio,feedback} from './feedback.js?v=1.6.0';
-import {editControls,closeControls,restoreControls} from './controls.js?v=1.6.0';
-import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.6.0';
+import {calibrate} from './pad.js?v=1.7.0';
+import {clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.7.0';
+import {enableAudio,feedback} from './feedback.js?v=1.7.0';
+import {editControls,closeControls,restoreControls} from './controls.js?v=1.7.0';
+import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.7.0';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -676,7 +676,7 @@ function simulate(dt){
 function frame(now){
  pollPad();
  $('unsaved').hidden=!sessionOnly();
- if(quality===3){
+ if(quality===3||render?.limitFrames()){
    if(now+.3<nextFrame){requestAnimationFrame(frame);return}
    nextFrame=(nextFrame&&now-nextFrame<34?nextFrame:now)+1000/30;
  }
@@ -741,7 +741,7 @@ $('wide').onclick=async()=>{
 orientation();
 async function init(){
  loading('STARTING GRAPHICS');
- render=await import('./render.js?v=1.6.0');
+ render=await import('./render.js?v=1.7.0');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  render.setThermal(window.kestrelThermalStatus??-1);
  motion(saved('kestrel-stable')==='true');
@@ -751,13 +751,13 @@ async function init(){
  $('quality').disabled=false;
  loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.6.0')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.7.0')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
    const button=t.button=document.createElement('button');
    button.className='track';
-   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.6.0")');
+   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.7.0")');
    button.innerHTML='<svg viewBox="0 0 140 122">'+t.map+'</svg><div><b>'+t.name+
     '</b><small><span class="type">'+t.type+' · </span>'+(t.length/1000).toFixed(2)+' km</small></div>';
    button.onclick=()=>choose(model,i);

@@ -35,7 +35,9 @@ function checkCourse(id) {
   assert.equal(data.readUInt32LE(0), 0x314d534b, id + ' invalid KSM signature');
   assert(data.readUInt32LE(4) <= 1024, id + ' native material group limit');
   const pivots = new Map();
+  const level = {alpine: .003, cape: -1.17, harbour: .013, marina: .005}[id];
   let offset = 8, triangles = 0;
+  let sheets = 0, shallow = 1, deep = 0;
   for (let group = 0; group < data.readUInt32LE(4); group++) {
     const name = data.toString('ascii', offset, offset + 32).split('\0')[0];
     const count = data.readUInt32LE(offset + 36), indices = data.readUInt32LE(offset + 40);
@@ -46,6 +48,11 @@ function checkCourse(id) {
       assert(count % 8 === 0 && indices === count / 8 * 12, label + ' split grass clump');
       assert(data.readUInt32LE(offset + 32) & 512, label + ' lost canopy material');
     }
+    if (name === 'water') {
+      assert.equal(data.readUInt32LE(offset + 32), 16, label + ' material');
+      assert.deepEqual(origin, [0, 0, 0], label + ' must use world coordinates');
+      sheets++;
+    }
     pivots.set(name, origin);
     triangles += indices / 3;
     offset += 84;
@@ -55,7 +62,14 @@ function checkCourse(id) {
       const y = data.readFloatLE(offset + 4) + origin[1];
       const z = data.readFloatLE(offset + 8) + origin[2];
       assert(Number.isFinite(x + y + z), label + ' invalid vertex');
-      if (y < .072 || y > 3.93) continue;
+      if (name === 'water') {
+        assert(Math.abs(y - level) < .00001, label + ' incorrect water level');
+        assert(data.readFloatLE(offset + 16) > .999, label + ' incorrect normal');
+        const depth = data.readFloatLE(offset + 24), tint = data.readFloatLE(offset + 28);
+        assert(depth >= 0 && depth <= 1 && tint >= 0 && tint <= 1, label + ' invalid depth or tint');
+        shallow = Math.min(shallow, depth);
+        deep = Math.max(deep, depth);
+      } else if (y < .072 || y > 3.93) continue;
       const segments = grid.get(cell(x, z));
       if (!segments) continue;
       // Sign brackets overhang the outer edge of the barrier slightly.
@@ -70,6 +84,9 @@ function checkCourse(id) {
     for (let i = 0; i < indices; i++, offset += 4)
       assert(data.readUInt32LE(offset) < count, label + ' invalid index');
   }
+  assert.equal(sheets, level === undefined ? 0 : 1, id + ' wrong number of water surfaces');
+  if (sheets) assert(shallow === 0 && deep === 1, id + ' missing shelf or deep water');
+  if (id === 'harbour') assert(!readFileSync('worlds/kestrel_harbour.world','utf8').includes('dock_water'), 'duplicate dock water');
   assert.equal(offset, data.length, id + ' unexpected trailing data');
   assert(triangles < 400000, id + ' exceeds triangle budget');
   assert.equal(zones[id].length, 4, id + ' missing district');

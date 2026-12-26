@@ -9,9 +9,14 @@ const size=arg('size','1920x1080');
 if(!['1920x1080','2560x1440','3840x2160'].includes(size)) throw Error('Unsupported output size');
 const trace=process.argv.includes('--trace');
 const full=process.argv.includes('--full-lap');
-const flags=[...(process.argv.includes('--uncapped')?['--kestrel-uncapped']:[]),
+const experiments=['--kestrel-60','--kestrel-water-low','--kestrel-terrain-low','--kestrel-simple','--kestrel-full-grass'];
+const flags=[...experiments.filter(arg=>process.argv.includes(arg)),
+    ...(process.argv.includes('--uncapped')?['--kestrel-uncapped']:[]),
              ...(process.argv.includes('--white')?['--kestrel-white']:[]),...(trace?['--kestrel-trace']:[]), ...(full?['--kestrel-full-lap']:[]),
              ...(process.argv.includes('--raster')?['--safe-mode']:[])];
+if (process.argv.includes('--kestrel-60') && (process.argv.includes('--balanced') || process.argv.includes('--quality'))) {
+  throw Error('Use --kestrel-60 without another preset');
+}
 const host='127.0.0.1', port=await find_free_port(host,48810);
 const child=spawn_engine(path.join(engine_root,'spartan_d3d12.exe'),engine_root,[
   '--headless','--kestrel-menu','--headless-size='+size,...flags,'--mcp-control','--mcp-port='+port,'--no-steam','--proving-ground','-game','--world','worlds/kestrel.world']);
@@ -66,7 +71,42 @@ try{
     ready=(stats.shaders_compiling+stats.pipelines_compiling===0)?ready+1:0;
   }
   if(ready<4) throw Error('Renderer warm-up timed out');
-  await capture('menu');
+  if (!process.argv.includes('--no-stills'))await capture('menu');
+  const testPhysics=async()=>{
+    const p=await call('physics_work_snapshot');
+    if(!p.ok)throw Error('physics metrics unavailable '+JSON.stringify(p).slice(0,150));
+    return p;
+  };
+  const logFile=path.join(engine_root,name+'.json');
+  const write=async()=>await fs.writeFile(logFile,JSON.stringify(metadata,null,2));
+  console.log('report',logFile);
+  metadata.args=process.argv.slice(2);
+  metadata.garage=[];
+  metadata.physics={};
+  for(const key of ['assist','threaded']){
+    const v=arg(key,null);
+    if(v!==null){
+      if(v!=='1'&&v!=='0')throw Error('Invalid physics setting');
+      const result=await call('cvar_set',{name:'physics.'+key,value:v});
+      if(!result.ok)throw Error(JSON.stringify(result));
+    }
+    const v2=await call('cvar_get',{name:'physics.'+key});
+    metadata.physics[key]=v2.ok?v2.value:v2.error;
+  }
+  console.log('physics settings',metadata.physics);
+  const garage=async(name,n)=>{
+    const values=[];
+    for(let k=0;k<n;k++){
+      const {frame,render,cpu_ms,gpu_ms,fps,vsync,target_hz}=await call('profiler_snapshot');
+      const p=await testPhysics();
+      metadata.garage.push({name,when:Date.now(),frame,render,cpu_ms,gpu_ms,fps,vsync,target_hz,physics:p});
+      values.push(p.wait_ms);
+      await wait(210);
+    }
+    console.log('garage',name,'max wait',Math.max(...values));
+    await write();
+  };
+  if(trace)await garage('initial',8);
   const press=async(keys,duration=.12,ms=720)=>{
     const result=await call('input_inject',{keys,duration});
     if(!result.ok)throw Error(result.error); await wait(ms);
@@ -145,7 +185,7 @@ try{
       await press(['G']);await capture('graphics');await press(['G']);
     }
     for(const id of tracks){
-      if(run)await press(['F2'],.14,1300);
+      if(run){await press(['F2'],.14,1300); await garage('before-'+id,4)}
       await choose(id);
       await enter();
       for(const [key,value] of Object.entries(extra)){
@@ -169,9 +209,10 @@ try{
           const result=await call('video_recording',{action:'start'});
           if(!result.recording)throw Error(result.error||'Video unavailable');
         }
+        const t0=Date.now();
         await press(['N'],.1,150);
         const samples=[],start=Date.now();
-        let cut=false,misses=0;
+        let cut=false,misses=0,cutFrame=null;
         for(;;){
           if(Date.now()-start>(full?600000:100000))throw Error('Trace timeout on '+id);
           const snap=await call('profiler_snapshot');
@@ -182,15 +223,17 @@ try{
           }
           misses=0;
           const {frame,render,cpu_ms,gpu_ms,fps,frame_generation,vsync,target_hz,memory}=snap;
-          samples.push({frame,render,cpu_ms,gpu_ms,fps,frame_generation,vsync,target_hz,
+          const physics=await testPhysics();
+          samples.push({frame,render,cpu_ms,gpu_ms,fps,frame_generation,vsync,target_hz,when:Date.now(),physics,
             vram:memory?.vram_used_mb,budget:memory?.vram_budget_mb});
           if(!cut&&process.argv.includes('--cut')&&samples.length>1&&frame-samples[0].frame>=300){
-            await press(['V'],.12,160);cut=true;
+            cutFrame=frame;await press(['V'],.12,160);cut=true;
           }
           const stat=await fs.stat(csv).catch(()=>null);
           if(stat?.size>0&&stat.mtimeMs!==prior)break;
           await wait(500);
         }
+        const t1=Date.now();
         if(video){
           const result=await call('video_recording',{action:'stop'});
           console.log('Recording',result.path,result.error);
@@ -199,12 +242,26 @@ try{
         if(times.length<600||times.some(n=>!(n>0)))throw Error('Incomplete frame trace');
         const sorted=times.slice().sort((a,b)=>a-b);
         const pct=p=>sorted[Math.ceil(p*times.length)-1];
-        const stats={id,attempt,frames:times.length,p50:pct(.50),p95:pct(.95),p99:pct(.99),
+        const duration=times.reduce((sum,t)=>sum+t,0);
+        const stats={id,attempt,frames:times.length,updatesPerSecond:1000*times.length/duration,
+          over50PerMinute:60000*times.filter(t=>t>50).length/duration,p50:pct(.50),p95:pct(.95),p99:pct(.99),
           over50:times.filter(t=>t>50).length,peakSampleMB:Math.max(...samples.map(s=>s.vram))};
+        const worst=Math.max(...times);
+        const span=Math.min(times.length,60);
+        let sum=0,worstWindow=-1,worstStart=-1;
+        for(let i=0;i<times.length;i++){
+          sum+=times[i];if(i>=span)sum-=times[i-span];
+          if(i>=span-1&&sum>worstWindow){worstWindow=sum;worstStart=i-span+2}
+        }
+        const maxField=key=>Math.max(...samples.map(s=>s.physics[key]));
+        Object.assign(stats,{worst,worstFrame:times.indexOf(worst)+1,worst60start:worstStart,
+          worst60avg:+(worstWindow/span).toFixed(3),maxPhysicsWait:maxField('wait_ms'),
+          maxSimulation:maxField('simulation_ms'),maxCallbacks:maxField('callbacks_ms'),maxSteps:maxField('steps')});
         console.log('trace',JSON.stringify(stats));
+        await fs.copyFile(csv,path.join(engine_root,name+'-'+id+'-'+(attempt+1)+'.csv'));
         metadata.traces??=[];
-        metadata.traces.push({stats,settings,samples,times});
-        await fs.writeFile(path.join(engine_root,name+'.json'),JSON.stringify(metadata,null,2));
+        metadata.traces.push({stats,settings,samples,times,t0,t1,cutFrame});
+        await write();
         if(attempt===repeats-1&&!process.argv.includes('--no-stills'))await capture('trace-'+id);
       }
     }

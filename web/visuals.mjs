@@ -71,14 +71,89 @@ const host=http.createServer((req,res)=>{
  fs.createReadStream(f).pipe(res);
 });
 await new Promise(resolve=>host.listen(0,'127.0.0.1',resolve));
+// Installed only in the isolated 'loading' benchmark. Measure allocations
+// without GPU readbacks in the upload path. These are logical WebGL texture
+// bytes (including mip levels and targets), not physical driver memory.
+function monitorStorage(){
+ const gl=WebGL2RenderingContext.prototype;
+ const bindings=new Map(),textures=new WeakMap(),unknown=new Set();
+ let unit=gl.TEXTURE0,current=0,peak=0,peakHeap=0;
+ const cube=t=>t>=gl.TEXTURE_CUBE_MAP_POSITIVE_X&&t<=gl.TEXTURE_CUBE_MAP_NEGATIVE_Z;
+ const target=t=>cube(t)?gl.TEXTURE_CUBE_MAP:t;
+ const slot=t=>unit*65536+target(t);
+ const watch=(name,record)=>{
+   const fn=gl[name];
+   gl[name]=function(...args){
+     const value=fn.apply(this,args);
+     record(...args);return value;
+   };
+ };
+ function bpp(fmt){
+   if([gl.RGBA8,gl.SRGB8_ALPHA8,gl.RGBA,gl.RG16F,gl.R32F,gl.DEPTH_COMPONENT24,gl.DEPTH_COMPONENT32F,gl.DEPTH24_STENCIL8].includes(fmt))return 4;
+   if([gl.RGBA16F,gl.RG32F].includes(fmt))return 8;
+   if(fmt===gl.RGBA32F)return 16;
+   if([gl.RGB8,gl.RGB,gl.SRGB8].includes(fmt))return 3;
+   if([gl.R16F,gl.RG8,gl.DEPTH_COMPONENT16].includes(fmt))return 2;
+   if(fmt===gl.R8)return 1;
+   unknown.add(fmt);return 0;
+ }
+ function allocate(t,level,w,h,bytes,faces=1){
+   const tex=bindings.get(slot(t));
+   if(!tex||!w||!h)return;
+   if(!textures.has(tex))textures.set(tex,new Map());
+   const entries=textures.get(tex),key=t*64+level,sum=w*h*bytes*faces;
+   current+=sum-(entries.get(key)?.sum||0);
+   entries.set(key,{w,h,bytes,sum});
+   peak=Math.max(peak,current);
+ }
+ watch('activeTexture',u=>unit=u);
+ watch('bindTexture',(t,tex)=>bindings.set(slot(t),tex));
+ watch('texStorage2D',(t,levels,fmt,w,h)=>{
+   for(let i=0;i<levels;i++)allocate(t,i,Math.max(1,w>>i),Math.max(1,h>>i),bpp(fmt),t===gl.TEXTURE_CUBE_MAP?6:1);
+ });
+ watch('texImage2D',(...args)=>{
+   const [t,i,fmt,w,h,src]=args;
+   if(args.length===6)allocate(t,i,src.width,src.height,bpp(fmt));
+   else allocate(t,i,w,h,bpp(fmt));
+ });
+ watch('generateMipmap',t=>{
+   const entries=textures.get(bindings.get(slot(t)));
+   if(!entries)return;
+   const faces=t===gl.TEXTURE_CUBE_MAP?6:1;
+   for(let j=0;j<faces;j++){
+     const face=faces===1?t:gl.TEXTURE_CUBE_MAP_POSITIVE_X+j;
+     const base=entries.get(face*64);
+     if(!base)continue; // Cube-map storage already counted en bloc.
+     for(let i=1;Math.max(base.w,base.h)>>i;i++)
+       allocate(face,i,Math.max(1,base.w>>i),Math.max(1,base.h>>i),base.bytes);
+   }
+ });
+ watch('deleteTexture',tex=>{
+   const entries=textures.get(tex);
+   if(entries)for(const entry of entries.values())current-=entry.sum;
+   textures.delete(tex);
+ });
+ const heap=()=>peakHeap=Math.max(peakHeap,performance.memory?.usedJSHeapSize||0);
+ function sample(){heap();requestAnimationFrame(sample)}
+ sample();
+ window.loadingSample=()=>{
+   heap();
+   const entries=performance.getEntriesByType('resource');
+   const total=field=>entries.reduce((n,e)=>n+e[field],0);
+   return {transfer:total('transferSize'),encoded:total('encodedBodySize'),textures:current,
+     peakTextures:peak,unknownFormats:[...unknown],sampledPeakJSHeap:peakHeap||null};
+ };
+}
+
 let browser;
 try{
- browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome',args:['--enable-gpu','--use-angle=d3d11','--disable-background-timer-throttling']});
- const film=task==='film',bench=task==='bench',cal=task==='studio';
- const dims=film?[960,540]:bench?[844,390]:[1280,720];
- const page=await browser.newPage({viewport:{width:dims[0],height:dims[1]},deviceScaleFactor:bench?3:1});
+ browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH,channel:process.env.CHROME_PATH?undefined:'chrome',args:[...(task==='loading'?['--enable-precise-memory-info']:[]),'--enable-gpu','--use-angle=d3d11','--disable-background-timer-throttling']});
+ const film=task==='film',phone=task==='bench'||task==='loading',bench=task==='bench'||task==='bench-desktop',cal=task==='studio';
+ const dims=film?[960,540]:phone?[844,390]:[1280,720];
+ const page=await browser.newPage({viewport:{width:dims[0],height:dims[1]},deviceScaleFactor:phone?3:1,hasTouch:phone});
  page.on('pageerror',e=>{console.error(e.message.slice(0,200));process.exitCode=1});
  page.on('console',e=>{if(e.type()==='error'){console.error(e.text().slice(0,260));process.exitCode=1}});
+ if(task==='loading')await page.addInitScript(monitorStorage);
  await page.goto('http://127.0.0.1:'+host.address().port);
  await page.evaluate(async()=>{
    const r=window.r=await import('./render.js'),d=await import('./drive.js');
@@ -120,7 +195,9 @@ try{
      const mean=intervals.reduce((a,b)=>a+b,0)/intervals.length;
      intervals.sort((a,b)=>a-b);
      const ext=gl.getExtension('WEBGL_debug_renderer_info');
-     return {fps:+(1000/mean).toFixed(1),ms95:+intervals[284].toFixed(2),renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',buffer:[canvas.width,canvas.height],...r.getStats?.()};
+     return {fps:+(1000/mean).toFixed(1),ms95:+intervals[284].toFixed(2),ms99:+intervals[296].toFixed(2),
+       worstMs:+intervals.at(-1).toFixed(2),above33:intervals.filter(n=>n>33.5).length,above50:intervals.filter(n=>n>50).length,
+       above100:intervals.filter(n=>n>100).length,renderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unknown',buffer:[canvas.width,canvas.height],...r.getStats?.()};
    };
    window.mov=(id,i)=>{
      const t=window.track,corner=id==='marina'?402:175;
@@ -141,7 +218,79 @@ try{
  const select=(id,car)=>page.evaluate(([i,n,m])=>window.pick(i,n,m),[id,venues[id],car]);
  const shot=async(name,f=0,v=0,garage=false,angle=.72,q=1)=>write(name,await page.evaluate(args=>window.snap(...args),[f,v,garage,angle,q]));
  const scores={};
- if(task==='panels'){
+ if(task==='loading'){
+   // Start each comparison with a new browser context. This measures the
+   // first playable WebGL frame, excluding menu time and user input.
+   for(const id of Object.keys(venues)){
+     const result=await page.evaluate(async ([id,name])=>{
+       const start=performance.now();
+       await window.pick(id,name,'berlinetta');
+       window.pose(0);
+       r.setQuality(0);s.cut=true;
+       r.draw(s,1/60,false,0);
+       const gl=document.querySelector('#scene').getContext('webgl2');
+       gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+       const firstFrameMs=performance.now()-start;
+       await new Promise(resolve=>requestAnimationFrame(resolve));
+       return {firstFrameMs,fromNavigationMs:start+firstFrameMs,...window.loadingSample()};
+     },[id,venues[id]]);
+     if(!result.peakTextures||result.unknownFormats.length)throw Error('Check texture accounting '+JSON.stringify(result));
+     scores[id]=result;
+     console.log('loading',id,result.firstFrameMs.toFixed(1),'ms',result.peakTextures,'peak texture bytes');
+     fs.writeFileSync(path.join(output,'loading.json'),JSON.stringify(scores,null,2));
+   }
+ }else if(task==='landscape'){
+   const fits=await page.evaluate(async names=>{
+     const {fitGantry,titleWidth}=await import('./landscape.js');
+     const c=document.createElement('canvas');
+     c.width=1536;c.height=176;
+     const g=c.getContext('2d',{willReadFrequently:true}),tests=[];
+     g.textAlign='center';g.textBaseline='middle';
+     for(const name of names)for(const family of ['Inter, Arial, sans-serif','monospace']){
+       g.clearRect(0,0,c.width,c.height);
+       const {label,width,size}=fitGantry(g,name,family);
+       g.fillText(label,c.width/2,94,titleWidth);
+       const rgba=g.getImageData(0,0,c.width,c.height).data;
+       let x0=c.width,x1=0;
+       for(let i=3;i<rgba.length;i+=4)if(rgba[i]){
+         const x=(i>>2)%c.width;
+         x0=Math.min(x0,x);x1=Math.max(x1,x);
+       }
+       if(x1<=x0||x0<307||x1>=1229||width>titleWidth)throw Error('Gantry overflow '+name+' '+family+' '+[x0,x1,width]);
+       tests.push({name,family,x0,x1,size,width});
+     }
+     return tests;
+   },Object.values(venues));
+   console.log('Gantry checks passed',fits.length);
+   fs.writeFileSync(path.join(output,'gantries.json'),JSON.stringify(fits,null,2));
+   const locations={alpine:1220,mesa:140,harbour:209,verde:1725,sakura:992,marina:3090,quay:126,cape:215,ember:130};
+   for(const [id,distance] of Object.entries(locations)){
+     const start=performance.now();
+     await select(id,'berlinetta');
+     const fraction=distance/await page.evaluate(()=>track.length);
+     await shot(id+'-grid',0,0,false,0,0);
+     const firstImageMs=performance.now()-start;
+     await shot(id+'-shore',fraction,1,false,0,0);
+     const summary=await page.evaluate(position=>{
+       const warm=r.getStats();
+       // Exercise the same thermal path a loaded Android WebView reports.
+       r.setThermal(4);
+       window.pose(position,20);s.cut=true;r.draw(s,1/30,false,1);
+       const low=r.getStats(),capture=document.querySelector('#scene').toDataURL('image/jpeg',.935);
+       if(low.effects||low.waterDetail!==0||low.terrainDetail||low.target!==30||low.shadow>warm.shadow)
+         throw Error('Thermal profile '+JSON.stringify(low));
+       r.setThermal(0);
+       if(r.getStats().target!==30)throw Error('Thermal rebound');
+       r.setThermal(-1);
+       if(r.getStats().target!==60)throw Error('Missing sensor fallback');
+       return {warm,low,capture};
+     },fraction);
+     write(id+'-hot',summary.capture);
+     scores[id]={warm:summary.warm,low:summary.low,firstImageMs};
+     console.log('landscape',id,'triangles',summary.warm.triangles,'->',summary.low.triangles);
+     fs.writeFileSync(path.join(output,'landscape.json'),JSON.stringify(scores,null,2));
+   }
+ }else if(task==='panels'){
    for(const car of cars){
      await select('alpine',car);
      for(const low of [false,true])for(const mode of ['solid','normal','wire','stock']){

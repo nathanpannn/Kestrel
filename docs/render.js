@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget,renderProfile} from './budget.js?v=1.6.0';
+import {FrameBudget,renderProfile,ThermalBudget} from './budget.js?v=1.7.0';
+import {waters,fitGantry,titleWidth,shadeWater,shadeLand,rippleSlopes,surfaceBuffer} from './landscape.js?v=1.7.0';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -107,7 +108,7 @@ const [grain,normals]=noiseMaps();
 // The atlas is shared across all venues and loaded only when needed.
 let foliage,loading;
 async function canopyTexture(){
- const res=await fetch('./assets/foliage.bin?v=1.6.0');
+ const res=await fetch('./assets/foliage.bin?v=1.7.0');
  if(!res.ok)throw Error('Missing foliage');
  const data=await inflate(res);
  if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
@@ -123,7 +124,7 @@ async function canopyTexture(){
 }
 let decals,decalLoad;
 async function markings(){
- const res=await fetch('./assets/decals.bin?v=1.6.0');
+ const res=await fetch('./assets/decals.bin?v=1.7.0');
  if(!res.ok)throw Error('Missing decal atlas');
  const rgba=new Uint8Array(await inflate(res));
  if(rgba.length!==4194304)throw Error('Incomplete decal atlas');
@@ -178,12 +179,40 @@ function softenDistance(shader){
   #endif
  `);
 }
+const terrainKinds=new Set(['scenery','floor','trees','concrete','steel']);
+const landDetail={value:1};
+const waterUniforms={
+ uShoal:{value:new T.Color()},uDeep:{value:new T.Color()},uSea:{value:new T.Vector4()},
+ uWaterDetail:{value:0},uWaterClock:{value:0},uRipple:{value:null},
+ uSun:{value:new T.Color()},uKey:{value:direction},
+ uHorizon:skyMat.uniforms.horizon,uSky:skyMat.uniforms.upper
+};
+function coast(id){
+ const bay=waters[id];
+ if(!bay)return;
+ if(!waterUniforms.uRipple.value){
+   const tex=new T.DataTexture(rippleSlopes(128),128,128);
+   tex.wrapS=tex.wrapT=T.RepeatWrapping;
+   tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;
+   tex.generateMipmaps=true;tex.needsUpdate=true;
+   waterUniforms.uRipple.value=tex;
+ }
+ waterUniforms.uSea.value.fromArray(bay.sea);
+ waterUniforms.uShoal.value.fromArray(bay.shallow);
+ waterUniforms.uDeep.value.fromArray(bay.deep);
+ waterUniforms.uSun.value.copy(sun.color).multiplyScalar(sun.intensity*.7);
+}
 const materialCache=new Map();
 function material(kind,rough,metal,emit,flags,moving){
  const key=[kind,rough,metal,emit,flags,moving].join();
  if(materialCache.has(key))return materialCache.get(key);
  const paint=flags&1,glass=kind.includes('glass')||kind==='windshield',ice=kind==='ice',water=kind==='water';
  const road=kind==='road',rubber=kind==='rubber';
+ if(water&&!moving){
+   const surface=new T.MeshLambertMaterial({vertexColors:true});
+   surface.onBeforeCompile=s=>shadeWater(s,waterUniforms);
+   materialCache.set(key,surface);return surface;
+ }
  if(kind==='lamp'&&!moving){
    const bulb=new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(1.48,1.46,1.41)});
    bulb.onBeforeCompile=softenDistance;
@@ -218,9 +247,9 @@ function material(kind,rough,metal,emit,flags,moving){
  const matte=!moving&&['trees','brush','scenery','snow','floor','flags','skywheel','shoulder','concrete','brick','lane','kerb'].includes(kind);
  const M=paint?T.MeshPhysicalMaterial:T.MeshStandardMaterial;
  const m=matte?new T.MeshLambertMaterial({vertexColors:true,color:new T.Color(1.085,1.085,1.085)}):
-   new M({vertexColors:true,roughness:paint?.225:glass?.135:ice?.355:water?.169:road?.877:rubber?.75:moving?rough:kind==='steel'?.39:.875,
-   metalness:paint?.34:glass?.48:water?.24:ice?.05:moving?metal:kind==='steel'?.53:.01,
-   envMapIntensity:paint?1.22:glass?1.04:water?1.12:ice?.57:moving?.93:.13});
+   new M({vertexColors:true,roughness:paint?.225:glass?.135:ice?.355:road?.877:rubber?.75:moving?rough:kind==='steel'?.39:.875,
+   metalness:paint?.34:glass?.48:ice?.05:moving?metal:kind==='steel'?.53:.01,
+   envMapIntensity:paint?1.22:glass?1.04:ice?.57:moving?.93:.13});
  if(matte)m.emissive.setRGB(.007,.009,.012);
  if(kind==='flags'){m.side=T.DoubleSide;m.onBeforeCompile=s=>{breeze(s,true);softenDistance(s)}}
  if(kind==='lane'||kind==='kerb')m.onBeforeCompile=softenDistance;
@@ -242,17 +271,11 @@ function material(kind,rough,metal,emit,flags,moving){
  }
  if(rubber){m.color.setScalar(1.14);m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1}
  if(kind==='brick')m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',masonry)};
- if(kind==='scenery'||kind==='floor'){
-   m.onBeforeCompile=shader=>{
-     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-     float grain=texture2D(map,vMapUv*0.071).r;
-     float rock=texture2D(map,vMapUv*vec2(.005,.022)).r;
-     float band=sin(33.*vMapUv.y+1.9*grain+2.3*rock);
-     float sandstone=smoothstep(.06,.21,vColor.r-vColor.b);
-     diffuseColor.rgb*=mix(.73+.29*grain+.16*rock,.44+.52*grain+.25*rock+.032*band,sandstone);`);
-   };
+ if(!moving&&terrainKinds.has(kind)){
+   m.map=grain;
+   m.onBeforeCompile=s=>shadeLand(s,landDetail);
  }
- if(water||ice){m.normalMap=normals;m.normalScale.set(ice?.115:.065,ice?.115:.065)}
+ if(ice){m.normalMap=normals;m.normalScale.set(.115,.115)}
  if(moving&&emit>.03){
    m.emissive.setRGB(1,1,1);m.emissiveIntensity=Math.min(1.28,emit);
    m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance *= vColor.rgb;')};
@@ -268,7 +291,7 @@ async function inflate(res){
  return buf;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=1.6.0');
+ const res=await fetch('./assets/'+id+'.bin?v=1.7.0');
  if(!res.ok)throw Error('Missing '+id);
  const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);
@@ -282,16 +305,21 @@ async function loadModel(id){
  let p=4+h;
  const root=new T.Group(),moving=!lighting[id];
  let slice=performance.now();
- for(const [kind,pivot,rough,metal,emit,flags,far,nv,ni,x,y,z,w,v,d,lod=0] of groups){
+ for(const [kind,pivot,rough,metal,emit,flags,far,nv,ni,x,y,z,w,v,d,lod=0,surfaces] of groups){
    const pos=new Float32Array(nv*3),normal=new Int8Array(nv*3),color=new Uint8Array(nv*3),uv=new Float32Array(nv*2);
    const indices=new Uint16Array(ni+lod);
+   const wet=kind==='water';
    for(let i=0;i<nv;i++,p+=12){
      const a=i*3;
      pos[a]=x+data.getUint16(p,true)*w/65535;
      pos[a+1]=y+data.getUint16(p+2,true)*v/65535;
      pos[a+2]=z+data.getUint16(p+4,true)*d/65535;
      for(let j=0;j<3;j++){
-       normal[a+j]=data.getInt8(p+6+j);color[a+j]=Math.round(data.getUint8(p+9+j)**2/255);
+       normal[a+j]=data.getInt8(p+6+j);
+       const raw=data.getUint8(p+9+j);
+       // v1.7 water channels store linear depth and exposure. Handle
+       // pre-update cached meshes with neutral values until replaced.
+       color[a+j]=wet?(flags&16?raw:j===0?205:128):Math.round(raw**2/255);
      }
      uv[2*i]=(pos[a]+.32*pos[a+1])*.39;uv[2*i+1]=(pos[a+2]+.56*pos[a+1])*.39;
    }
@@ -308,6 +336,8 @@ async function loadModel(id){
    g.setAttribute('normal',new T.BufferAttribute(normal,3,true));
    g.setAttribute('color',new T.BufferAttribute(color,3,true));
    g.setAttribute('uv',new T.BufferAttribute(uv,2));
+   if(!moving&&terrainKinds.has(kind))
+     g.setAttribute('terrainProfile',new T.BufferAttribute(surfaceBuffer(nv,surfaces),1));
    g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingSphere();g.setDrawRange(0,ni);
    const mesh=new T.Mesh(g,material(kind,rough,metal,emit,flags,moving));
    mesh.name=kind;mesh.position.fromArray(pivot);
@@ -699,15 +729,17 @@ function gantry(){
  plate.visible=true;
  const c=document.createElement('canvas');c.width=1536;c.height=176;
  const g=c.getContext('2d');g.textAlign='center';g.textBaseline='middle';
- g.fillStyle='#f8faff';g.font='bold 100px Inter, Arial, sans-serif';
- g.fillText(stage.name.toUpperCase().split('').join(' '),768,94);
+ const {label}=fitGantry(g,stage.name);
+ g.fillStyle='#f8faff';
+ g.fillText(label,768,94,titleWidth);
  for(const side of [-1,1])for(let i=0;i<3;i++){
    const x=768+side*(525+i*64);
    g.fillStyle=i?'#fff':({mesa:'#ff672d',alpine:'#ff5522',verde:'#22d688',sakura:'#ff5295'})[stage.id]||'#00efff';
    g.beginPath();g.moveTo(x-40,137);g.lineTo(x-5,39);g.lineTo(x+40,39);g.lineTo(x+5,137);g.fill();
  }
  plate.material.map?.dispose();plate.material.map=new T.CanvasTexture(c);
- plate.material.map.colorSpace=T.SRGBColorSpace;plate.material.needsUpdate=true;
+ plate.material.map.colorSpace=T.SRGBColorSpace;plate.material.map.anisotropy=4;
+ plate.material.needsUpdate=true;
 }
 const sunHalo=glow(0,0,0,0xffc890,115);
 sunHalo.material.opacity=.285;scene.add(sunHalo);
@@ -837,7 +869,7 @@ export async function select(track,model){
    world.updateMatrixWorld(true);world.matrixWorldAutoUpdate=false;
    studio.visible=pools.visible=false;sky.visible=true;scene.environmentIntensity=1;
    for(const mesh of world.children)mesh.matrixWorldAutoUpdate=mesh.name==='skywheel';
-   light(stage.id);paintLights(stage.id);gantry();
+   light(stage.id);coast(stage.id);paintLights(stage.id);gantry();
    if(rivals){
      traffic=new T.Group();
      for(let i=0;i<4;i++){const r=rivals.clone();r.visible=false;traffic.add(r)}
@@ -846,12 +878,17 @@ export async function select(track,model){
    sun.position.copy(direction).multiplyScalar(90);sun.target.position.set(0,0,0);
    marks.visible=ghost.visible=sunHalo.visible=particle.visible=false;showCrashWall(false);
    resize();cull(0,0);capture();
+   // The cube probe sees only the starting grid. Prime distant materials
+   // while loading, including the single program for all water tiers.
+   renderer.compile(world,cam,scene);
  }
  applyFinish();prepareGhost();lightingMode();
  return true;
 }
 let cameraYaw=0,cameraSlip=0,elapsed=0;
-let budget=new FrameBudget(),shadowAge=Infinity,thermal=-1,profile;
+let budget=new FrameBudget(),shadowAge=Infinity,profile;
+const thermal=new ThermalBudget();
+const compact=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
 const aim=V(),delta=V(),right=V();
 function detail(mesh,low){
  mesh.userData.coarse=low;
@@ -878,7 +915,7 @@ function cull(x,z){
  // frame edges where a radial culling distance projects closer.
  corridorExtent.value=range*.82;
  const treeRange=high?range:Math.min(245-load*17,range);
- const brushRange=high?range:123-load*12;
+ const brushRange=profile.brushRange;
  for(const mesh of world.children){
    const {center:c,radius:r}=mesh.geometry.boundingSphere;
    if(mesh.name==='skywheel'&&profile.effects){
@@ -905,7 +942,8 @@ function resize(){
  aspect=w/h;
  // Scale only the WebGL surface. The instruments and controls stay at
  // native device resolution, and the projection never changes with load.
- profile=renderProfile(quality,garage?0:budget.level,thermal);
+ profile=renderProfile(quality,garage?0:budget.level,thermal.current,compact);
+ landDetail.value=profile.terrainDetail?1:0;
  const {pixels,scale,high}=profile;
  const extent=garage?4.7:profile.shadowExtent,size=garage?Math.min(1280,profile.shadowSize):profile.shadowSize;
  const base=Math.min(devicePixelRatio,high?3:2,Math.sqrt(pixels/(w*h)));
@@ -929,9 +967,7 @@ export function setQuality(index){
  quality=index;budget=new FrameBudget();resize();
 }
 export function setThermal(level){
- const next=Number.isInteger(level)&&level>=0&&level<=6?level:-1;
- if(thermal===next)return;
- thermal=next;budget.clearWindow();resize();
+ if(thermal.report(level)){budget.clearWindow();resize()}
 }
 // Per-model close camera distance, height, bonnet position and eye height.
 const cameras={berlinetta:[6.02,2.17,1.27,1.13],meridian:[6.26,2.39,1.31,1.21],
@@ -974,10 +1010,12 @@ function chase(s,dt,cut){
  }
  cam.lookAt(aim);cam.updateProjectionMatrix();
 }
+export function limitFrames(){return profile.capped}
 export function getStats(){
  const {calls,triangles}=renderer.info.render;
  return {calls,triangles,width:renderer.domElement.width,height:renderer.domElement.height,quality,level:profile.load,
-   shadow:profile.shadowSize,effects:profile.effects};
+   shadow:profile.shadowSize,effects:profile.effects,waterDetail:profile.waterDetail,
+   terrainDetail:profile.terrainDetail,thermal:thermal.current,target:profile.capped?30:60};
 }
 export function draw(s,dt,inGarage,camIndex){
  if(!world)return;
@@ -986,11 +1024,15 @@ export function draw(s,dt,inGarage,camIndex){
  const change=garage!==inGarage;
  garage=inGarage;view=camIndex;s.cut=false;
  if(cut)budget.clearWindow();
- if(change||(!garage&&!cut&&budget.sample(profile.saver?dt*.5:dt)))resize();
+ const interval=profile.capped?dt*.5:dt;
+ const recovered=thermal.sample(cut?0:interval);
+ if(change||recovered||(!garage&&!cut&&budget.sample(interval)))resize();
  else if(cut)vehicleDetail();
  if(change)lightingMode();
  elapsed+=dt;shadowAge+=dt;
  windTime.value=elapsed;windStrength.value=profile.effects&&!stable?1:0;
+ waterUniforms.uWaterDetail.value=stable?0:profile.waterDetail;
+ if(!garage&&!stable&&profile.waterDetail)waterUniforms.uWaterClock.value+=dt;
  const {yaw,speed,steer}=s;
  car.position.set(garage?0:s.x,0,garage?0:-s.z);
  car.rotation.y=garage?0:-yaw;

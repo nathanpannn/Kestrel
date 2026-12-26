@@ -14,8 +14,8 @@ namespace spartan::kestrel::graphics
     inline constexpr const char* reconstruction[] = {"Linear","FXAA","TAAU","XeSS","DLSS","FSR"};
     struct Profile
     {
-        int preset=Balanced, scale=2, upscaler=4, grass=1, cap=6;
-        bool reflections=true, local=false, gi=false, halfRays=true, halfAO=true, fullscreen=false;
+        int preset=Balanced, scale=2, upscaler=4, grass=1, cap=6, water=1, terrain=1;
+        bool reflections=true, local=false, gi=false, halfRays=true, halfAO=true, fullscreen=false, mapping=true;
 
         // Keep DLSS inputs constant through the whole lap, including weather
         // changes. The two floodlit courses have additional lighting work.
@@ -29,8 +29,17 @@ namespace spartan::kestrel::graphics
             scale=id==Quality?3:id==Balanced?2:0;
             local=gi=id==Quality;
             halfAO=halfRays=id!=Quality;
+            mapping=true;
+            water=terrain=id==Quality?2:id==Balanced?1:0;
             reflections=true;
             grass=id==Quality?3:id==Balanced?1:0;
+        }
+        void economy()
+        {
+            select(Performance);
+            preset=Custom;
+            cap=0;
+            reflections=false;
         }
         bool read(std::istream& input)
         {
@@ -38,21 +47,25 @@ namespace spartan::kestrel::graphics
             int version;
             if(!(input>>version>>p.preset>>p.scale>>p.upscaler>>p.grass>>p.cap
                 >>p.reflections>>p.local>>p.gi>>p.halfRays>>p.halfAO>>p.fullscreen)||
-                version!=1||p.preset<Performance||p.preset>Custom||p.scale<0||p.scale>3||
+                (version!=1&&version!=2)||p.preset<Performance||p.preset>Custom||p.scale<0||p.scale>3||
                 p.upscaler<0||p.upscaler>5||p.grass<0||p.grass>3||p.cap<0||p.cap>6)return false;
+            if(version==2 && (!(input>>p.water>>p.terrain>>p.mapping)||p.water<0||p.water>2||p.terrain<0||p.terrain>2))return false;
             if(p.preset!=Custom)p.select(p.preset);
             *this=p;
             return true;
         }
         void write(std::ostream& out) const
         {
-            out<<"1 "<<preset<<' '<<scale<<' '<<upscaler<<' '<<grass<<' '<<cap<<' '
-               <<reflections<<' '<<local<<' '<<gi<<' '<<halfRays<<' '<<halfAO<<' '<<fullscreen<<'\n';
+            out<<"2 "<<preset<<' '<<scale<<' '<<upscaler<<' '<<grass<<' '<<cap<<' '
+               <<reflections<<' '<<local<<' '<<gi<<' '<<halfRays<<' '<<halfAO<<' '<<fullscreen<<' '<<water<<' '<<terrain<<' '<<mapping<<'\n';
         }
     };
     inline Profile current;
     inline bool editing=false, available=false, unsaved=false, recovery=false, raster=false;
     inline int countdown=0, appliedAA=2;
+    inline int effective_scale=0, internal_width=0, internal_height=0;
+    inline unsigned cuts=0;
+    inline bool active_reflections=false;
     void cut();
     void change(Profile p);
     void confirm(bool keep);

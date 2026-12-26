@@ -1,3 +1,4 @@
+import {terrainHeight,rootShade,scree} from './terrain.mjs';
 import {X,Y,Z,add,mul,sub,unit,cross,face,grid,beam,obox,box,pipe,tau,sin,cos} from './geometry.mjs';
 import {nursery} from './plants.mjs';
 
@@ -29,6 +30,17 @@ export function ember(ctx){
      const x=s*11.49;
      reserve([x,0,160],32);
      plank(shale,x,.77,160,1.21,1.6,60.3);
+     const damp=m('stone damp',[.086,.081,.063,.45,.027]);
+     const patina=m('trestle patina',[.082,.095,.08,.491,.46]);
+     for(let k=0;k<24;k++){
+       const z=131.25+k*2.5,h=.31+.167*cos(k*.92+s);
+       plank(damp,x-s*.594,h*.48,z,.11,h,2.49);
+       plank(moss,x-s*.659,h,z+.32,.068,.11,1.6+.58*sin(k));
+       for(let j=0;j<3;j++){
+         const r=.17+.098*cos(k*3+j);
+         scree(j?shale:damp,[x-s*.96,0,z+j*.51],r,r*.69,k+j);
+       }
+     }
      for(const y of [1.64,2.36,7.25])plank(oxblood,x,y,160,.57,.68,60.4);
      plank(cream,x*.965,2.72,160,.15,.16,60.4);
      beam(roof,[s*13.04,8.1,160],[s*.01,13.44,160],62.6,.32);
@@ -38,6 +50,10 @@ export function ember(ctx){
        const z=130+j*6;
        plank(j%3?oxblood:dark,x,4.19,z,.62,8.47,.68);
        for(const y of [1.61,6.95])plank(black,x,y,z,.68,.45,.73);
+       for(const y of [1.61,6.95]){
+         plank(patina,x-s*.361,y,z,.082,.33,.634);
+         for(const t of signs)plank(steel,x-s*.407,y,z+.207*t,.084,.112,.11);
+       }
        if(j<10){
          for(const t of signs)
            beam(t<0?cedar:oxblood,[x+t*.15,2.55,z+(t<0?6:0)],[x+t*.15,7.21,z+(t<0?0:6)],.273,.362);
@@ -271,6 +287,7 @@ export function ember(ctx){
    }
  }
 
+ ctx.height=terrainHeight(ctx,['moss','shale']);
  // Reuse the blossom atlas for the maple crowns, with warm leaf clusters
  // on the outer boughs and darker patches inside each canopy.
  const palette={'cherry dawn':[1,.314,.019],'cherry snow':[1,.69,.061],'cherry rose':[.867,.111,.023]};
@@ -289,6 +306,7 @@ export function ember(ctx){
    for(const s of signs){
      for(let j=0;j<4;j++){
        const p=point(i,s*rand(10.8,15.2),.015,rand(-4.4,4.4));
+       p[1]+=ctx.height(p[0],p[2]);
        if(available(p,0))grove.tuft(p,rand(.32,.95),rand(.75,2.23),j%2);
      }
      for(let j=0;j<3;j++){
@@ -297,6 +315,8 @@ export function ember(ctx){
        const pine=rand(0,1)<.21+.19*j;
        const h=rand(7,12.6)*(pine?1.6:1)*(1+j*.21);
        if(!available(p,h*(pine?.19:.66)))continue;
+       p[1]+=ctx.height(p[0],p[2]);
+       if(close)rootShade(ctx,p,Math.min(2.35,.136*h));
        if(pine)spruce(p,h);
        else grove.broad(p,h,true,close);
      }

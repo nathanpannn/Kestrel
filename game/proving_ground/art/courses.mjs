@@ -194,6 +194,30 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    }
    // A sandstone arch and eroded spurs frame the first sweeper.
    const underside=m('arch recess',[.195,.059,.028,.96]);
+   // Clip each triangle against the same tilted bedding planes. The strata
+   // run all the way through both supports, including the inner faces.
+   const bedHeight=([x,y,z])=>y-.052*x+.027*z;
+   const beds=[0,4,2,1,3,1,2,4];
+   const layStone=(a,b,c,normal,cavity)=>{
+     const y=[a,b,c].map(bedHeight),pitch=2.76;
+     let polygon=[a,b,c];
+     for(let band=Math.floor(min(...y)/pitch);polygon.length>2;band++){
+       const limit=(band+1)*pitch,lo=[],hi=[];
+       for(const [j,u] of polygon.entries()){
+         const v=polygon[(j+1)%polygon.length];
+         const h=bedHeight(u)-limit,k=bedHeight(v)-limit;
+         if(h<=0)lo.push(u);
+         if(h>=0)hi.push(u);
+         if(h*k<0){
+           const intersection=lerp(u,v,h/(h-k));
+           lo.push(intersection);hi.push(intersection);
+         }
+       }
+       const rock=beds[(band%beds.length+beds.length)%beds.length];
+       for(let j=2;j<lo.length;j++)face(cavity?(rock===3?strata[0]:underside):strata[rock],lo[0],lo[j-1],lo[j],null,normal);
+       polygon=hi;
+     }
+   };
    const stoneBridge=(x,z,scale,phase)=>{
      let last;
      for(let i=0;i<=52;i++){
@@ -209,7 +233,10 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
        });
        if(last)for(let k=0;k<12;k++){
          const l=(k+1)%12;
-         face(k>=5&&k<=6?underside:strata[k<3||k>8?3:k===4||k===8?1:0],last[k],ring[k],ring[l],last[l],sub(ring[k],[x+span*cos(phase),h,z+span*sin(phase)]));
+         const normal=sub(ring[k],[x+span*cos(phase),h,z+span*sin(phase)]);
+         const cavity=k>=5&&k<=6;
+         layStone(last[k],ring[k],ring[l],normal,cavity);
+         layStone(last[k],ring[l],last[l],normal,cavity);
        }
        last=ring;
      }
@@ -266,7 +293,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    // The quay runs along the entire west straight. Beyond it is open water.
    const amber=m('yard amber',[.813,.397,.122,.32,.18,.57,64]),bay=m('loading bay',[.19,.215,.251,.69,.31]);
    const windowA=m('dock lights',[.513,.299,.147,.46,.11,.31,64]),windowB=m('dock shade',[.102,.154,.218,.36,.31,.074,64]);
-   xml+=ground('dock_water',-168.1,.006,52,312,.014,1040,'bath');
+   // The visual water sheet is generated in waterfront(). The physics plane stays dry.
    const tower=(x,z,w,h,d)=>{
      const kind=Math.floor(rand(0,4));
      const warm=rand(.34,.76),office=kind===0||kind===2;

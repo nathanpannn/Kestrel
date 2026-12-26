@@ -1,13 +1,13 @@
 // Cape Sol. The ocean follows the headland on the negative X side. The
 // visible shelf ends above the water and the racing surface stays dry.
-import {Y,add,mul,lerp,grid,face,pipe,lathe,box,obox,beam,cos,sin,mix,tau} from './geometry.mjs';
+import {Y,add,mul,grid,face,pipe,lathe,box,obox,beam,cos,sin,mix,tau} from './geometry.mjs';
+import {ocean,breakers} from './water.mjs';
 import {nursery} from './plants.mjs';
 
 export function cape(ctx){
  const {m,frames,point,count,rand,paint,steel,black,accent,glow,glass,clearance,reserved}=ctx;
  const plants=nursery(ctx);
  const water=m('water',[.018,.237,.341,.148,.24,0,16]);
- const shallows=m('reef',[.064,.414,.438,.199,.091]),surf=m('spindrift',[.617,.785,.74,.336]);
  const chalk=m('ridge chalk',[.603,.437,.286,.91]),ochre=m('ridge amber',[.411,.208,.098,.884]);
  const grass=m('ridge maquis',[.178,.207,.077,.917]),pale=m('limestone',[.782,.619,.408,.947]);
  const earth=m('limestone bank',[.438,.351,.229,.93]),floor=m('floor',[.273,.26,.129,.938]);
@@ -22,24 +22,19 @@ export function cape(ctx){
  const shore=(u,y,z)=>[coast(z)-u,y,z];
  const slice=t=>mix(south,north,t);
  grid(floor,25,116,(u,v)=>shore(-u*(far-coast(slice(v))),-.047,slice(v)),Y);
- grid(water,18,116,(u,v)=>shore(mix(8,1460,u),-1.17,slice(v)),Y);
- grid(shallows,3,116,(u,v)=>shore(8*u,-1.17,slice(v)),Y);
- for(const [z,s] of [[north,1],[south,-1]])
-   grid(water,72,10,(u,v)=>[mix(coast(z)-1460,far,u),-1.17,z+920*s*v],Y);
- // Undercut lip, shelf and small breaking wavelets. Shared boundaries keep
- // even distant negative space between wave crests free of horizon cracks.
+ ocean(water,coast,south,north,far);
+ const surf=m('spindrift',[.614,.754,.69,.403]);
+ const wet=m('wet chalk',[.18,.127,.085,.397,.043]);
  for(let i=0;i<116;i++){
    const a=slice(i/116),b=slice((i+1)/116);
-   face(i%6?chalk:ochre,shore(0,-.047,a),shore(0,-.047,b),shore(1,-1.4,b),shore(1,-1.4,a),[-1,0,0]);
-   for(let j=0;j<8;j++){
-     const u=rand(8.8,57),z=rand(a,b),len=rand(1.1,8.7);
-     const p=(d,h)=>[coast(z)-u+d,-1.12+h,z+d*.23];
-     const start=p(0,0),end=p(len*.54,.03);
-     start[2]-=len*.5;end[2]+=len*.5;
-     const mid=lerp(start,end,.46);
-     face(j%2?surf:shallows,start,add(mid,[.045,.069,0]),end,add(mid,[-rand(.13,.62),0,0]),Y);
-   }
+   // Shared waterline and a dark undercut. Recess the seams from the crest.
+   const tide=z=>shore(.62,-.844+.075*cos(z*.067),z);
+   face(i%6?chalk:ochre,shore(0,-.047,a),shore(0,-.047,b),tide(b),tide(a),[-1,0,0]);
+   face(wet,tide(a),tide(b),shore(1,-1.42,b),shore(1,-1.42,a),[-1,0,0]);
  }
+ // Keep the v1.6 scenery stream in sync after replacing the random
+ // offshore triangles (eight wavelets, four samples per wavelet).
+ for(let i=0;i<116*8*4;i++)rand(0,1);
  // Isolated eroded stacks. Each ring shares its footprint with adjacent
  // strata, but has independent fissures and a gently tilted crown.
  function headland(x,z,rx,rz,h,limestone=true){
@@ -56,6 +51,8 @@ export function cape(ctx){
        const r=radius*(.92+.08*sin(3*k+tier*.9));
        return [x+rx*(a*r+.1*height),mix(-2.18,h,height*(w+slope*a)),z+rz*b*r];
      });
+     if(prev&&h<9&&limestone&&prev.some(v=>v[1]<-1.17)&&row.some(v=>v[1]>-1.17))
+       breakers(ctx,x,z,rx,rz,row,prev);
      if(prev)for(let k=0;k<N;k++){
        const next=(k+1)%N;
        const g=limestone?(tier===2||tier===4?ochre:k%4?chalk:earth):(tier>2?grass:k%3?earth:chalk);
@@ -132,7 +129,7 @@ export function cape(ctx){
            face(v===.686||v===.18?colour:silver,sail(a,v),sail(a,w),sail(b,w),sail(b,v),normal);
          }
        }
-       face(surf,p(side*.081,.005,-.27),p(side*.32,.005,-1.02),p(side*.27,.005,-.886),null,Y);
+       face(surf,p(side*.077,.044/h,-.27),p(side*.32,.044/h,-1.02),p(side*.27,.044/h,-.886),null,Y);
      }
    }
  }

@@ -132,6 +132,20 @@ static void check_background(const Session& base)
 }
 int main(int argc,char** argv){
     if(argc!=2||!fs::is_empty(fs::current_path()))return 2;
+    {
+        graphics::Profile p;
+        std::istringstream legacy("1 3 1 4 1 2 1 0 0 1 1 0");
+        assert(p.read(legacy)&&p.cap==2&&p.scale==1&&p.terrain==1&&p.water==1);
+        p.economy();
+        assert(graphics::caps[p.cap]==60&&!p.reflections&&p.water==0&&p.terrain==0);
+        p.water=2;p.mapping=false;
+        std::stringstream stored;
+        p.write(stored);
+        graphics::Profile restored;
+        assert(restored.read(stored)&&restored.water==2&&restored.terrain==0&&!restored.mapping);
+        std::istringstream out_of_range("2 3 1 4 1 2 1 0 0 1 1 0 3 0 1");
+        assert(!restored.read(out_of_range)&&restored.water==2);
+    }
     for(int id=0;id<=graphics::Custom;id++){
         graphics::Profile config;
         assert(graphics::scales[config.scale]==83);
