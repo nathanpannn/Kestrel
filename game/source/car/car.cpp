@@ -3455,6 +3455,7 @@ namespace spartan
         {
             auto& ui=kestrel::session;
             kestrel::graphics::tick(ui.track);
+            kestrel::trace::live(ui);
             auto* physics=m_vehicle_entity->GetComponent<Physics>();
             auto& vehicle=CarPhysics::Get(*physics);
             if(!ui.open&&ui.result&&ui.notice_time>0&&Input::GetKeyDownUnblocked(KeyCode::Enter)){

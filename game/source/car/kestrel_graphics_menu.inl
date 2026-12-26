@@ -48,13 +48,15 @@ if(!garage.settings)
         };
         bool changed=true,custom=false;
         const bool rt=!gfx::raster;
-        const char* capNames[]={"60","90","120","144","240","Uncapped"};
+        const char* capNames[]={"60","90","120","144","240","Uncapped","80"};
         const char* distances[]={"90 m","180 m","300 m","Unlimited"};
         const char* percentages[]={"67%","75%","83%","100%"};
         if(button(0,"Preset",gfx::names[p.preset]))p.select(p.preset==gfx::Custom?gfx::Performance:(p.preset+1)%3);
         else if(button(1,"Display",p.fullscreen?"Fullscreen":"Windowed",!gfx::recovery&&!Engine::IsHeadless()))p.fullscreen=!p.fullscreen;
-        else if(button(2,"Frame cap",capNames[p.cap]))p.cap=(p.cap+1)%6;
-        else if(button(3,"Render scale",percentages[p.scale])){p.scale=(p.scale+1)%4;custom=true;}
+        else if(button(2,"Frame cap",capNames[p.cap]))p.cap=gfx::next_cap[p.cap];
+        else if(button(3,"Render scale",p.preset==gfx::Balanced?"75-83%":percentages[p.scale])){
+            p.scale=(p.scale_for(garage.track)+1)%4;custom=true;
+        }
         else if(button(4,"Reconstruction",gfx::reconstruction[gfx::appliedAA])){
             p.upscaler=(p.upscaler+1)%6;
             custom=true;
@@ -74,6 +76,7 @@ if(!garage.settings)
         }
         label(x+32,y0+462,16,dim,p.upscaler!=gfx::appliedAA?
             "Requested reconstruction unavailable. Showing the active fallback.":
+            p.preset==gfx::Balanced?"Balanced uses 75% at Port Azure and Marina Lights, 83% elsewhere.":
             "F5 during a drive cycles Performance, Balanced and Quality.");
         label(x+32,y0+512,16,dim,"Arrows   Select      Enter   Change");
         const bool back=hover(x+528,y0+493,248,53);

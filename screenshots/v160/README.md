@@ -1,10 +1,10 @@
 # Kestrel Motorsport v1.6.0 review
 
-**Publication is pending Windows performance checks and an Android upgrade signed with the original key.** The short Windows runs varied substantially. Treat the 60 FPS target as unverified.
+**[Final package checks](#release-checks)** include the signed Android upgrade and Windows driving tests. The development measurements below describe earlier builds. Performance varies by hardware and system load.
 
 [Matched trackside views](art/README.md) · [Windows measurements](windows.json) · [Session probe before](native-v140.csv) and [after](native-v160.csv)
 
-The release candidate builds on the owner's [nine-circuit v1.5.0](https://github.com/nathanpannn/Kestrel/tree/eaacd7bb13b98d10e19d97c6211d101ed1485dea). The original comparison baseline was v1.4.0. The Windows performance section identifies the earlier prototypes separately.
+The release builds on the owner's [nine-circuit v1.5.0](https://github.com/nathanpannn/Kestrel/tree/eaacd7bb13b98d10e19d97c6211d101ed1485dea). The original comparison baseline was v1.4.0. The Windows performance section identifies the earlier prototypes separately.
 
 ## Racing and records
 
@@ -40,7 +40,7 @@ We tested 1920 × 1080 on an NVIDIA GeForce RTX 4070 Laptop GPU with driver 32.0
 | 83%, add ray-traced global illumination | 19.80 | 20.33 |
 | 83%, add ray-traced local shadows only | 13.09 | 14.18 |
 
-Balanced starts at 83% (1593 × 896 here), with half-resolution rays and ambient occlusion, reflections on, and ray-traced local shadows and global illumination off. These images show the menu before switching presets and two views from the first test.
+This prototype used Balanced at 83% (1593 × 896 here), with half-resolution rays and ambient occlusion, reflections on, and ray-traced local shadows and global illumination off. These images show the menu before switching presets and two views from the first test.
 
 ![Graphics controls with Performance selected](g1.jpg)
 ![Replay views after camera changes](traces.jpg)
@@ -76,12 +76,28 @@ For separate runs, use `--full-lap`, `--raster`, `--quality`, `--size=2560x1440`
 
 ## Release checks
 
-The extracted v1.6.0 Windows archive started and exited with code 0 in normal and safe mode. The game logged splash dismissal at 8.534 s and 2.140 s respectively. Driver caches were shared across tests. The session test passed with the routes in that archive. The package checks matched all nine routes across Windows, Android and web. The v1.5.0 APK and the previous release use the same signing certificate. A full drive in the final Windows package is still outstanding.
+The final Windows build writes lap saves in the background, reuses car geometry for ghosts and traffic, and defaults to an 80 FPS cap for new profiles. Existing profiles keep their cap. Balanced uses 75% internal render scale on Marina Lights and Port Azure and 83% on the other seven courses. It retains ray-traced reflections on supported hardware.
 
-Before publishing, the maintainer should complete the following checks.
+### Windows driving
 
-- [ ] Investigate the stalls in a visible Windows build. Record frame presentation and inspect physics waits, loading, saving a new best and the first visible ghost. Run three warm laps, a nine-track garage tour and a 20-minute drive. Investigate every repeated driving stall over 50 ms. The 60 FPS goal requires a 95th percentile at or below 16.7 ms and a 99th at or below 25 ms.
-- [ ] Check a desktop without ray tracing and capable desktops at 1080p, 1440p and 4K. Record power, thermals, refresh, cap, sync and driver details. Test graphics persistence, safe mode, the 15-second display rollback, and controller and wheel disconnects.
-- [ ] Inspect moving highlights and camera cuts frame by frame, including rain and bright surfaces. Compare vegetation distance and the 128 m grass groups for popping and CPU cost. No speedup is assumed. Ultra and contact racing remain deferred.
-- [ ] Drive a full packaged Cup, retry a sector, resume Cup, pin a lap, reopen the game and seek through the replay. Confirm records stay unchanged. Playtest the provisional Pace thresholds with different input devices. Repeat the experimental Port Azure forecast and check wet visibility.
-- [ ] Sign with the original release identity. Install over v1.5.0 on a phone without uninstalling. Check existing medals, event references, touch input, offline driving and relaunch. Follow the [Android instructions](../../android/README.md) and verify all three final downloads.
+Three visible Old Quay tests used a 1920 × 1080 window, Balanced, an 80 FPS cap and a GeForce RTX 4070 Laptop GPU with driver 610.47. The timer measures game updates. Physical display presentation was not measured for this build. All timed driving intervals are included, with menus and course transitions excluded.
+
+| Drive | Mean updates/s | 95th percentile | 99th percentile | Frames over 50 ms |
+| --- | ---: | ---: | ---: | ---: |
+| First saved lap | 70.3 | 22.56 ms | 40.17 ms | 41 |
+| Ghost, heavy background load | 58.2 | 35.84 ms | 51.70 ms | 117 |
+| Ghost, repeat | 79.0 | 12.71 ms | 16.91 ms | 4 |
+
+Only the last live drive met both frame-time targets. The other drives included periods of CPU saturation and memory pressure. The original pinned replay survived a restart and two faster laps. In two sets of 41 simulated personal bests, median finish-line work on the driving thread fell from 48–50 ms to 1–2 ms. Disk writes continue in the background.
+
+All nine circuits completed the scripted 1080p replay test. Four averaged below 60 updates/s during heavy background load. Repeating those four under lighter load yielded 79.3–80.0 updates/s, with no intervals over 50 ms in those short runs. These tests do not guarantee sustained 60 FPS.
+
+An earlier Windows build lost the graphics device once during startup with an Android emulator running. This did not recur in the final driving tests. If startup stalls, hold **Shift** while opening Kestrel.exe to start without ray tracing. The three-lap Port Azure weather event is experimental. A full wet-weather playthrough remains unverified.
+
+### Android and web
+
+The package verifier checked all three downloads, the nine circuits, shared web content and the Android signing certificate. An offline Android 36 emulator updated from v1.5.0 without uninstalling and retained the selected car, course, graphics preset, Cup reference and ghost.
+
+### Remaining test coverage
+
+Physical Android phones, controller and wheel disconnects, and additional Windows PCs including non-ray-tracing, 1440p and 4K configurations remain untested for this release. Further checks include wet visibility, camera transitions and Pace targets across input devices.

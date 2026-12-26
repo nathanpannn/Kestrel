@@ -286,7 +286,12 @@ static void studio()
         World::SetWind({w.wind,0,-.21f*w.wind});
         constexpr float depth[]={.64f,.55f,.72f,.62f,.68f,.57f,.59f,.49f,.666f};
         static_assert(sizeof(depth)/sizeof(float)==kestrel::course_count);
-        ConsoleRegistry::Get().SetValueFromString("r.atmosphere.mist_density",std::to_string(kestrel::session.open?.05f:depth[kestrel::session.track]+w.value.fog));
+        const float mist=kestrel::session.open?.05f:depth[kestrel::session.track]+w.value.fog;
+        static float last_mist=-1.f;
+        if(std::abs(last_mist-mist)>.0001f){
+            ConsoleRegistry::Get().SetValueFromString("r.atmosphere.mist_density",std::to_string(mist));
+            last_mist=mist;
+        }
         float spray=0.f;
         for (const auto& tire:g.tires)
         {

@@ -67,16 +67,14 @@ static void set_grass_distance(float metres)
                     if (auto* draw = piece->GetComponent<Render>()) apply_grass_range(draw);
 }
 
-static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
+static bool load_geometry(Entity* parent,const char* path,const std::shared_ptr<Mesh>& mesh,std::vector<Piece>& pieces)
 {
-    ScopedTimeBlock upload("Kestrel mesh upload and materials");
     std::ifstream file(path,std::ios::binary);
     uint32_t magic=0,count=0;
     auto get=[&](void* into,size_t n){return bool(file.read(static_cast<char*>(into),n));};
     if(!get(&magic,4) || magic!=0x314d534b || !get(&count,4) || !count || count>1024) return false;
-    std::vector<Piece> pieces(count);
+    pieces.resize(count);
     struct Vertex { float x,y,z,nx,ny,nz,u,v; };
-    auto mesh=std::make_shared<Mesh>();
     mesh->SetObjectName(std::string("kestrel geometry ")+std::to_string(parent->GetObjectId()));
     mesh->SetDynamic(true);
     mesh->SetFlag(static_cast<uint32_t>(MeshFlags::PostProcessSkipCache),true);
@@ -106,6 +104,34 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         mesh->AddGeometry(vertices,indices,i);
     }
     mesh->CreateGpuBuffers();
+    return true;
+}
+
+static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
+{
+    ScopedTimeBlock upload("Kestrel mesh upload and materials");
+    // Share only the baked source. Tyre deformation and panel fracture create
+    // private meshes, and every mount still owns its materials and transforms.
+    struct Geometry
+    {
+        std::weak_ptr<Mesh> mesh;
+        std::vector<Piece> pieces;
+    };
+    static std::unordered_map<std::string,Geometry> vehicles;
+    [[maybe_unused]] static const auto unload=SP_SUBSCRIBE_TO_EVENT(EventType::WorldUnloading,
+        [](sp_variant){ vehicles.clear(); });
+    Geometry scenery;
+    auto& source=moving?vehicles[path]:scenery;
+    auto mesh=source.mesh.lock();
+    const bool reused=bool(mesh);
+    if(!mesh)
+    {
+        mesh=std::make_shared<Mesh>();
+        if(!load_geometry(parent,path,mesh,source.pieces)) return false;
+        source.mesh=mesh;
+    }
+    const auto& pieces=source.pieces;
+    const auto count=static_cast<uint32_t>(pieces.size());
     SurfaceGrain grain, rock, bark, concrete, enamel;
     rock.profile = SurfaceGrain::Profile::Rock;
     bark.profile = SurfaceGrain::Profile::Bark;
@@ -217,7 +243,7 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
             d->SetExplosionImpulse(.65f);
         }
     }
-    SP_LOG_INFO("Kestrel mounted %s, %u material groups",path,count);
+    SP_LOG_INFO("Kestrel mounted %s, %u material groups%s",path,count,reused?" (shared geometry)":"");
     return true;
 }
 

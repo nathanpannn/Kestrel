@@ -1,10 +1,13 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <charconv>
+#include <chrono>
 #include <map>
 #include <cmath>
 #include <fstream>
 #include <filesystem>
+#include <future>
 #include <sstream>
 #include <iomanip>
 #include <cstdio>
@@ -105,6 +108,7 @@ namespace spartan::kestrel
     };
     struct Session
     {
+        explicit Session(bool defer_lap_saves=false):background_laps(defer_lap_saves){}
         bool initialized=false,open=false,launch=false,settings=false,apply=true;
         // Experimental Port Azure three-lap run. Never select or commit a
         // normal class from this mode, even when a lap starts in clear weather.
@@ -151,9 +155,15 @@ namespace spartan::kestrel
             out.close();
             if(!out)return false;
             std::ifstream in(temp,std::ios::binary);
-            std::ostringstream bytes;
-            bytes<<in.rdbuf();
-            if(!in||bytes.str()!=data)return false;
+            // Verify the temporary file in blocks, without another full
+            // replay allocation or a streambuf copy of every byte.
+            char block[8192];
+            for(size_t pos=0;pos<data.size();){
+                const auto size=std::min(sizeof(block),data.size()-pos);
+                if(!in.read(block,size)||data.compare(pos,size,block,size)!=0)return false;
+                pos+=size;
+            }
+            if(!in||in.peek()!=std::char_traits<char>::eof()||in.bad())return false;
             in.close();
             std::error_code ec;
             std::filesystem::rename(temp,path,ec);
@@ -228,6 +238,7 @@ namespace spartan::kestrel
         }
         void load()
         {
+            finish_save();
             for(bool old:{false,true}){
                 int n=0;
                 std::ifstream index(old?"kestrel-active.txt":"kestrel-active-v3.txt");
@@ -248,10 +259,47 @@ namespace spartan::kestrel
             const std::string prefix=bank==-2?"kestrel-ghost-v2-":"kestrel-ghost-v3-"+std::to_string(bank)+"-";
             return prefix+courses[track].asset+"-"+models[mounted].file+"-"+std::to_string(record%2)+".txt";
         }
-        void save()
+        // Only the live driver defers lap saves. The job owns all bytes and
+        // paths. It never reads mutable game state or captures the Session.
+        struct SaveResult {bool saved,clip_ok;};
+        struct SaveJob
+        {
+            using File=std::pair<std::string,std::string>;
+            File clip;
+            std::vector<File> files;
+            SaveResult commit() const
+            {
+                const bool clip_ok=clip.first.empty()||replace(clip.first,clip.second);
+                for(const auto& [path,data]:files)
+                    if(!replace(path,data))return {false,clip_ok};
+                return {true,clip_ok};
+            }
+        };
+        bool background_laps=false;
+        // A future from launch::async joins on destruction, including quit
+        // directly at the finish. Never queue more than one generation.
+        std::future<SaveResult> pending_save;
+        void accept_save(bool success)
+        {
+            session_only=!success;
+            if(!success)return;
+            ++generation;
+            for(auto& line:setups)for(auto& v:line)for(auto& p:v.pending)p.clear();
+        }
+        void finish_save(bool wait=true)
+        {
+            if(!pending_save.valid())return;
+            if(!wait&&pending_save.wait_for(std::chrono::seconds(0))!=std::future_status::ready)return;
+            const auto result=pending_save.get();
+            accept_save(result.saved);
+            if(!result.clip_ok)clip_failed=true;
+        }
+        void save(bool lap_finish=false,SaveJob::File clip={})
         {
             if(transient)return;
-            session_only=true;
+            finish_save();
+            SaveJob job;
+            job.clip=std::move(clip);
             std::ostringstream out;
             out<<std::setprecision(9)<<"3 "<<generation+1<<' '<<course<<' '<<model<<' '<<event<<' '<<stable<<' '<<contrast
                <<' '<<dead<<' '<<sensitivity<<' '<<trigger<<' '<<full<<' '<<keyboard<<'\n';
@@ -261,14 +309,29 @@ namespace spartan::kestrel
                    <<v.telemetry<<' '<<v.ghost<<' '<<v.paint<<' '<<v.rims<<' '<<v.overall<<' '<<v.last<<' '<<v.laps<<' '<<v.medal
                    <<' '<<v.legacy<<' '<<v.cup<<' '<<v.classification<<' '<<v.practice<<' '<<v.precision<<' '<<v.pace<<' '<<v.faster<<' '<<v.records.size()<<'\n';
                 for(const auto& [key,r]:v.records){
-                    if(r.bank>=0&&!v.pending[r.bank].empty()&&!replace(ghost_path(i,j,r.record,r.bank),v.pending[r.bank]))return;
+                    if(r.bank>=0&&!v.pending[r.bank].empty())
+                        job.files.emplace_back(ghost_path(i,j,r.record,r.bank),v.pending[r.bank]);
                     out<<key<<' '<<r.best<<' '<<r.split[0]<<' '<<r.split[1]<<' '<<r.record<<' '<<r.bank<<' '<<r.used<<'\n';
                 }
             }
             out<<"END\n";
-            if(!replace(progress(generation+1),out.str())||!replace("kestrel-active-v3.txt",std::to_string(generation+1)+"\n"))return;
-            ++generation;session_only=false;
-            for(auto& line:setups)for(auto& v:line)for(auto& p:v.pending)p.clear();
+            // Publish the index last. Failed writes retain the pending
+            // ghost for in-memory use and retry on the next explicit save.
+            job.files.emplace_back(progress(generation+1),out.str());
+            job.files.emplace_back("kestrel-active-v3.txt",std::to_string(generation+1)+"\n");
+            if(lap_finish&&background_laps){
+                auto owned=std::make_shared<SaveJob>(std::move(job));
+                try{
+                    pending_save=std::async(std::launch::async,[owned]{return owned->commit();});
+                    return;
+                }catch(const std::system_error&){
+                    // Still save synchronously if a worker is unavailable.
+                    job=std::move(*owned);
+                }
+            }
+            const auto result=job.commit();
+            accept_save(result.saved);
+            if(!result.clip_ok)clip_failed=true;
         }
         size_t next=0,cursor=0;
         int laps=0,sector=0,signature=0;
@@ -297,22 +360,49 @@ namespace spartan::kestrel
         {
             int count;
             if(!(in>>count)||count<2||count>18001||!(duration>0&&duration<3600))return false;
+            // Both the legacy and current writers emit four 9-digit floats
+            // per line. Bound the read even if a local file is corrupted.
+            std::string bytes(size_t(count)*96+32,'\0');
+            in.read(bytes.data(),bytes.size());
+            if(!in.eof()||in.bad())return false;
+            const char* ptr=bytes.data();
+            const char* end=ptr+in.gcount();
+            auto skip=[&]{while(ptr<end&&(*ptr==' '||*ptr=='\n'||*ptr=='\r'||*ptr=='\t'))++ptr;};
+            auto read_float=[&](float& v){
+                skip();
+                const auto parsed=std::from_chars(ptr,end,v);
+                ptr=parsed.ptr;
+                return parsed.ec==std::errc{};
+            };
             std::vector<Sample> samples(count);
             float prev=-1;
             for(auto& p:samples){
-                if(!(in>>p.t>>p.x>>p.z>>p.yaw)||!std::isfinite(p.t+p.x+p.z+p.yaw)||p.t<=prev||p.t<0||
+                if(!read_float(p.t)||!read_float(p.x)||!read_float(p.z)||!read_float(p.yaw)||
+                   !std::isfinite(p.t+p.x+p.z+p.yaw)||p.t<=prev||p.t<0||
                    std::abs(p.x)>10000||std::abs(p.z)>10000||std::abs(p.yaw)>7)return false;
                 prev=p.t;
             }
-            std::string extra;
-            if(in>>extra||samples.front().t!=0||prev!=duration)return false;
+            skip();
+            if(ptr!=end||samples.front().t!=0||prev!=duration)return false;
             frames.swap(samples);
             return true;
         }
-        static void write_frames(std::ostream& out,const std::vector<Sample>& frames)
+        static std::string encode_frames(const std::vector<Sample>& frames)
         {
-            out<<frames.size()<<'\n';
-            for(const auto& p:frames)out<<p.t<<' '<<p.x<<' '<<p.z<<' '<<p.yaw<<'\n';
+            // Avoid thousands of locale-aware iostream calls on the render
+            // thread. Nine significant digits round-trip a 32-bit float.
+            std::string data=std::to_string(frames.size())+'\n';
+            data.reserve(data.size()+frames.size()*48);
+            auto append=[&](float value,char sep){
+                char buffer[32];
+                const auto n=std::to_chars(buffer,buffer+sizeof(buffer),value,std::chars_format::general,9);
+                data.append(buffer,n.ptr);
+                data.push_back(sep);
+            };
+            for(const auto& p:frames){
+                append(p.t,' ');append(p.x,' ');append(p.z,' ');append(p.yaw,'\n');
+            }
+            return data;
         }
         void select(int key)
         {
@@ -336,7 +426,7 @@ namespace spartan::kestrel
                 best!=r.best||(version==3&&(!(in>>stored)||stored!=key)))return;
             missing=!read_frames(in,ghost,best);
         }
-        void promote()
+        void promote(const std::string& frames)
         {
             auto& v=active();
             auto& r=v.records[signature];
@@ -360,8 +450,7 @@ namespace spartan::kestrel
             ghost=lap;missing=false;
             std::ostringstream data;
             data<<std::setprecision(9)<<"3 "<<track<<' '<<mounted<<' '<<r.record<<' '<<last<<' '<<signature<<' ';
-            write_frames(data,ghost);
-            v.pending[r.bank]=data.str();
+            v.pending[r.bank]=data.str()+frames;
         }
         static Sample at_time(const std::vector<Sample>& frames,float t)
         {
@@ -380,17 +469,23 @@ namespace spartan::kestrel
         }
         std::string bad_clip;
         bool discard_confirm=false;
-        bool write_clip(bool pin)
+        SaveJob::File clip_file(bool pin,const std::string& frames) const
         {
-            if(transient)return true;
             std::ostringstream data;
             data<<std::setprecision(9)<<replay_version<<' '<<revision<<' '<<track<<' '<<mounted<<' '<<replay.key<<' '
                 <<replay.gates[0]<<' '<<replay.gates[1]<<' '<<replay.frames.back().t<<' ';
-            write_frames(data,replay.frames);
-            return replace(clip_path(track,mounted,pin),data.str());
+            return {clip_path(track,mounted,pin),data.str()+frames};
+        }
+        bool write_clip(bool pin)
+        {
+            if(transient)return true;
+            finish_save();
+            const auto file=clip_file(pin,encode_frames(replay.frames));
+            return replace(file.first,file.second);
         }
         bool load_clip(bool pin)
         {
+            finish_save();
             std::ifstream in(clip_path(course,model,pin));
             int rev,i,j;
             float duration;
@@ -488,6 +583,7 @@ namespace spartan::kestrel
         }
         void race(float x,float z,float yaw,float dt,int rules=0,bool allowed=true,int impacts=0)
         {
+            finish_save(false);
             if(open||playback||dt==0||(changing_grip()&&(weather_failed||laps>=3)))return;
             if(reviewing){invalidate("Replay");return;}
             const auto& route=routes[track];
@@ -537,6 +633,10 @@ namespace spartan::kestrel
                 elapsed+=dt;
                 if(!crossing&&lap.size()<18000&&elapsed-lap.back().t>=.05f)lap.push_back({elapsed,x,z,yaw});
                 if(crossing){
+                    // Resolve the previous slot before assigning a new record
+                    // number or rotating its ghost bank.
+                    finish_save();
+                    SaveJob::File clip;
                     if(sector!=2||distance<route.length)invalidate("Missed checkpoint");
                     if(changing_grip()){
                         if(invalid){weather_failed=true;running=false;return;}
@@ -569,15 +669,22 @@ namespace spartan::kestrel
                             sectors[worst]-(has_reference?prior[worst]:0))worst=i;
                         if(lap.back().t>=last)lap.pop_back();
                         lap.push_back({last,x,6,yaw});
-                        if(!v.best||last<v.best)promote();
-                        replay={signature,{split[0],split[1]},lap};
-                        clip_failed=!write_clip(false);
+                        // A personal best writes both the latest clip and a
+                        // ghost with identical samples. Format them once.
+                        const bool best=!v.best||last<v.best;
+                        const auto frames=best||!transient?encode_frames(lap):std::string{};
+                        if(best)promote(frames);
+                        replay.key=signature;
+                        replay.gates[0]=split[0];replay.gates[1]=split[1];
+                        replay.frames.swap(lap);
+                        clip_failed=false;
+                        if(!transient)clip=clip_file(false,frames);
                         std::snprintf(notice,sizeof(notice),"%s   %.2f s   %+.2f vs target    Class best %.2f s",
                             won?"NEW MEDAL":events[event],last,last-target(),v.best);
                     }
                     if(!changing_grip()){
                         result=event==3&&!invalid;notice_time=result?12.f:4.f;
-                        save();
+                        save(true,std::move(clip));
                     }
                 }
             }
@@ -591,5 +698,5 @@ namespace spartan::kestrel
             previous_z=z;previous_x=x;
         }
     };
-    inline Session session;
+    inline Session session{true};
 }

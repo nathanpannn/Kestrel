@@ -101,7 +101,8 @@ try{
     await wait(2000);
     const scale=await call('cvar_get',{name:'r.resolution_scale'});
     if(!scale.ok)throw Error('Missing internal resolution');
-    const wanted={quality:1,balanced:.83,performance:.67}[preset];
+    const balanced=['harbour','marina'].includes(courses[selected]) ? .75 : .83;
+    const wanted={quality:1,balanced,performance:.67}[preset];
     for(let i=0;i<3;i++){
       const now=await call('cvar_get',{name:'r.resolution_scale'});
       if(Math.abs(Number(now.value)-wanted)<.01)break;

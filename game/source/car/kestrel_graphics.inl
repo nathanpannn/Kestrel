@@ -9,6 +9,7 @@ namespace kestrel::graphics
     constexpr auto file="kestrel-graphics-v1.txt";
     static Profile previous;
     static double deadline=0;
+    static int mounted=-1;
 
     static void persist()
     {
@@ -25,7 +26,7 @@ namespace kestrel::graphics
             vars.SetValueFromString(name,value);
         };
         set("r.dynamic_resolution","0");
-        set("r.resolution_scale",std::to_string(scales[current.scale]*.01f).c_str());
+        set("r.resolution_scale",std::to_string(scales[current.scale_for(mounted)]*.01f).c_str());
         set("r.rt_half_res",current.halfRays?"1":"-1");
         set("r.ssao_half_res",current.halfAO?"1":"-1");
         set("r.ray_traced_reflections",current.reflections&&!raster?"1":"0");
@@ -62,7 +63,6 @@ namespace kestrel::graphics
     }
     void tick(int track)
     {
-        static int mounted=-1;
         if(!available){
             recovery=Engine::HasArgument("--safe-mode");
             raster=recovery||!RHI_Device::Caps().ray_tracing;

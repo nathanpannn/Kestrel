@@ -47,8 +47,14 @@ Violet. On Sakura GP and Old Quay, Tab starts the highlighted sector at
 P plays the last lap. Enter pins it. Space pauses, H toggles half speed,
 J and K seek to the gates, V changes camera and R restarts the replay.
 Backspace returns to driving. F2 opens the garage.
-F5 cycles Performance 67%, Balanced 83% and Quality 100%. Change display
-mode in Graphics and press Enter within 15 seconds to keep it.
+F5 cycles Performance (67%), Balanced (75% at Port Azure and Marina
+Lights, 83% elsewhere) and Quality (100%). New profiles default to 80 FPS.
+Existing frame caps are preserved. Change display mode in Graphics and
+press Enter within 15 seconds to keep it.
+
+For optional local frame timing, run Kestrel.exe --kestrel-frame-log.
+On normal exit the game writes up to 240,000 engine frame intervals to
+logs/kestrel-frames.csv. This measures game updates, not monitor refresh.
 
 DRIVING
 Q           Toggle between close and high chase. Z toggles camera motion.

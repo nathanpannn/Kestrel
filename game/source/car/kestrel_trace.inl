@@ -2,6 +2,33 @@
 // Feed the same pose per frame through the game's regular replay and camera.
 namespace kestrel::trace
 {
+    // Opt-in packaged diagnostics. Buffer on the game thread without per-frame
+    // allocations or file I/O. The timer includes frame pacing and any stalls.
+    static void live(Session& ui)
+    {
+        static const bool requested=GameManifest::IsPackaged() && Engine::HasArgument("--kestrel-frame-log");
+        if(!requested)return;
+        struct Frame {double time,delta;float elapsed;int track,laps;bool garage,replay,running;};
+        struct Log
+        {
+            std::vector<Frame> rows;
+            Log(){rows.reserve(240000);}
+            ~Log()
+            {
+                std::ofstream out("logs/kestrel-frames.csv");
+                out<<"time_ms,update_ms,lap_s,track,laps,garage,replay,running\n";
+                out<<std::fixed<<std::setprecision(4);
+                for(const auto& r:rows)
+                    out<<r.time<<','<<r.delta<<','<<r.elapsed<<','<<r.track<<','<<r.laps<<','
+                       <<r.garage<<','<<r.replay<<','<<r.running<<'\n';
+            }
+        };
+        static Log log;
+        if(log.rows.size()<240000)
+            log.rows.push_back({Timer::GetTimeMs(),Timer::GetDeltaTimeRealMs(),ui.elapsed,
+                ui.track,ui.laps,ui.open,ui.playback,ui.running});
+    }
+
     static bool enabled()
     {
         static const bool trace=Engine::IsHeadless() && !GameManifest::IsPackaged() && Engine::HasArgument("--kestrel-trace");

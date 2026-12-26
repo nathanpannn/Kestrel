@@ -66,13 +66,83 @@ static void check_upgrade(int count)
     }
     fs::current_path(root);
 }
+static void check_frames()
+{
+    std::vector<Sample> samples,decoded;
+    for(int i=0;i<18001;i++)
+        samples.push_back({i*.05f,i*1.23e-9f,-i*.283721f,std::sin(i*.12f)});
+    const auto data=Session::encode_frames(samples);
+    std::istringstream input(data);
+    assert(Session::read_frames(input,decoded,samples.back().t)&&decoded.size()==samples.size());
+    for(size_t i=0;i<samples.size();++i){
+        const auto& a=samples[i];const auto& b=decoded[i];
+        assert(a.t==b.t&&a.x==b.x&&a.z==b.z&&a.yaw==b.yaw);
+    }
+    for(const char* bad:{"2\n0 0 6 0\n1 0 6", "2\n0 0 6 0\n1 0 6 0\nextra", "2\n0 0 6 0\n1 nan 6 0\n"}){
+        std::istringstream corrupt(bad);
+        assert(!Session::read_frames(corrupt,decoded,1)&&decoded.size()==samples.size());
+    }
+}
+static void check_background(const Session& base)
+{
+    const auto root=fs::current_path();
+    fs::create_directory("background");
+    fs::current_path("background");
+    float first=0,last=0;
+    {
+        Session a(true);
+        a.routes=base.routes;
+        a.track=a.course=6;a.event=3;
+        drive(a);
+        first=a.active().best;
+        a.reset();
+        assert(first>0&&!a.ghost.empty());
+        assert(a.load_clip(false)&&a.replay.frames.back().t==first);
+        assert(a.write_clip(true));
+        a.playback=false;
+        // A blocked index must leave the previous generation readable.
+        fs::create_directory("kestrel-active-v3.txt.tmp");
+        drive(a,0,.09f);
+        a.finish_save();
+        assert(a.session_only&&a.active().best<first);
+        Session prior;prior.load();prior.track=prior.course;prior.reset();
+        assert(prior.active().best==first&&!prior.ghost.empty());
+        fs::remove("kestrel-active-v3.txt.tmp");
+        a.save();
+        assert(!a.session_only);
+        drive(a,0,.08f);
+        last=a.active().best;
+        // Simulate quitting immediately after a finish.
+    }
+    Session b;b.load();b.track=b.course;b.reset();
+    assert(b.active().laps==3&&b.active().best==last&&!b.ghost.empty());
+    assert(b.load_clip(true)&&b.replay.frames.back().t==first);
+    assert(b.load_clip(false)&&b.replay.frames.back().t==last);
+    // A failed replay write should not lose the score. An immediate
+    // garage save must follow the background job and retain both edits.
+    Session c(true);c.load();c.track=c.course;c.routes=base.routes;
+    fs::create_directory(Session::clip_path(c.track,c.mounted,false)+".tmp");
+    drive(c,0,.1f);
+    c.active().paint=3;
+    c.save();
+    assert(c.clip_failed&&!c.session_only);
+    Session garage;garage.load();
+    assert(garage.selected().laps==4&&garage.selected().paint==3);
+    fs::current_path(root);
+}
 int main(int argc,char** argv){
     if(argc!=2||!fs::is_empty(fs::current_path()))return 2;
     for(int id=0;id<=graphics::Custom;id++){
         graphics::Profile config;
         assert(graphics::scales[config.scale]==83);
+        assert(graphics::caps[config.cap]==80);
+        assert(config.scale_for(2)==1 && config.scale_for(5)==1 && config.scale_for(6)==2);
+        std::stringstream defaults;
+        config.write(defaults);
+        assert(config.read(defaults) && graphics::caps[config.cap]==80);
         if(id==graphics::Custom){config.preset=id;config.scale=1;config.grass=0;config.reflections=false;}
         else config.select(id);
+        if(id!=graphics::Balanced)assert(config.scale_for(5)==config.scale);
         config.cap=5;config.fullscreen=true;
         std::stringstream file;
         config.write(file);
@@ -93,6 +163,8 @@ int main(int argc,char** argv){
         if(s.routes[i].points.size()<8){std::cerr<<"Missing or invalid route: "<<courses[i].asset<<'\n';return 2;}
     }
     fs::current_path(temp);
+    check_frames();
+    check_background(s);
     check_upgrade(7);
     check_upgrade(course_count);
     std::ofstream("kestrel-progress-v1.txt")<<"damaged\n0 0 1 0 1 1 1 0 1 0 0 45 49 2 1\n";
