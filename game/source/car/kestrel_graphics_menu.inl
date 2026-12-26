@@ -48,16 +48,16 @@ if(!garage.settings)
         };
         bool changed=true,custom=false;
         const bool rt=!gfx::raster;
-        const char* bases[]={"1080p cap","Native","900p cap","720p cap"};
+        const char* bases[]={"1080p cap","Native","900p cap","720p cap","1440p cap"};
         const char* levels[]={"Low","Balanced","High"};
         const char* capNames[]={"60","90","120","144","240","Uncapped","80"};
         const char* distances[]={"90 m","180 m","300 m","Unlimited"};
-        const char* percentages[]={"67%","75%","83%","100%"};
+        const char* percentages[]={"67%","75%","83%","100%","50%"};
         if(button(0,"Preset",gfx::names[p.preset]))p.select(p.preset==gfx::Custom?gfx::Performance:(p.preset+1)%3);
         else if(button(1,"Display",p.fullscreen?"Fullscreen":"Windowed",!gfx::recovery&&!Engine::IsHeadless()))p.fullscreen=!p.fullscreen;
         else if(button(2,"Frame cap",capNames[p.cap]))p.cap=gfx::next_cap[p.cap];
         else if(button(3,"Render scale",p.preset==gfx::Balanced?"75-83%":percentages[p.scale])){
-            p.scale=(p.scale_for(garage.track)+1)%4;custom=true;
+            p.scale=(p.scale_for(garage.track)+1)%5;custom=true;
         }
         else if(button(4,"Reconstruction",gfx::reconstruction[gfx::appliedAA])){
             p.upscaler=(p.upscaler+1)%6;
@@ -75,7 +75,7 @@ if(!garage.settings)
         else if(button(14,"Restore defaults","Reset")){p=gfx::Profile{};if(gfx::recovery){p.select(gfx::Performance);p.upscaler=2;}}
         else if(button(15,"Surface textures",p.mapping?"Detailed":"Simple")){p.mapping=!p.mapping;custom=true;}
         else if(button(16,"Rain on lens",p.reducedLens?"Reduced":"Full"))p.reducedLens=!p.reducedLens;
-        else if(button(17,"Render base",bases[gfx::recovery?3:p.base],!gfx::recovery))p.base=(p.base+1)%4;
+        else if(button(17,"Render base",bases[gfx::recovery?3:p.base],!gfx::recovery))p.base=(p.base+1)%5;
         else changed=false;
         if(changed){
             // Taking control of one option must not change a floodlit
@@ -91,9 +91,9 @@ if(!garage.settings)
             gfx::output_width,gfx::output_height,gfx::base_width,gfx::base_height,
             gfx::internal_width,gfx::internal_height,gfx::effective_scale);
         label(x+32,y0+510,16,milk,text);
-        snprintf(text,sizeof(text),"%s%s    /    %s    /    Requested %d%%",
+        snprintf(text,sizeof(text),"%s%s    /    %s    /    Requested %d%%%s",
             gfx::reconstruction[gfx::appliedAA],p.upscaler==gfx::appliedAA?"":" (fallback)",
-            gfx::active_reflections?"RT reflections":"Environment reflections",gfx::scales[p.scale_for(garage.track)]);
+            gfx::active_reflections?"RT reflections":"Environment reflections",gfx::scales[p.scale_for(garage.track)],gfx::base_width<gfx::output_width?" + output scale":"");
         label(x+32,y0+536,16,dim,text);
         label(x+32,y0+584,16,dim,"Arrows   Select      Enter   Change");
         const bool back=hover(x+528,y0+566,248,53);

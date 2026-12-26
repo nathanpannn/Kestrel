@@ -69,7 +69,7 @@ namespace spartan::kestrel
     // Revision one retains the v1.4 route IDs and rule bits. A centreline
     // change must bump the matching revision before importing old records.
     constexpr int revision=1;
-    inline constexpr char replay_version[]="1.8.0";
+    inline constexpr char replay_version[]="1.9.0";
     constexpr int signature_id(int track,int car,int event,int rules)
     {
         return (((100*revision+track)*model_count+car)*4+event)*65536+rules;
@@ -88,13 +88,17 @@ namespace spartan::kestrel
                 bank>=-2&&bank<4&&record>=0&&record<1000000000&&used>=0;
         }
     };
-    struct Setup
+    struct Driver
     {
-        bool arcade=true,manual=false,abs_on=true,tc=true,stability=true,telemetry=false,ghost=true;
+        bool arcade=false,manual=false,abs_on=true,tc=true,stability=true,telemetry=false,ghost=true;
+        bool faster=false;
+    };
+    struct Setup : Driver
+    {
         int paint=0,rims=0;
         float best=0,last=0,legacy=0,cup=0,overall=0;
         int classification=0,practice=0,laps=0;
-        bool medal=false,precision=false,pace=false,faster=false;
+        bool medal=false,precision=false,pace=false;
         std::map<int,Reference> records;
         // Four replaceable payloads per pairing. Timings outlive eviction.
         std::array<std::string,4> pending{};
@@ -110,6 +114,8 @@ namespace spartan::kestrel
     {
         explicit Session(bool defer_lap_saves=false):background_laps(defer_lap_saves){}
         bool initialized=false,open=false,launch=false,settings=false,apply=true;
+        bool warming=false,road_ready=false;
+        int clear_frames=0;
         // Experimental Port Azure three-lap run. Never select or commit a
         // normal class from this mode, even when a lap starts in clear weather.
         bool forecast=false,weather_failed=false,clean_run=true;
@@ -129,16 +135,51 @@ namespace spartan::kestrel
         Setup setups[course_count][model_count]{};
         Setup& selected(){return setups[course][model];}
         Setup& active(){return setups[track][mounted];}
-        float target() const
+        // The original benchmark and the Swift allowance stay whole seconds.
+        static constexpr int benchmark(int i,int j)
         {
-            constexpr float goal[]={70,82,84,125,155,170,110,130,145};
-            static_assert(sizeof(goal)/sizeof(float)==course_count);
-            return std::ceil(goal[course]*(model==3?1.08f:1.f));
+            constexpr int goal[]={70,82,84,125,155,170,110,130,145};
+            static_assert(sizeof(goal)/sizeof(int)==course_count);
+            return j==3?(goal[i]*108+99)/100:goal[i];
+        }
+        static constexpr int cup_ms(int i,int j){return 800*benchmark(i,j);}
+        static int millis(float t){return int(std::lround(std::clamp(t,0.f,1000000.f)*1000.0));}
+        static bool earns(int i,int j,float t){return t>0&&millis(t)<=cup_ms(i,j);}
+        float target()const{return event==3?cup_ms(course,model)*.001f:float(benchmark(course,model));}
+        int cup_rules(int j) const
+        {
+            const auto& v=setups[course][j];
+            for(const auto& [key,r]:v.records)
+                if(key>=signature_id(course,j,3,0)&&key<=signature_id(course,j,3,65535)&&millis(r.best)==millis(v.cup))
+                    return key%65536;
+            return -1;
+        }
+        // The selected row mirrors the driver and the active car's appearance.
+        // Leave the old unselected rows untouched until that car is first used.
+        int camera=0;
+        bool prefer_crash=false,load_failed=false;
+        int styles[model_count][2]={{-1,0},{-1,0},{-1,0},{-1,0}};
+        void remember()
+        {
+            const auto& v=selected();
+            styles[model][0]=v.paint;styles[model][1]=v.rims;
+            if(course==0||event!=0)prefer_crash=event==2;
+        }
+        void switch_to(int i,int j)
+        {
+            if(course==i&&model==j)return;
+            remember();
+            const Driver prefs=selected();
+            course=i;model=j;
+            if(prefer_crash)event=course==0?2:0;
+            auto& v=selected();
+            static_cast<Driver&>(v)=prefs;
+            if(styles[model][0]>=0){v.paint=styles[model][0];v.rims=styles[model][1];}
         }
         int medals() const
         {
             int total=0;
-            for(auto& row:setups)total+=row[model].medal?1:0;
+            for(int i=0;i<course_count;i++)total+=earns(i,model,setups[i][model].cup);
             return total;
         }
         bool transient=false,session_only=false,reviewing=false,contrast=false;
@@ -193,7 +234,7 @@ namespace spartan::kestrel
             float dz,gain,lo,hi,keys;
             bool steady,high_contrast;
             if(!(in>>version>>serial>>a>>b>>c>>steady>>high_contrast>>dz>>gain>>lo>>hi>>keys)||
-               version!=(old?2:3)||serial!=n||a<0||a>=course_count||b<0||b>=model_count||c<0||c>3||
+               (old?version!=2:version!=3&&version!=4)||serial!=n||a<0||a>=course_count||b<0||b>=model_count||c<0||c>3||
                !(dz>=0&&dz<=.4f&&gain>=.5f&&gain<=2&&lo>=0&&lo<=.4f&&hi>=.5f&&hi<=1&&keys>=.4f&&keys<=2))return false;
             for(int i=0;i<course_count;i++){
                 // Only v2 may end at the v1.4 boundary. Require an explicit
@@ -228,11 +269,24 @@ namespace spartan::kestrel
                     if(it!=v.records.end())v.best=it->second.best;
                 }
             }
+            int appearance[model_count][2]{},view=0;
+            bool crash=c==2;
+            for(auto& pair:appearance)pair[0]=-1;
+            if(version==4){
+                if(!(in>>view>>crash)||view<0||view>3)return false;
+                for(auto& pair:appearance)
+                    if(!(in>>pair[0]>>pair[1])||pair[0]<-1||pair[0]>5||pair[1]<0||pair[1]>2)return false;
+            }
             std::string end;
             if(!(in>>end)||end!="END"||in>>end)return false;
             for(int i=0;i<course_count;i++)for(int j=0;j<model_count;j++)setups[i][j]=std::move(loaded[i][j]);
             course=a;model=b;event=c;stable=steady;contrast=high_contrast;
             dead=dz;sensitivity=gain;trigger=lo;full=hi;keyboard=keys;
+            camera=view;prefer_crash=crash;
+            for(int j=0;j<model_count;j++){
+                styles[j][0]=appearance[j][0];styles[j][1]=appearance[j][1];
+            }
+            remember();load_failed=session_only=false;
             generation=n;
             return true;
         }
@@ -242,7 +296,9 @@ namespace spartan::kestrel
             for(bool old:{false,true}){
                 int n=0;
                 std::ifstream index(old?"kestrel-active.txt":"kestrel-active-v3.txt");
+                if(!index.is_open())continue;
                 if(index>>n&&n>0&&n<1000000000&&(restore(n,old)||restore(n-1,old)))return;
+                load_failed=session_only=true;
             }
             std::ifstream in("kestrel-progress-v1.txt");
             std::string line;
@@ -296,12 +352,13 @@ namespace spartan::kestrel
         }
         void save(bool lap_finish=false,SaveJob::File clip={})
         {
-            if(transient)return;
+            if(transient||load_failed)return;
             finish_save();
+            remember();
             SaveJob job;
             job.clip=std::move(clip);
             std::ostringstream out;
-            out<<std::setprecision(9)<<"3 "<<generation+1<<' '<<course<<' '<<model<<' '<<event<<' '<<stable<<' '<<contrast
+            out<<std::setprecision(9)<<"4 "<<generation+1<<' '<<course<<' '<<model<<' '<<event<<' '<<stable<<' '<<contrast
                <<' '<<dead<<' '<<sensitivity<<' '<<trigger<<' '<<full<<' '<<keyboard<<'\n';
             for(int i=0;i<course_count;i++)for(int j=0;j<model_count;j++){
                 const auto& v=setups[i][j];
@@ -314,6 +371,8 @@ namespace spartan::kestrel
                     out<<key<<' '<<r.best<<' '<<r.split[0]<<' '<<r.split[1]<<' '<<r.record<<' '<<r.bank<<' '<<r.used<<'\n';
                 }
             }
+            out<<camera<<' '<<prefer_crash<<' ';
+            for(const auto& pair:styles)out<<pair[0]<<' '<<pair[1]<<' ';
             out<<"END\n";
             // Publish the index last. Failed writes retain the pending
             // ghost for in-memory use and retry on the next explicit save.
@@ -349,7 +408,8 @@ namespace spartan::kestrel
         float pace_target() const
         {
             const auto& cfg=setups[course][model];
-            return target()*(cfg.arcade?.84f:.89f)*(model==3?1.02f:model?.98f:1.f);
+            const long long weight=(cfg.arcade?84:89)*(model==3?102:model?98:100);
+            return float((cup_ms(course,model)*weight+5000)/10000)/1000.f;
         }
         bool unlocked() const
         {
@@ -491,7 +551,7 @@ namespace spartan::kestrel
             float duration;
             Clip loaded;
             std::string build;
-            if(!(in>>build>>rev>>i>>j>>loaded.key>>loaded.gates[0]>>loaded.gates[1]>>duration)||(build!=replay_version&&build!="1.7.0"&&build!="1.6.0")||rev!=revision||
+            if(!(in>>build>>rev>>i>>j>>loaded.key>>loaded.gates[0]>>loaded.gates[1]>>duration)||(build!=replay_version&&build!="1.8.0"&&build!="1.7.0"&&build!="1.6.0")||rev!=revision||
                i!=course||j!=model||!matches(loaded.key,i,j)||!(0<loaded.gates[0]&&loaded.gates[0]<loaded.gates[1]&&loaded.gates[1]<duration)||
                !read_frames(in,loaded.frames,duration)){
                 discard_confirm=false;
@@ -573,10 +633,8 @@ namespace spartan::kestrel
             float worst=-1;
             for(int i=0;i<course_count;i++){
                 auto& v=setups[i][model];
-                if(!v.medal)return i;
-                const int before=course;course=i;
-                const float ratio=v.cup?v.cup/target():1;
-                course=before;
+                if(!earns(i,model,v.cup))return i;
+                const float ratio=float(millis(v.cup))/cup_ms(i,model);
                 if(ratio>worst){pick=i;worst=ratio;}
             }
             return pick;
@@ -647,12 +705,14 @@ namespace spartan::kestrel
                         ++v.practice;
                         std::snprintf(notice,sizeof(notice),"PRACTICE    %s",invalid);
                     }else{
-                        ++laps;last=elapsed-carry;v.last=last;++v.laps;
-                        const bool won=event==3&&last<=target()&&!v.medal;
+                        ++laps;last=elapsed-carry;
+                        if(event==3)last=millis(last)/1000.f;
+                        v.last=last;++v.laps;
+                        const bool won=event==3&&earns(track,mounted,last)&&!earns(track,mounted,v.cup);
                         exits=exits&&impacts==start_impacts;
                         if(event==3){
-                            if(last<=target())v.medal=true;
-                            if(!v.cup||last<v.cup)v.cup=last;
+                            if(earns(track,mounted,last))v.medal=true;
+                            if(!v.cup||millis(last)<millis(v.cup))v.cup=last;
                             v.precision|=exits;
                             v.pace|=last<=pace_target();
                         }
@@ -670,7 +730,7 @@ namespace spartan::kestrel
                         lap.push_back({last,x,6,yaw});
                         // A personal best writes both the latest clip and a
                         // ghost with identical samples. Format them once.
-                        const bool best=!v.best||last<v.best;
+                        const bool best=!v.best||(event==3?millis(last)<millis(v.best):last<v.best);
                         const auto frames=best||!transient?encode_frames(lap):std::string{};
                         if(best)promote(frames);
                         replay.key=signature;
@@ -678,8 +738,8 @@ namespace spartan::kestrel
                         replay.frames.swap(lap);
                         clip_failed=false;
                         if(!transient)clip=clip_file(false,frames);
-                        std::snprintf(notice,sizeof(notice),"%s   %.2f s   %+.2f vs target    Class best %.2f s",
-                            won?"NEW MEDAL":events[event],last,last-target(),v.best);
+                        std::snprintf(notice,sizeof(notice),"%s   %.3f s   %+.3f vs target    Class best %.3f s",
+                            won?"NEW MEDAL":events[event],last,event==3?(millis(last)-cup_ms(track,mounted))*.001f:last-target(),v.best);
                     }
                     if(!changing_grip()){
                         result=event==3&&!invalid;notice_time=result?12.f:4.f;

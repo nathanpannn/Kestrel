@@ -297,7 +297,8 @@ static void landscape()
         {
             auto* land=node(anchor,"Ridgeline",Vector3::Zero);
             const std::string path=std::string("resources/kestrel/meshes/")+kestrel::courses[kestrel::session.track].asset+".ksm";
-            if(!mount(land,path.c_str(),false))
+            kestrel::session.road_ready=mount(land,path.c_str(),false);
+            if(!kestrel::session.road_ready)
                 SP_LOG_WARNING("Missing Kestrel scenery. Regenerate with node proving_ground/build_world.mjs");
             for(int j=0;j<5;++j)
                 if(auto* driver=World::GetEntityById(770110+j))

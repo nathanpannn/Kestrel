@@ -11,7 +11,7 @@ const trace=process.argv.includes('--trace');
 const full=process.argv.includes('--full-lap');
 // Keep engine arguments explicit. These probes only run in the developer
 // checkout and do not change a saved profile or a packaged player's replay.
-const experiments=['--kestrel-60','--kestrel-water-low','--kestrel-terrain-low','--kestrel-simple','--kestrel-full-grass',
+const experiments=['--kestrel-base1440','--kestrel-half-input','--kestrel-60','--kestrel-water-low','--kestrel-terrain-low','--kestrel-simple','--kestrel-full-grass',
   '--kestrel-fresh-grid','--kestrel-stock-workers','--kestrel-full-rain','--kestrel-half-rain',
   '--kestrel-no-spray','--kestrel-no-bloom','--kestrel-no-lens','--kestrel-no-reflections',
   '--kestrel-rain','--kestrel-approach','--kestrel-fast','--kestrel-slow'];
@@ -191,15 +191,15 @@ try{
     const scale=await call('cvar_get',{name:'r.resolution_scale'});
     if(!scale.ok)throw Error('Missing internal resolution');
     const balanced=['harbour','marina'].includes(courses[selected]) ? .75 : .83;
-    const wanted={quality:1,balanced,performance:.67}[preset];
+    const wanted=flags.includes('--kestrel-half-input')?.50:{quality:1,balanced,performance:.67}[preset];
     for(let i=0;i<3;i++){
       const now=await call('cvar_get',{name:'r.resolution_scale'});
-      if(Math.abs(Number(now.value)-wanted)<.01)break;
+      if(flags.includes('--kestrel-half-input')||Math.abs(Number(now.value)-wanted)<.01)break;
       await press(['F5'],.15,1800);
     }
     const actual=await call('cvar_get',{name:'r.resolution_scale'});
     if(!actual.ok || !Number.isFinite(Number(actual.value)) ||
-       Math.abs(Number(actual.value)-wanted)>.01)throw Error('Unexpected resolution scale');
+       (!flags.includes('--kestrel-half-input')&&Math.abs(Number(actual.value)-wanted)>.01))throw Error('Unexpected resolution scale');
   };
   if(process.argv.includes('--sweep')){
     for(const id of ['marina','sakura']){

@@ -29,9 +29,24 @@ export function roadBanks(ctx){
      if(!row)continue;
      if(!rows[i-1]||!rows[i+1])for(const p of row)p[1]=-.061;
      if(!rows[i-1])continue;
-     for(const [k,g] of [stone,wet,dry||rock?stone:grass,grass].entries()){
+     // Scour appears where a high bank drains into a low channel. Leave the rail
+     // and the road untouched. Reuse the verge material at exposed breaks.
+     const exposure=sin(row[3][0]*.23+row[3][2]*.085)+.48*cos(i*.83);
+     const runoff=row[3][1]>.4&&exposure>.55;
+     const bare=dry||rock||coast&&exposure<-.18;
+     const skirt=coast&&exposure<-.81?stone:grass;
+     for(const [k,g] of [stone,wet,runoff?wet:bare?stone:grass,skirt].entries()){
        face(g,rows[i-1][k],row[k],row[k+1],rows[i-1][k+1],Y);
      }
+   }
+   // A few rough clasts along the drainage lip, anchored to the same bank.
+   for(let i=22;i<rows.length-17;i+=7){
+     const row=rows[i];if(!row||row[1][1]<0)continue;
+     const tone=sin(i*.721+side);
+     if(tone<-.35)continue;
+     const p=lerp(row[1],row[2],.52+.18*tone);
+     scree(stone,p,.14+.06*tone,.065+.049*tone,side*i);
+     if(coast&&tone>.3)scree(stone,row[3],.24+.16*tone,.18+.12*tone,i*.13);
    }
  }
  finish();

@@ -200,7 +200,7 @@ function yacht(ctx,x,z,length,bearing){
  const f=length/25;
  const p=(u,y,t)=>[x+f*(u*X[0]+t*Z[0]),f*y,z+f*(u*X[2]+t*Z[2])];
  // Sample the hull along its keel so tilted yachts shelter the right side.
- for(const t of [-8,-2,4,9]){
+ for(const t of [-9,-6,-3,0,3,6,9]){
    const [u,,v]=p(0,0,t);
    shelter(ctx,u,v,(t===9?2:3.4)*f,3.8*f);
  }

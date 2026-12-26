@@ -148,7 +148,7 @@ int main(int argc,char** argv){
         assert(restored.base==2&&restored.reducedLens);
         restored.select(graphics::Quality);
         assert(restored.reducedLens&&restored.base==2);
-        std::istringstream bad_base("3 3 1 4 1 2 1 0 0 1 1 0 2 0 1 4 1");
+        std::istringstream bad_base("3 3 1 4 1 2 1 0 0 1 1 0 2 0 1 5 1");
         assert(!restored.read(bad_base)&&restored.base==2);
         std::istringstream out_of_range("2 3 1 4 1 2 1 0 0 1 1 0 3 0 1");
         assert(!restored.read(out_of_range)&&restored.water==2);
@@ -174,6 +174,35 @@ int main(int argc,char** argv){
         assert(echo.str()==file.str());
         std::istringstream bad("1 0 42 4 1 2 0 0 0 1 1 0");
         assert(!recovered.read(bad)&&recovered.scale==config.scale);
+    }
+    {
+        constexpr int expected[][2]={{56000,60800},{65600,71200},{67200,72800},{100000,108000},
+            {124000,134400},{136000,147200},{88000,95200},{104000,112800},{116000,125600}};
+        for(int i=0;i<course_count;i++)for(int j=0;j<model_count;j++){
+            int goal=expected[i][j==3];
+            assert(Session::cup_ms(i,j)==goal&&Session::benchmark(i,j)*800==goal);
+            for(int ms:{-1,0,1})assert(Session::earns(i,j,(goal+ms)/1000.f)==(ms<=0));
+        }
+        assert(graphics::scales[4]==50);
+        Session prefs;
+        assert(!prefs.selected().arcade);
+        prefs.event=3;prefs.selected().manual=true;prefs.selected().paint=1;prefs.selected().rims=2;
+        prefs.selected().medal=true;prefs.selected().cup=61.6f;
+        assert(prefs.medals()==0&&prefs.next_cup()==0);
+        prefs.switch_to(5,0);
+        assert(prefs.selected().paint==1&&prefs.selected().manual&&!prefs.selected().cup);
+        prefs.switch_to(5,2);prefs.selected().paint=3;
+        prefs.switch_to(6,0);
+        assert(prefs.selected().paint==1&&prefs.selected().rims==2&&prefs.selected().manual);
+        prefs.switch_to(3,2);assert(prefs.selected().paint==3);
+        fs::create_directory("profile-roundtrip");
+        fs::current_path("profile-roundtrip");
+        prefs.save();Session restored;restored.load();
+        restored.switch_to(0,0);
+        assert(restored.selected().manual&&restored.selected().paint==1&&restored.selected().rims==2);
+        assert(restored.selected().cup==61.6f&&restored.selected().medal&&!restored.medals());
+        fs::current_path("..");
+        std::cout<<"108 native Cup thresholds and garage migration passed."<<std::endl;
     }
     const auto temp=fs::current_path();
     Session s;
@@ -205,7 +234,7 @@ int main(int argc,char** argv){
     for(int i=0;i<course_count;i++)for(int j=0;j<model_count;j++){
         s.track=s.course=i;s.model=s.mounted=j;
         const int before=s.active().laps;
-        drive(s);
+        drive(s,0,.095f);
         auto& v=s.active();
         std::cout<<courses[i].asset<<" "<<j<<" "<<s.notice<<std::endl;
         assert(v.laps==before+1&&v.best>0&&v.medal&&!s.session_only);
@@ -278,7 +307,7 @@ int main(int argc,char** argv){
     // The alternate pace rival advances only its sampling clock.
     Session pace;
     pace.routes=s.routes;pace.transient=true;pace.event=3;
-    drive(pace);
+    drive(pace,0,.08f);
     assert(pace.active().precision&&pace.active().pace&&pace.unlocked());
     Sample best,rival;
     pace.elapsed=5.f;

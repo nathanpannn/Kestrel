@@ -1,8 +1,8 @@
-import {calibrate} from './pad.js?v=1.8.0';
-import {clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.8.0';
-import {enableAudio,feedback} from './feedback.js?v=1.8.0';
-import {editControls,closeControls,restoreControls} from './controls.js?v=1.8.0';
-import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.8.0';
+import {calibrate} from './pad.js?v=1.9.0';
+import {cupRow,benchmark,millis,clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.9.0';
+import {enableAudio,feedback} from './feedback.js?v=1.9.0';
+import {editControls,closeControls,restoreControls} from './controls.js?v=1.9.0';
+import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.9.0';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -97,21 +97,22 @@ async function load(){
  }
  try{
    if(!await render.select(track,car.id))return;
-   try{prefs=validated(JSON.parse(saved(prefKey())))}catch{prefs={...defaults}}
+   restoreDriver();
    savePrefs();$('tune').disabled=false;
    state=reset();render.draw(state,0,true,0);
-   stopLoading();ready=true;$('go').textContent='DRIVE';$('go').disabled=false;
+   stopLoading();ready=true;commitDriver();$('go').textContent='DRIVE';$('go').disabled=false;
  }catch(e){fail(e)}
 }
 function choose(m,t){
  if(mode!=='garage'||!ready)return;
+ savePrefs();
  model=(m+cars.length)%cars.length;
  course=(t+tracks.length)%tracks.length;
  load();
 }
 $('prev').onclick=()=>choose(model-1,course);
 $('next').onclick=()=>choose(model+1,course);
-const defaults={simulation:false,mode:'drive',manual:false,abs:true,tc:true,stability:true,telemetry:false,ghost:true,paceGhost:false,paint:0,rim:0};
+const defaults={simulation:true,mode:'drive',manual:false,abs:true,tc:true,stability:true,telemetry:false,ghost:true,paceGhost:false,paint:0,rim:0};
 const events={drive:'Free drive',timed:'Time trial',crash:'Crash test',cup:'Cup'};
 const graphics=['Auto','High','Performance','Battery Saver'];
 const finishes=['Factory','Graphite','Bronze'];
@@ -119,7 +120,60 @@ let prefs={...defaults},audioOn=false,run=null,playback=null,playTime=0,layoutAc
 let nextFrame=0,impact=null;
 let drill=null,finishCard=null,selected=0,watching=null,halfSpeed=false,held=false;
 const violet=()=>tracks.some(t=>mastery(t,cars[model],prefs).unlocked);
-const prefKey=()=>['kestrel-setup',tracks[course].id,cars[model].id].join('-');
+// Profiles alternate between two slots. The v1.8 per-course keys remain intact.
+let driver,blocked=false,loaded=false;
+function restoreDriver(){
+ if(!driver){
+   const profiles=[];
+   for(const slot of [0,1]){
+     const value=saved('kestrel-driver-'+slot);
+     if(value==null)continue;
+     try{
+       const d=JSON.parse(value);
+       if(Number.isSafeInteger(d?.serial)&&d.serial>0&&d.prefs&&typeof d.prefs.simulation==='boolean'&&
+          Object.hasOwn(events,d.prefs.mode)&&Array.isArray(d.styles)&&d.styles.length===cars.length&&
+          Number.isInteger(d.model)&&Number.isInteger(d.course)&&cars[d.model]&&tracks[d.course]&&
+          d.styles.every(s=>Number.isInteger(s?.paint)&&s.paint>=0&&s.paint<6&&
+            Number.isInteger(s.rim)&&s.rim>=0&&s.rim<3))profiles.push(d);
+     }catch{}
+     blocked=true;
+   }
+   driver=profiles.sort((a,b)=>b.serial-a.serial)[0];
+   if(driver){blocked=false;model=driver.model;course=driver.course}
+   else{
+     const legacy=(t,c)=>{
+       const raw=saved('kestrel-setup-'+t.id+'-'+c.id);
+       try{return JSON.parse(raw)}catch{return null}
+     };
+     const last=legacy(tracks[course],cars[model]);
+     // Never rank ambiguous appearance values by arbitrary circuit order.
+     const styles=cars.map((c,i)=>{
+       const options=tracks.map(t=>legacy(t,c)).filter(Boolean);
+       const value=i===model?last:options.every(s=>s.paint===options[0].paint&&s.rim===options[0].rim)?options[0]:null;
+       return {paint:Number.isInteger(value?.paint)&&value.paint>=0&&value.paint<6?value.paint:0,
+               rim:Number.isInteger(value?.rim)&&value.rim>=0&&value.rim<3?value.rim:0};
+     });
+     driver={serial:0,prefs:validated(last),styles};
+     blocked||=sessionOnly();
+   }
+ }
+ prefs=validated({...driver.prefs,...driver.styles[model]});
+ loaded=true;
+}
+function commitDriver(){
+ if(!loaded||!ready||playback)return;
+ const {paint,rim,...common}=prefs;
+ if(course!==0&&driver.prefs.mode==='crash'&&common.mode==='drive')common.mode='crash';
+ const prior=JSON.stringify(driver);
+ driver.styles[model]={paint,rim};
+ Object.assign(driver,{model,course,prefs:common});
+ if(!blocked&&(prior!==JSON.stringify(driver)||!driver.serial||sessionOnly())){
+   const serial=++driver.serial;
+   persist('kestrel-driver-'+(serial%2),JSON.stringify(driver));
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)commitDriver()});
+addEventListener('pagehide',commitDriver);
 const profile={dead:.08,sensitivity:1,triggerMin:.03,triggerMax:1,keyRate:1};
 for(const k of Object.keys(profile)){
  const slider=$(k),name='kestrel-input-'+k;
@@ -223,10 +277,10 @@ function orbitControl(surface){
  };
 }
 orbitControl($('orbit'));orbitControl($('scene'));
-let driverCam=0;
+let driverCam=[0,1,2,3].includes(+saved('kestrel-camera'))?+saved('kestrel-camera'):0;
 function setCamera(index){
  camera=index;
- if(!playback)driverCam=index;
+ if(!playback){driverCam=index;persist('kestrel-camera',String(index))}
  const name=['Close chase','High chase','Bonnet','Cinematic'][index];
  $('view').textContent=index===3?'CINE':'CAM '+(index+1);
  $('view').title=name+' · Change camera (V)';
@@ -239,10 +293,39 @@ function validated(src){
  return p;
 }
 function savePrefs(){
- persist(prefKey(),JSON.stringify(prefs));
+ commitDriver();
  render.customize(prefs.paint,prefs.rim);
  $('feel').textContent=prefs.simulation?'Simulation':'Arcade';
- $('event').textContent=events[prefs.mode]+(prefs.mode==='cup'?' · '+target(tracks[course],cars[model])+'s':'');
+ const t=tracks[course],c=cars[model];
+ $('event').textContent=events[prefs.mode]+(prefs.mode==='cup'?' · '+stamp(target(t,c))+' · '+medals(tracks,c).filter(Boolean).length+'/9':'');
+ showBoard('garageCup',prefs.mode==='cup');
+}
+function official(ms){
+ return Math.floor(ms/60000)+':'+pad(Math.floor(ms/1000)%60)+'.'+pad(ms%1000,3);
+}
+function showBoard(id,show){
+ const board=$(id);board.hidden=!show;
+ if(!show)return;
+ board.replaceChildren();
+ const t=tracks[course];
+ const add=(cells,cls='')=>{
+   const row=document.createElement('div');row.className=cls;
+   for(const text of cells){const cell=document.createElement('span');cell.textContent=text;row.append(cell)}
+   board.append(row);
+ };
+ add(['CUP','BEST','TARGET','GAP','MEDAL'],'head');
+ let info='Selected car · No Cup lap yet';
+ for(const [i,c] of cars.entries()){
+   const r=cupRow(t,c);
+   add([c.name,r.best?official(r.best):'—',official(r.goal),r.best?(r.gap>0?'+':'')+(r.gap/1000).toFixed(3):'—',
+     r.won?'Won':r.previous?'Prior':r.best?'Open':'No lap'],i===model?'picked':'');
+   if(i===model&&r.best){
+     const [mode,manual,abs,tc,esc]=r.setup.split('/');
+     info='Best · '+(mode==='sim'?'Simulation':'Arcade')+' · '+(+manual?'Manual':'Auto')+
+       ' · '+['ABS','TC','ESC'].filter((_,i)=>+[abs,tc,esc][i]).join(' / ').replace(/^$/,'No assists');
+   }
+ }
+ const note=document.createElement('small');note.textContent=info;board.append(note);
 }
 function applyQuality(q){
  quality=q;render.setQuality(q);nextFrame=0;
@@ -292,14 +375,14 @@ function sheet(){
  }
  for(const b of $('swatches').children)b.setAttribute('aria-pressed',String(+b.dataset.paint===prefs.paint));
  $('setupNote').textContent=(prefs.simulation?'You control entry speed. ':'Arcade helps slow the car before corners. ')+
-  (prefs.mode==='cup'?'Beat '+stamp(target(t,c))+' here to earn a Cup win. For Precision, centre the car at both marked exits and avoid the barriers. Pace target '+stamp(paceTarget(t,c,prefs))+'. ':prefs.mode==='crash'?'Aim for the barrier on Alpine Ring. ':prefs.mode==='timed'?'Beat the lap target of '+stamp(target(t,c))+'. ':'Steer at speed and tap Drift or Space to slide. ')+
+  (prefs.mode==='cup'?'Match or beat '+stamp(target(t,c))+' here to earn a Cup win. For Precision, centre the car at both marked exits and avoid the barriers. Pace target '+official(millis(paceTarget(t,c,prefs)))+'. ':prefs.mode==='crash'?'Aim for the barrier on Alpine Ring. ':prefs.mode==='timed'?'Improve your personal best. Benchmark '+stamp(benchmark(t,c))+'. ':'Steer at speed and tap Drift or Space to slide. ')+
   (prefs.manual?'Shift with + / − or Page Up / Down.':'Countersteer to recover.');
  label('standing','Cup  '+wins.filter(Boolean).length+' / '+tracks.length+'   ·   '+event+' best  '+
    (stats.best?stamp(stats.best):'—')+'   ·   Overall  '+(all.best?stamp(all.best):'—'));
  label('mastery','Precision '+(m.precision?'✓':'○')+'  ·  Both exits within 3 m of centre, no wall contact.   Pace '+
-   (m.pace?'✓':'○')+'  ·  '+(prefs.simulation?'Simulation ':'Arcade ')+stamp(paceTarget(t,c,prefs))+'.');
+   (m.pace?'✓':'○')+'  ·  '+(prefs.simulation?'Simulation ':'Arcade ')+official(millis(paceTarget(t,c,prefs)))+'.');
  $('cupList').replaceChildren(...tracks.map((track,i)=>{
-   const tag=document.createElement('span');tag.textContent=track.name;
+   const tag=document.createElement('span');tag.textContent=track.name+(cupRow(track,c).previous?' · Prior win':'');
    tag.classList.toggle('won',wins[i]);return tag;
  }));
  const last=clip(t,c),pinned=clip(t,c,true);
@@ -471,7 +554,7 @@ function start(watch=false,resetting=false,pinned=false,sector=null){
  hud();
 }
 function garage(){
- finishRun();change('garage');state=reset();
+ finishRun();change('garage');state=reset();savePrefs();
  showDriveControls();
  $('message').textContent='';
 }
@@ -568,10 +651,11 @@ function hud(){
  }else if(drill){
    label('record',s.time?'REF  '+stamp(finishCard.reference?.[selected]??finishCard.sectors[selected]):'ROLLING START');
  }else{
-   const goal=prefs.mode==='timed'||prefs.mode==='cup';
+   const trial=prefs.mode==='timed',delta=trial?run?.delta(s.distance):null;
    const faster=prefs.ghost&&prefs.paceGhost&&!run?.missingGhost&&!run?.reason;
-   label('record',(goal?'TARGET  '+stamp(target(track,cars[model])):'LAP '+pad(s.lap))+
-     (best?(faster?'  ·  RIVAL  '+stamp(best*.98):'  ·  BEST  '+stamp(best)):''));
+   const lead=trial?(best?'PB '+stamp(best)+(delta!=null?'  ~'+(delta>0?'+':'')+delta.toFixed(2):''):'BENCHMARK '+stamp(benchmark(track,cars[model]))):
+     prefs.mode==='cup'?'CUP '+official(millis(target(track,cars[model]))):'LAP '+pad(s.lap);
+   label('record',lead+(!trial&&best?(faster?'  ·  RIVAL  '+stamp(best*.98):'  ·  BEST  '+stamp(best)):''));
  }
  const left=run?.gate-s.distance;
  const showExit=prefs.mode==='cup'&&!run?.reason&&left>0&&left<=120;
@@ -626,6 +710,7 @@ function practiceResult(result){
  label('outcome',result.reason||'S'+(selected+1)+'  ·  '+stamp(result.time));
  label('gap',result.reason?'Retry from the rolling approach.':Math.abs(gain).toFixed(2)+' s '+
    (gain>=0?'ahead of':'behind')+' reference '+stamp(ref));
+ showBoard('finishCup',false);
  label('challenge','Practice leaves Cup times, medals and recordings unchanged.');
  $('splits').replaceChildren();
  $('watchResult').hidden=$('pinResult').hidden=$('train').hidden=true;
@@ -637,7 +722,7 @@ function lap(result){
  if(!finish)return;
  const {reason,time,medal,pb,sectors}=finish;
  best=finish.best;
- const car=cars[model],gap=time-target(tracks[course],car);
+ const car=cars[model],gap=prefs.mode==='cup'?(millis(time)-millis(target(tracks[course],car)))/1000:time-benchmark(tracks[course],car);
  state.notice=reason?'PRACTICE · '+reason:(pb?'BEST LAP  ':gap<=0&&prefs.mode==='timed'?'TARGET BEATEN  ':'LAP  ')+stamp(time);
  state.noticeTime=4;
  if(prefs.mode!=='cup'){
@@ -647,15 +732,15 @@ function lap(result){
  const wins=medals(tracks,car).filter(Boolean).length;
  finishCard=finish;selected=finish.loss??0;
  label('cupStatus',tracks[course].name.toUpperCase()+'  /  '+car.name.toUpperCase()+'   /   CUP   '+wins+' OF '+tracks.length);
- label('outcome',reason?'Practice · '+reason:(medal?'New medal':gap<=0?'Target beaten':'Try again')+' · '+stamp(time));
- label('gap',(reason?'No score':Math.abs(gap).toFixed(2)+(gap>0?' s to gain':' s under target'))+(best?'   /   Best '+stamp(best):''));
- drawSectors(finish);
+ label('outcome',reason?'Practice · '+reason:(medal?'New medal':gap<=0?'Target beaten':'Try again')+' · '+official(millis(time)));
+ label('gap',(reason?'No score':Math.abs(gap).toFixed(3)+(gap>0?' s to gain':' s under target'))+(best?'   /   Best '+official(millis(best)):''));
+ showBoard('finishCup',true);drawSectors(finish);
  const item=clip(tracks[course],car);
  $('train').hidden=!sectors;$('watchResult').hidden=!item.duration;
  $('pinResult').hidden=!item.clean;$('pinResult').disabled=false;
  label('pinResult',clip(tracks[course],car,true).duration?'Replace pin':'Pin lap');
  label('challenge',reason?'':'Precision '+(finish.precision?'✓':'○')+'   ·   Pace '+(finish.pace?'✓':'○')+'  '+
-   stamp(paceTarget(tracks[course],car,prefs))+(finish.unlock?'   ·   Violet unlocked':''));
+   official(millis(paceTarget(tracks[course],car,prefs)))+(finish.unlock?'   ·   Violet unlocked':''));
 
  label('advance',(wins===tracks.length?'Improve ':'Next · ')+tracks[nextCup(tracks,car)].name);
  change('result');
@@ -673,6 +758,10 @@ function simulate(dt){
  bank+=dt;
  while(bank>=1/120){
    const result=step(state,t,c,keys,1/120,prefs);
+   if(state.kick>0&&!state.pulsed){
+     state.pulsed=true;
+     if(navigator.userActivation?.hasBeenActive)navigator.vibrate?.(Math.round(12+45*state.kickStrength));
+   }else if(!state.kick)state.pulsed=false;
    bank-=1/120;
    if(state.crashTest&&state.distance>=65.3&&state.distance<70.7){
      const a=68/400,side=(state.x-400*(1-Math.cos(a)))*Math.cos(a)-(state.z-400*Math.sin(a))*Math.sin(a);
@@ -693,7 +782,7 @@ function simulate(dt){
 }
 function frame(now){
  pollPad();
- $('unsaved').hidden=!sessionOnly();
+ $('unsaved').hidden=!blocked&&!sessionOnly();
  if(quality===3||render?.limitFrames()){
    if(now+.3<nextFrame){requestAnimationFrame(frame);return}
    nextFrame=(nextFrame&&now-nextFrame<34?nextFrame:now)+1000/30;
@@ -759,7 +848,7 @@ $('wide').onclick=async()=>{
 orientation();
 async function init(){
  loading('STARTING GRAPHICS');
- render=await import('./render.js?v=1.8.0');
+ render=await import('./render.js?v=1.9.0');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  render.setThermal(window.kestrelThermalStatus??-1);
  motion(saved('kestrel-stable')==='true');
@@ -770,13 +859,13 @@ async function init(){
  $('quality').disabled=false;
  loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.8.0')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.9.0')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
    const button=t.button=document.createElement('button');
    button.className='track';
-   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.8.0")');
+   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.9.0")');
    button.innerHTML='<svg viewBox="0 0 140 122">'+t.map+'</svg><div><b>'+t.name+
     '</b><small><span class="type">'+t.type+' · </span>'+(t.length/1000).toFixed(2)+' km</small></div>';
    button.onclick=()=>choose(model,i);
@@ -786,6 +875,6 @@ async function init(){
    const [t,c]=JSON.parse(saved('kestrel-last')||'[]');
    if(Number.isInteger(t)&&Number.isInteger(c)&&tracks[t]&&cars[c]){course=t;model=c}
  }catch{}
- await load();requestAnimationFrame(frame);
+ restoreDriver();await load();requestAnimationFrame(frame);
 }
 init().catch(fail);

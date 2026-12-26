@@ -1,13 +1,16 @@
 // Local hot laps, championship records and replays shared by Web and Android.
 const goals={alpine:70,mesa:82,harbour:84,verde:125,sakura:155,marina:170,quay:110,cape:130,ember:145};
-export function target(track,car){
+export function benchmark(track,car){
  return Math.ceil((goals[track.id]??track.length/22)*(car.id==='swift'?1.08:1));
 }
-// Initial optional challenges, deliberately independent of the medal time.
-// Tune these with human playtesting per input device before raising difficulty.
+// v1.8 benchmarks already include the rounded Swift allowance.
+export const cupMillis=(track,car)=>benchmark(track,car)*800;
+export const target=(track,car)=>cupMillis(track,car)/1000;
+export const millis=t=>Math.round(t*1000);
+export const earnsCup=(t,c,time)=>time>0&&millis(time)<=cupMillis(t,c);
 export function paceTarget(track,car,prefs){
- const factor={vela:.98,meridian:.98,swift:1.02}[car.id]??1;
- return Math.round(target(track,car)*factor*(prefs.simulation?.89:.84)*10)/10;
+ const factor={vela:98,meridian:98,swift:102}[car.id]??100;
+ return Math.round(cupMillis(track,car)*factor*(prefs.simulation?89:84)/10000)/1000;
 }
 export function mastery(track,car,prefs){
  const m=profile(track,car).mastery;
@@ -28,6 +31,7 @@ export function save(name,value){
  for(const [k,v] of memory){
    try{
      localStorage.setItem(k,v);
+     if(k.startsWith('kestrel-driver-')&&localStorage.getItem(k)!==v)continue;
      memory.delete(k);denied=false;
    }catch(error){
      // Only degrade on a real quota error. Never touch pinned recordings or
@@ -76,13 +80,25 @@ export function summary(track,car,settings){
    Object.values(records).reduce((a,r)=>!a||r.best<a?r.best:a,0);
  return {laps,best:best||0,last,medal,legacy};
 }
-export const medals=(tracks,car)=>tracks.map(track=>summary(track,car).medal);
+// A board is a cross-setup summary. Never use its winner as the in-race ghost.
+export function cupRow(t,c){
+ const {records,medal}=profile(t,c);
+ const prefix=[t.id,t.revision??1,c.id,'cup',''].join('/');
+ let best=0,setup='';
+ for(const [key,r] of Object.entries(records)){
+   if(!key.startsWith(prefix))continue;
+   const tail=key.slice(prefix.length);
+   if(!/^(sim|arcade)\/[01]\/[01]\/[01]\/[01]\/[^/]+$/.test(tail))continue;
+   if(!best||millis(r.best)<best){best=millis(r.best);setup=tail}
+ }
+ const goal=cupMillis(t,c),won=best>0&&best<=goal;
+ return {best,goal,gap:best?best-goal:null,won,previous:medal&&!won,setup};
+}
+export const medals=(tracks,car)=>tracks.map(track=>cupRow(track,car).won);
 export function nextCup(tracks,car){
  const ratios=tracks.map(t=>{
-   const data=profile(t,car);
-   if(!data.medal)return Infinity;
-   const times=Object.entries(data.records).filter(([id])=>id.includes('/cup/')).map(([,r])=>r.best);
-   return times.length?Math.min(...times)/target(t,car):1;
+   const r=cupRow(t,car);
+   return r.won?r.best/r.goal:Infinity;
  });
  return ratios.indexOf(Math.max(...ratios));
 }
@@ -260,7 +276,7 @@ export function clip(track,car,pin=false){
    const [duration,,,,meta]=JSON.parse(packed);
    // Pose format, gates and rules are unchanged between these releases.
    // Keep the original bytes for checksum and circuit validation below.
-   if(!meta||(meta.build!==build&&!(build==='1.8.0'&&meta.build==='1.7.0')))return {play:empty,error:'Different game version'};
+   if(!meta||(meta.build!==build&&!(build==='1.9.0'&&['1.7.0','1.8.0'].includes(meta.build))))return {play:empty,error:'Different game version'};
    if(meta.revision!==(track.revision??1))return {play:empty,error:'Different circuit version'};
    if(!modes.includes(meta.mode)||meta.mode!==meta.settings.mode||
       meta.rules!==rules(track,car,meta.settings)||!Array.isArray(meta.gates)||meta.gates.length>2||
@@ -318,6 +334,13 @@ export function begin(track,car,settings={}){
  }
  return {
    get reason(){return reason},
+   // Estimate the live delta by interpolating the reference split clock by distance.
+   delta(d){
+     if(!ref||reason||!gates[track.id])return null;
+     const [a,b]=gates[track.id],i=d<a?0:d<b?1:2;
+     const x=[0,a,b,length],y=[0,...ref.splits];
+     return clock-(y[i]+(y[i+1]-y[i])*(d-x[i])/(x[i+1]-x[i]));
+   },
    get gate(){return gates[track.id]?.[splits.length]},
    get missingGhost(){return !!ref&&ghost===empty},
    invalidate,
@@ -370,7 +393,8 @@ export function begin(track,car,settings={}){
      if(rules(track,car,settings)!==signature)invalidate('Rules changed');
      if(s.crashTest||s.playback)invalidate('Practice mode');
      if(!time(result)||Math.abs(result-clock)>.001)invalidate('Invalid time');
-     const elapsed=reason?clock:result-carry;
+     const raw=result-carry;
+     const elapsed=reason?clock:mode==='cup'?millis(raw)/1000:raw;
      const outcome={reason,time:elapsed,best:ref?.best||0,medal:false,pb:false};
      if(reason){
        log.practice=[...log.practice.slice(-31),{reason,time:elapsed}];
@@ -379,8 +403,8 @@ export function begin(track,car,settings={}){
        stats.last=log.last=elapsed;
        log.times=[...log.times.slice(-31),elapsed];
        if(!log.best||elapsed<log.best)log.best=elapsed;
-       if(mode==='cup'&&elapsed<=target(track,car)+1e-8){
-         outcome.medal=!stats.medal;stats.medal=true;
+       if(mode==='cup'&&earnsCup(track,car,elapsed)){
+         outcome.medal=!cupRow(track,car).won;stats.medal=true;
        }
        if(mode==='cup'){
          const m=stats.mastery,handling=setup.simulation?'sim':'arcade';
@@ -393,7 +417,7 @@ export function begin(track,car,settings={}){
          meta.clean=!contact&&log.laps===1&&!log.practice.length&&signature===meta.rules;
        }
        Object.assign(outcome,compareSectors(sectorTimes([...splits,elapsed]),ref&&sectorTimes(ref.splits)));
-       if(!ref||elapsed<ref.best){
+       if(!ref||(mode==='cup'?millis(elapsed)<millis(ref.best):elapsed<ref.best)){
          outcome.pb=true;outcome.best=elapsed;
          stats.records[signature]={best:elapsed,splits:[...splits,elapsed],
            ghost:current.pack(s,signature+'/'+elapsed,elapsed),at:Date.now()};

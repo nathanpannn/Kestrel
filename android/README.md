@@ -4,7 +4,7 @@ The APK embeds the mobile game in a fullscreen, hardware-accelerated WebView. Th
 
 ## Updating and playing offline
 
-Install the [signed Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.8.0/Kestrel-v1.8.0-Android.apk) over the existing app. Choose **Update** and keep the app installed to retain local records, Cup medals, controls and graphics preferences. Uninstalling or clearing app data can erase them. Compatible v1.7.0 clips remain playable. Other versions can show **Different game version** after an upgrade.
+Install the [signed Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.0/Kestrel-v1.9.0-Android.apk) over the existing app. Choose **Update** and keep the app installed to retain local records, Cup medals, controls and graphics preferences. Uninstalling or clearing app data can erase them. Compatible v1.6.0 through v1.8.0 clips remain playable. Other versions can show **Different game version** after an upgrade.
 
 All nine circuits are bundled. The app loads the installed files on each launch and does not fetch updates from GitHub Pages. The [web edition](https://nathanpannn.github.io/Kestrel/) uses the same driving and rendering code. The browser and the APK keep separate saves. For the web ZIP, replace the deployed files together and reload the page at the same origin to keep browser saves.
 
@@ -45,11 +45,11 @@ pwsh -File android/Build-Android.ps1 -Unsigned
 The output filename ends in `-Android-unsigned.apk`. It is aligned for signing and cannot be installed yet. Give the owner this file and its SHA-256 over a trusted channel. The owner should review the corresponding source, verify the hash, and place the APK in `dist/` on the original signing machine. Use the existing Windows signing account and key directory.
 
 ```powershell
-pwsh -File android/Build-Android.ps1 -SignExisting dist/Kestrel-v1.8.0-Android-unsigned.apk
+pwsh -File android/Build-Android.ps1 -SignExisting dist/Kestrel-v1.9.0-Android-unsigned.apk
 python packaging/release.py --verify dist --aapt "$env:ANDROID_HOME/build-tools/36.0.0/aapt2.exe"
 ```
 
-The signing step checks the package ID, version, alignment and signing certificate. The final verification also requires the Windows and web ZIPs. The v1.5.0 certificate SHA-256 is `ebbe82174d733b3dec3b61edabe6cc2fbe8c8d26c20b2106898a997a6d01a5d5`. Keep the keystore and DPAPI file on the signing machine. Test an in-place upgrade from the previous public release and verify that existing records and medals are preserved.
+The signing step checks the package ID, version, alignment and signing certificate. The final verification also requires the Windows and web ZIPs. The v1.8.0 certificate SHA-256 is `ebbe82174d733b3dec3b61edabe6cc2fbe8c8d26c20b2106898a997a6d01a5d5`. Keep the keystore and DPAPI file on the signing machine. Test an in-place upgrade from the previous public release and verify that existing records and medals are preserved.
 
 ## Smoke test
 

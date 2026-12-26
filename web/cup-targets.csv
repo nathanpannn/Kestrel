@@ -1,0 +1,37 @@
+circuit_id,circuit,car,v180_cup_ms,v190_cup_ms,v180_cup_time,v190_cup_time,cut_percent
+alpine,Alpine Ring,Kestrel,70000,56000,1:10.00,0:56.00,20
+alpine,Alpine Ring,Meridian GT,70000,56000,1:10.00,0:56.00,20
+alpine,Alpine Ring,Vela R,70000,56000,1:10.00,0:56.00,20
+alpine,Alpine Ring,Swift 1.6,76000,60800,1:16.00,1:00.80,20
+mesa,Red Mesa,Kestrel,82000,65600,1:22.00,1:05.60,20
+mesa,Red Mesa,Meridian GT,82000,65600,1:22.00,1:05.60,20
+mesa,Red Mesa,Vela R,82000,65600,1:22.00,1:05.60,20
+mesa,Red Mesa,Swift 1.6,89000,71200,1:29.00,1:11.20,20
+harbour,Port Azure,Kestrel,84000,67200,1:24.00,1:07.20,20
+harbour,Port Azure,Meridian GT,84000,67200,1:24.00,1:07.20,20
+harbour,Port Azure,Vela R,84000,67200,1:24.00,1:07.20,20
+harbour,Port Azure,Swift 1.6,91000,72800,1:31.00,1:12.80,20
+verde,Corsa Verde,Kestrel,125000,100000,2:05.00,1:40.00,20
+verde,Corsa Verde,Meridian GT,125000,100000,2:05.00,1:40.00,20
+verde,Corsa Verde,Vela R,125000,100000,2:05.00,1:40.00,20
+verde,Corsa Verde,Swift 1.6,135000,108000,2:15.00,1:48.00,20
+sakura,Sakura GP,Kestrel,155000,124000,2:35.00,2:04.00,20
+sakura,Sakura GP,Meridian GT,155000,124000,2:35.00,2:04.00,20
+sakura,Sakura GP,Vela R,155000,124000,2:35.00,2:04.00,20
+sakura,Sakura GP,Swift 1.6,168000,134400,2:48.00,2:14.40,20
+marina,Marina Lights,Kestrel,170000,136000,2:50.00,2:16.00,20
+marina,Marina Lights,Meridian GT,170000,136000,2:50.00,2:16.00,20
+marina,Marina Lights,Vela R,170000,136000,2:50.00,2:16.00,20
+marina,Marina Lights,Swift 1.6,184000,147200,3:04.00,2:27.20,20
+quay,Old Quay,Kestrel,110000,88000,1:50.00,1:28.00,20
+quay,Old Quay,Meridian GT,110000,88000,1:50.00,1:28.00,20
+quay,Old Quay,Vela R,110000,88000,1:50.00,1:28.00,20
+quay,Old Quay,Swift 1.6,119000,95200,1:59.00,1:35.20,20
+cape,Cape Sol,Kestrel,130000,104000,2:10.00,1:44.00,20
+cape,Cape Sol,Meridian GT,130000,104000,2:10.00,1:44.00,20
+cape,Cape Sol,Vela R,130000,104000,2:10.00,1:44.00,20
+cape,Cape Sol,Swift 1.6,141000,112800,2:21.00,1:52.80,20
+ember,Ember Pass,Kestrel,145000,116000,2:25.00,1:56.00,20
+ember,Ember Pass,Meridian GT,145000,116000,2:25.00,1:56.00,20
+ember,Ember Pass,Vela R,145000,116000,2:25.00,1:56.00,20
+ember,Ember Pass,Swift 1.6,157000,125600,2:37.00,2:05.60,20

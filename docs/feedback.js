@@ -50,7 +50,19 @@ export function feedback(s){
  const speed=Math.abs(s.speed??0),rolling=unit((speed-2)/9);
  const slide=unit(Math.abs(s.slip??0)/28);
  const corner=unit((.32-(s.grip??1))/.32)*unit(Math.abs(s.lateralG??1)/.9);
- const scrub=rolling*unit(.7*corner+.8*slide+(s.drifting?.25:0));
+ const scrub=rolling*unit(.7*corner+.8*slide+(s.drifting?.25:0)+(s.railTimer?.48:0));
+ if(s.kick>0&&!s.sounded){
+   s.sounded=true;
+   const gain=context.createGain(),tone=context.createOscillator();
+   const pan=context.createStereoPanner();
+   pan.pan.value=s.railSide*.74;tone.frequency.value=115;
+   tone.frequency.exponentialRampToValueAtTime(39,now+.12);
+   gain.gain.value=.06+.26*s.kickStrength;
+   gain.gain.exponentialRampToValueAtTime(.001,now+.15);
+   tone.connect(gain);gain.connect(pan);pan.connect(context.destination);
+   tone.start();tone.stop(now+.16);
+ }
+ if(!s.kick)s.sounded=false;
  const heat=unit(((s.brakeTemp??20)-20)/240);
  const squeal=s.braking?rolling*(.4+.6*heat)*(s.drifting?.22:1):0;
  tyre.pitch.setTargetAtTime(480+speed*9+slide*560,now,.08);

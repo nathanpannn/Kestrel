@@ -325,8 +325,9 @@ export function ember(ctx){
    const at=y=>add(root,mul(Y,h*y));
    pipe(timber,root,at(.62),h*.017,h*.01,5);
    for(let j=0;j<4;j++){
-     const v=.179+.164*j;
-     pipe(j<2?fir:firSun,at(v),at(v+.362),h*rand(.153,.186)*(1-.158*j),h*.005,7);
+     const lean=.043*sin(.37*root[0]+.21*root[2]);
+     const v=.168+.173*j+lean*(.4+.16*j);
+     pipe(j<2?fir:firSun,at(v),at(v+.362),h*rand(.153,.186)*(1.08-.19*j+lean),h*.005,7);
    }
  }
  for(let i=21;i<frames.length-15;i+=4){

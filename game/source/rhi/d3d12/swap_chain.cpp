@@ -24,6 +24,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "rendering/renderer.h"
 #include "internal.h"
 #include <wrl/client.h>
+#include <psapi.h>
 #include <SDL3/SDL_video.h>
 #include <SDL3/SDL_properties.h>
 #include <unordered_map>
@@ -502,6 +503,8 @@ namespace spartan
         }
     }
 
+    // The main render thread acquires and presents the same DXGI chain.
+    static thread_local LARGE_INTEGER acquire_start{},acquire_end{};
     void RHI_SwapChain::AcquireNextImage()
     {
         m_image_acquired = false;
@@ -518,7 +521,9 @@ namespace spartan
         }
 
         // d3d12 has no vkAcquireNextImageKHR, the current backbuffer index is owned by dxgi
+        QueryPerformanceCounter(&acquire_start);
         frame_latency_wait(static_cast<IDXGISwapChain3*>(m_rhi_swapchain));
+        QueryPerformanceCounter(&acquire_end);
         m_image_index    = static_cast<IDXGISwapChain3*>(m_rhi_swapchain)->GetCurrentBackBufferIndex();
         m_image_acquired = true;
     }
@@ -545,9 +550,12 @@ namespace spartan
 
         // dxgi blocks in here while the gpu is behind, the profiler has to count that as waiting, not cpu work
         HRESULT result = S_OK;
+        LARGE_INTEGER present_start{},present_return{};
         {
             ScopedTimeBlock time_block("frame_present");
+            QueryPerformanceCounter(&present_start);
             result = static_cast<IDXGISwapChain3*>(m_rhi_swapchain)->Present(sync_interval, flags);
+            QueryPerformanceCounter(&present_return);
         }
         frame_latency_presented(static_cast<IDXGISwapChain3*>(m_rhi_swapchain));
         if (SUCCEEDED(result))
@@ -558,7 +566,8 @@ namespace spartan
             static const bool observe=Engine::HasArgument("--kestrel-frame-log");
             if (observe)
             {
-                struct Sample { LONGLONG qpc; UINT submitted; HRESULT hr; DXGI_FRAME_STATISTICS stats; };
+                struct Sample { LONGLONG qpc; UINT submitted; HRESULT hr; DXGI_FRAME_STATISTICS stats;
+                    uint64_t frame,chain,committed; LONGLONG acquire,acquired,submit; };
                 struct History
                 {
                     std::vector<Sample> samples;
@@ -568,20 +577,33 @@ namespace spartan
                         LARGE_INTEGER hz{};
                         QueryPerformanceFrequency(&hz);
                         std::ofstream out("logs/kestrel-presents.csv");
-                        out<<"qpc,hz,submitted,status,presented,present_refresh,sync_refresh,sync_qpc\n";
+                        out<<"qpc,hz,submitted,status,presented,present_refresh,sync_refresh,sync_qpc,render_frame,chain,acquire_qpc,acquired_qpc,present_qpc,commit_bytes\n";
                         for(const auto& s:samples)
                             out<<s.qpc<<','<<hz.QuadPart<<','<<s.submitted<<','<<s.hr<<','<<s.stats.PresentCount
-                               <<','<<s.stats.PresentRefreshCount<<','<<s.stats.SyncRefreshCount<<','<<s.stats.SyncQPCTime.QuadPart<<'\n';
+                               <<','<<s.stats.PresentRefreshCount<<','<<s.stats.SyncRefreshCount<<','<<s.stats.SyncQPCTime.QuadPart<<','<<s.frame<<','<<s.chain<<','<<s.acquire
+                               <<','<<s.acquired<<','<<s.submit<<','<<s.committed<<'\n';
                     }
                 };
                 static History history;
                 if(history.samples.size()<240000)
                 {
                     auto* chain=static_cast<IDXGISwapChain3*>(m_rhi_swapchain);
-                    LARGE_INTEGER now{};
-                    QueryPerformanceCounter(&now);
                     Sample sample{};
-                    sample.qpc=now.QuadPart;
+                    sample.qpc=present_return.QuadPart;
+                    sample.frame=Renderer::GetFrameNumber();
+                    sample.chain=reinterpret_cast<uintptr_t>(chain);
+                    sample.acquire=acquire_start.QuadPart;
+                    sample.acquired=acquire_end.QuadPart;
+                    sample.submit=present_start.QuadPart;
+                    // Sample private committed bytes every 60 Presents. Existing
+                    // profiler samples report the GPU working set independently.
+                    static uint64_t commit=0;
+                    if(history.samples.size()%60==0){
+                        PROCESS_MEMORY_COUNTERS_EX mem{};
+                        if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&mem),sizeof(mem)))
+                            commit=mem.PrivateUsage;
+                    }
+                    sample.committed=commit;
                     chain->GetLastPresentCount(&sample.submitted);
                     sample.hr=chain->GetFrameStatistics(&sample.stats);
                     history.samples.push_back(sample);

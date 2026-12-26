@@ -95,3 +95,40 @@ for(let i=0;i<120;i++){
 }
 assert(slow.speed>0&&slow.speed<fast.speed&&slow.steer<0&&slow.steer>fast.steer);
 console.log('Analog steering, dead zone and trigger range passed.');
+
+// Magnitudes measured against the previous straight-rail response.
+const {railStrike}=await import('../docs/drive.js');
+for(const car of cars)for(const kph of [45,90,135])for(const side of [-1,1])for(const deg of [5,20,45]){
+ const v=kph/3.6,a=deg*Math.PI/180;
+ for(const dir of [-1,1]){
+   const hit=railStrike(v*dir,side*dir*a,side);
+   const after=Math.abs(hit.velocity),prior=v*(.07+.63*Math.sin(a));
+   assert(after<v&&hit.velocity*dir>=0&&hit.angle*side*dir<=0);
+   if(kph===90)assert(Math.abs((v-after)/prior-(deg===5?1:1.15))<1e-5);
+   assert(Math.abs(railStrike(hit.velocity,side*dir*a,side,true).velocity)<=after);
+ }
+}
+console.log('Both sides, three angles and three speeds passed in forward and reverse.');
+
+// Exercise the full integrator across a straight segment join. A repeat
+// contact must not retrigger the initial kick or snap the chassis to the rail.
+for(const car of cars)for(const side of [-1,1])for(const direction of [-1,1]){
+ const s={...reset(),speed:25*direction,x:8.3*side,z:road.segments[1].z-.06*direction,
+          yaw:side*direction*.35,nearest:1};
+ const opts={simulation:true};
+ const before={...s};
+ run(s,1,[],opts,car);
+ assert(s.barrier&&s.kick>0&&Math.abs(s.speed)<25&&Math.abs(s.yaw)>.25);
+ const kick=s.kick;
+ for(let i=0;i<7;i++){
+   const speed=Math.abs(s.speed);
+   run(s,1,[],opts,car);
+   assert(Math.abs(s.speed)<=speed+.001);
+   assert(Math.abs(s.x)<=8.40&&s.kick<kick);
+ }
+ const repeat=run(before,8,[],opts,car);
+ assert.deepEqual(repeat,s);
+ const clean=reset();
+ assert(!clean.barrier&&!clean.railTimer&&!clean.kick);
+}
+console.log('Segment join, repeat contact, deterministic recovery and reset passed.');

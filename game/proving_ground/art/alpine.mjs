@@ -20,7 +20,8 @@ export function ridges({name,m}){
    const contour=(a,t)=>{
      const rise=.55+.18*sin(7*a+phase)+.149*cos(13*a-1.5*layer)+.059*sin(32*a)+.027*sin(73*a+1.23);
      const saddle=.12*cos(a*3+phase)-.095*sin(a*4-.7*layer);
-     const crest=(alpine?178:sakura?120:59)*(.46+rise+saddle)*(1+.86*layer);
+     const spur=alpine?(.1*sin(17*a+phase)+.036*cos(47*a))*(layer?.42:1):0;
+     const crest=(alpine?178:sakura?120:59)*(.46+rise+saddle+spur)*(1+.86*layer);
      const edge=(alpine?503:811)+layer*305+13*sin(a*14)+9*cos(31*a);
      const gully=sin(23*a+.84*t+phase)*sin(11*a-3*t)+.38*sin(68*a+t*4.9);
      const r=edge+t*261+12*gully*t+4*sin(a*3+3*t);
@@ -46,7 +47,7 @@ export function ridges({name,m}){
      if(alpine){
        const hollow=(at(i-1,j)[1]+at(i+1,j)[1])*.5-at(i,j)[1];
        const ledge=at(i,j+1)[1]-2*at(i,j)[1]+at(i,j-1)[1];
-       const snow=h>line+24*(.84-slope)&&hollow>1.3&&slope>.57;
+       const snow=h>line+35*(.84-slope)+5*sin(a*9+3*t)&&hollow>1.3&&slope>.57;
        const shadow=normals[i][j][0]<-.26||hollow>3.5;
        // Leave wind-scoured crests bare. Broad shaded faces, stained
        // recesses and isolated snow pockets remain legible at distance.

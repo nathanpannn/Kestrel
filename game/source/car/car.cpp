@@ -13,6 +13,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "../core/settings.h"
 #include "../rhi/device.h"
 #include "../rhi/compiler.h"
+#include "../core/kestrel_pacing.h"
 #include "../rhi/vendor_technology.h"
 #include "kestrel_bends.h"
 #include "../core/game_manifest.h"
@@ -619,6 +620,9 @@ namespace spartan
             // On a normal boot the engine opens Alpine before the saved selection.
             garage.track=first_load&&garage.open&&!Engine::IsHeadless()?0:garage.course;
             garage.mounted=garage.model;
+            garage.road_ready=false;
+            garage.clear_frames=0;
+            garage.warming=GameManifest::IsPackaged()&&!Engine::IsHeadless();
             garage.apply=true;
             garage.reset();
         }
@@ -3460,8 +3464,24 @@ namespace spartan
             kestrel::trace::live(ui);
             auto* physics=m_vehicle_entity->GetComponent<Physics>();
             auto& vehicle=CarPhysics::Get(*physics);
+            // Render real geometry behind the loading card. A quiet compiler queue
+            // for several consecutive frames avoids flashing a HUD over an empty road.
+            if(ui.warming){
+                const bool ready=ui.road_ready&&!World::IsLoadingFromFile()&&
+                    ui.routes[ui.track].points.size()>8&&vehicle.GetVehicleSimulation()&&
+                    !RHI_Compiler::Shaders().GetPendingCount()&&!RHI_Compiler::Pipelines().GetPendingCount();
+                ui.clear_frames=ready?ui.clear_frames+1:0;
+                if(ui.clear_frames>=6)ui.warming=false;
+                else if(!Input::GetKeyDownUnblocked(KeyCode::F2)){
+                    vehicle.SetVehicleThrottle(0);vehicle.SetVehicleBrake(0);
+                    vehicle.SetVehicleSteering(0,false,true);vehicle.SetVehicleHandbrake(1);
+                    TickChaseCamera();
+                    car_hud::draw_driver_hud(physics,true);
+                    return;
+                }else ui.warming=false;
+            }
             if(!ui.open&&ui.result&&ui.notice_time>0&&Input::GetKeyDownUnblocked(KeyCode::Enter)){
-                ui.course=ui.next_cup();ui.open=true;ui.launch=true;ui.result=false;
+                ui.switch_to(ui.next_cup(),ui.model);ui.open=true;ui.launch=true;ui.result=false;
             }
             if(!ui.open && Input::GetKeyDownUnblocked(KeyCode::F2))
             {
@@ -3516,6 +3536,10 @@ namespace spartan
                         if(auto* sim=vehicle.GetVehicleSimulation())sim->proving.commands|=car::ground::State::repair;
                         ui.open=false;
                         ui.reset();
+                        // Revealing the road can enqueue variants not used in the studio.
+                        if(GameManifest::IsPackaged()&&!Engine::IsHeadless()){
+                            ui.clear_frames=0;ui.warming=true;return;
+                        }
                     }
                     else if(FileSystem::Exists(kestrel::courses[ui.course].world) && World::LoadFromFile(kestrel::courses[ui.course].world))
                         ui.open=false;
@@ -3609,6 +3633,10 @@ namespace spartan
             if(auto* sim=vehicle.GetVehicleSimulation(); sim && ui.apply){
                 proving_view::paint_garage();
                 auto& config=ui.active();
+                if(!ui.playback&&ui.camera>=0&&ui.camera<=int(CarView::Wheel)){
+                    auto view=static_cast<CarView>(ui.camera);
+                    SetView(view==CarView::Interior&&!HasCockpit()?CarView::Wheel:view);
+                }
                 sim->proving.arcade=config.arcade;
                 sim->set_abs_enabled(config.abs_on);
                 sim->set_tc_enabled(config.tc);
@@ -4680,6 +4708,11 @@ namespace spartan
         if (Input::GetKeyDown(KeyCode::V) || Input::GetKeyDown(KeyCode::Button_North))
         {
             CycleView();
+            auto& ui=kestrel::session;
+            if(ui.initialized&&!ui.open&&!ui.playback&&ui.drill<0){
+                ui.camera=static_cast<int>(m_current_view);
+                ui.save();
+            }
         }
     }
 

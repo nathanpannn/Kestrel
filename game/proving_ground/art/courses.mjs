@@ -84,7 +84,8 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
     beam(black,v(0,1.005),v(1,1.005),.528,.057);
     beam(port||night?neon:paint,v(0,.725,9.666),v(1,.725,9.666),.031,.059);
     box(i%4===0?red:steel,v(0,1.062),[.161,.092,.14]);
-    xml+=entity('guardrail',xyz(...lerp(a,b,.5)),xyz(.526,1.34,len+.29),physics(),undefined,yaw(Math.atan2(delta[0],delta[2])));
+    xml+=entity('guardrail',xyz(...lerp(a,b,.5)),xyz(.526,1.34,len+.29),
+      physics().replace('friction_rolling="0.7"','friction_rolling="0.84"').replace('restitution="0.04"','restitution="0.025"'),undefined,yaw(Math.atan2(delta[0],delta[2])));
     if(port||night){
      if(i%2===0)beam(black,v(0,.95),v(0,2.725),.082);
      for(const h of [1.35,2.04,2.68])beam(steel,v(0,h),v(1,h),.017);
@@ -157,7 +158,11 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
          const fault=j%4===0&&a+.74*b>.21?.041*(1-height):0;
          // One regional dip, also used by the arch. Preserve the
          // original random phase as small local erosion.
-         const shelf=(.052*a-.027*b)*s*r/h+.22*tilt*a+.01*sin(n*3+phase)+fault;
+         // Align bedding across neighbouring formations in world space.
+       const dip=.052*(x+a*r*s)-.027*(z+b*r*s);
+       const bedding=sin(dip*.18+height*2.4);
+       const shelf=(.052*a-.027*b)*s*r/h+.12*tilt*a+.006*sin(n*3+phase)+fault+
+         .038*bedding*sin(height*3.14);
          return [x+a*r*s+.093*h*height*cos(phase),
          h*(height+shelf*(1-.52*height**4)),z+b*r*s+.112*height*r];
        });
@@ -167,7 +172,10 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
            const ledge=profile[k-1][1]-profile[k][1];
            const sheltered=pts[t][0]<-.34&&pts[l][0]<-.34;
            const dust=sheltered&&ledge>.145&&(height<.46||profile[k+1]?.[1]>width);
-           face(dust?rust:strata[strataSeq[k]],before[t],row[t],row[l],before[l],sub(row[t],[x,row[t][1],z]));
+           const [px,py,pz]=row[t];
+          const bed=Math.floor((py-.052*px+.027*pz)/11.5);
+          const layer=k>1&&ledge<.13?[2,1,4,2,3][(bed%5+5)%5]:strataSeq[k];
+          face(dust?rust:strata[layer],before[t],row[t],row[l],before[l],sub(row[t],[x,row[t][1],z]));
          }
          if(k===profile.length-1)face(strata[3],row[t],row[l],top,null,Y);
        }

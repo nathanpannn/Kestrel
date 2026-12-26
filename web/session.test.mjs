@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {bakeRoute,cars,reset,step,rollingStart} from '../docs/drive.js';
-import {clip,pinLap,discardClip,practice,gates,compareSectors,mastery,paceTarget,begin,hasReplay,replay,summary,target,medals,history,nextCup,sessionOnly} from '../docs/session.js';
+import {benchmark,cupRow,cupMillis,clip,pinLap,discardClip,practice,gates,compareSectors,mastery,paceTarget,begin,hasReplay,replay,summary,target,medals,history,nextCup,sessionOnly} from '../docs/session.js';
 
 const tracks=['alpine','mesa','harbour','verde','sakura','marina','quay','cape','ember'].map(id=>bakeRoute({
  id,path:JSON.parse(readFileSync(new URL('../docs/assets/'+id+'.json',import.meta.url),'utf8'))
@@ -143,7 +143,7 @@ for(const sequence of [
    assert.equal(summary({...track,revision:2},car,setup).best,0);
  }
  assert.equal(summary(track,car).best,56);
- assert(summary(track,car).medal);
+ assert(!summary(track,car).medal); // 61.6 s misses the revised 56 s goal
 }
 const rival=begin(track,car,{...cup,paceGhost:true});
 const rivalFrame={...pose(),time:61.6*.98/2};
@@ -202,9 +202,9 @@ function masteryAttempt(barrier,offset,simulation=false){
    const seg=track.segments[s.nearest];
    s.x+=offset*seg.dz;s.z-=offset*seg.dx;
    s.barrier=barrier&&i===5;
-   run.tick(s,.095);
+   run.tick(s,.075);
  }
- return run.lap(57,s);
+ return run.lap(45,s);
 }
 assert(masteryAttempt(true,0).pace);
 assert(!mastery(track,car,cup).precision);
@@ -270,7 +270,7 @@ const damaged=JSON.parse(files.get(id));
 Object.values(damaged.records)[0].ghost='broken';
 files.set(id,JSON.stringify(damaged));
 assert(begin(track,car,{mode:'cup',manual:true}).missingGhost);
-assert.equal(summary(track,car).best,69);
+assert.equal(summary(track,car).best,target(track,car)-1);
 const bytes=2*[...files.entries()].reduce((sum,[key,value])=>sum+key.length+value.length,0);
 assert(bytes<4*1024*1024);
 console.log(cars.length*tracks.length,'pairs stored with best ghosts, full and partial sessions at',bytes,'UTF-16 bytes');
@@ -295,8 +295,8 @@ const oldEdition=await import('../docs/session.js?migration170');
 record(track,car,'cup',63,true,1/120,oldEdition.begin);
 assert(oldEdition.pinLap(track,car));
 const priorBytes=JSON.stringify([...files]);
-globalThis.document={querySelector:()=>({content:'1.8.0'})};
-const upgraded=await import('../docs/session.js?migration180');
+globalThis.document={querySelector:()=>({content:'1.9.0'})};
+const upgraded=await import('../docs/session.js?migration190');
 delete globalThis.document;
 for(const pinned of [false,true]){
  const replay=upgraded.clip(track,car,pinned);
@@ -305,3 +305,35 @@ for(const pinned of [false,true]){
 }
 assert.equal(JSON.stringify([...files]),priorBytes);
 console.log('v1.7.0 replay compatibility passed');
+
+// Drive every scoring boundary through the lap validator, not just the target function.
+const csv=readFileSync(new URL('./cup-targets.csv',import.meta.url),'utf8').trim().split(/\r?\n/).slice(1);
+assert.equal(csv.length,36);
+const checked=new Set();
+for(const line of csv){
+ const [id,,name,prior,current]=line.split(',');
+ const t=tracks.find(t=>t.id===id),c=cars.find(c=>c.name===name);
+ checked.add(id+'/'+c.id);
+ assert.equal(benchmark(t,c)*1000,+prior);
+ assert.equal(cupMillis(t,c),+current);
+ for(const offset of [1,0,-1]){
+   files.clear();
+   const ms=+current+offset;
+   record(t,c,'cup',ms/1000,true,ms/1000/2400);
+   const row=cupRow(t,c);
+   assert.equal(row.best,ms);assert.equal(row.won,offset<=0);
+   assert.equal(row.gap,offset);
+   assert(!cupRow({...t,revision:2},c).best);
+ }
+}
+assert.equal(checked.size,36);
+files.clear();
+for(const c of cars)record(track,c,'cup',target(track,c)+5);
+const beforeBoard=cars.map(c=>cupRow(track,c));
+record(track,cars[2],'cup',target(track,cars[2]));
+record(track,cars[1],'timed',50);
+for(const [i,c] of cars.entries()){
+ if(i!==2)assert.deepEqual(cupRow(track,c),beforeBoard[i]);
+ else assert(cupRow(track,c).won);
+}
+console.log('All 108 Cup thresholds and four-car isolation passed.');

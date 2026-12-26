@@ -45,7 +45,7 @@ def align(version):
             updated = updated.replace('Kestrel-v' + previous + '-', 'Kestrel-v' + version + '-')
             updated = updated.replace('## Inside v' + previous, '## Inside v' + version)
         elif f.name == 'kestrel_session.h':
-            updated = original.replace('"'+previous+'"', '"'+version+'"')
+            updated = original.replace('replay_version[]="'+previous+'"', 'replay_version[]="'+version+'"')
         elif f == manifest:
             updated = re.sub(r'android:versionName="[^"]+"', f'android:versionName="{version}"', original)
             updated = re.sub(r'android:versionCode="\d+"', f'android:versionCode="{code}"', updated)

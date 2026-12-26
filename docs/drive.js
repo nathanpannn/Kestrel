@@ -65,26 +65,43 @@ function nearest(track,s){
  }
  return match;
 }
-function walls(s,track){
+// Resolve the velocity at the rail. Keep chassis heading independent of travel.
+export function railStrike(speed,angle,side,repeat=false){
+ const into=Math.max(0,speed*side*Math.sin(angle)),v=Math.abs(speed);
+ const severity=clamp((into-2.3)/6,0,1);
+ const tangent=speed*Math.cos(angle);
+ const rebound=into*(repeat?0:.05+.12*severity);
+ const loss=(.07*v+.63*into)*(1+.15*severity);
+ const retained=repeat?Math.abs(tangent)*.995:Math.max(0,v-loss);
+ const along=Math.sign(tangent)*Math.sqrt(Math.max(0,retained**2-Math.min(retained,rebound)**2));
+ const velocity=Math.sign(speed)*Math.min(v,Math.hypot(along,rebound));
+ return {into,severity,velocity,angle:Math.atan2(-side*rebound*Math.sign(speed),along*Math.sign(speed))};
+}
+function walls(s,track,dt){
  const {r,i,t,side}=nearest(track,s);
  s.nearest=i;s.distance=r.distance+t;
  const heading=wrap(s.yaw-r.angle);
  const width=1.07*Math.abs(Math.cos(heading))+2.26*Math.abs(Math.sin(heading));
  const edge=9.46-width;
  s.barrier=Math.abs(side)>edge;
- if(s.barrier){
-   const normal=Math.sign(side);
-   s.x+=r.dz*(normal*edge-side);s.z-=r.dx*(normal*edge-side);
-   const travel=heading-s.slip*Math.PI/180;
-   if(s.speed*normal*Math.sin(travel)>0){
-     const alignment=Math.cos(travel)>=0?1:-1;
-     const hit=Math.abs(s.speed*Math.sin(travel));
-     s.speed*=.93-.63*Math.abs(Math.sin(travel));
-     s.yaw+=wrap(r.angle+(alignment===1?0:Math.PI)-s.yaw)-normal*Math.sign(s.speed)*alignment*.072;
-     s.spin=s.slip=0;s.drifting=false;
-     if(hit>9){s.notice='BARRIER';s.noticeTime=.62}
-   }
- }
+ s.railTimer=Math.max(0,(s.railTimer||0)-dt);
+ s.kick=Math.max(0,(s.kick||0)-dt);
+ if(!s.barrier)return;
+ const normal=Math.sign(side);
+ s.x+=r.dz*(normal*edge-side);s.z-=r.dx*(normal*edge-side);
+ const travel=heading-s.slip*Math.PI/180;
+ const repeat=s.railTimer>0&&normal===s.railSide;
+ s.railTimer=.12;s.railSide=normal;
+ if(s.speed*normal*Math.sin(travel)<=0)return;
+ const impact=railStrike(s.speed,travel,normal,repeat);
+ s.speed=impact.velocity;
+ s.slip=wrap(heading-impact.angle)*180/Math.PI;
+ s.drifting=false;
+ if(repeat)return;
+ s.kick=.12+.18*impact.severity;
+ s.kickStrength=Math.min(1,impact.into/15);
+ s.spin=clamp(s.spin*.35-normal*Math.sign(s.speed)*(.06+impact.severity*.85),-1.35,1.35);
+ if(impact.into>6){s.notice='BARRIER';s.noticeTime=.62}
 }
 // Rebuild traffic deterministically from the race clock during replays.
 // Only live rivals can make contact with the player's car.
@@ -214,7 +231,7 @@ export function step(s,track,car,keys,dt,options={}){
  const latLimit=grip*(simulation?1:1.34)*(lock&&!abs?.24:1)
    *(1-(simulation?.5:.22)*decel/(grip*1.1));
  const angle=Math.min(.58,Math.atan(1.13*car.wheelbase*latLimit/Math.max(v*v,1)));
- s.steer=s.input*angle;
+ s.steer=s.input*angle*(1-(s.kick||0)*1.4);
  const maxRate=latLimit/Math.max(v,1);
  const desired=clamp(s.speed*Math.tan(s.steer)/car.wheelbase,-maxRate,maxRate);
  const turnRate=desired*(pulling?1.08:1)+maxRate*.11*clamp(s.slip/25,-1,1);
@@ -237,11 +254,11 @@ export function step(s,track,car,keys,dt,options={}){
  s.lateralG=s.spin*s.speed/9.81;
  s.grip=clamp(1-Math.hypot(s.spin*s.speed/latLimit,friction/(grip*1.1),
    drive/grip,s.slip/32),0,1);
- s.roll=approach(s.roll,clamp(s.lateralG*.82,-1,1),6,dt);
+ s.roll=approach(s.roll,clamp(s.lateralG*.82+(s.kick||0)*(s.railSide||0)*1.6,-1,1),6,dt);
  s.pitch=approach(s.pitch,s.braking&&v>1?-1:gas?.65:0,8,dt);
  const before=s.distance;
  traffic(s,dt,track);
- walls(s,track);
+ walls(s,track,dt);
  if(s.speed>.2)s.started=true;
  if(s.started)s.time+=dt;
  const part=Math.floor(4*s.distance/track.length);

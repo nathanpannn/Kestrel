@@ -27,8 +27,16 @@ void kestrel_water_bed(uint kind, float2 shore, float2 pos, float3 base, out flo
     float mottling = sin(dot(pos,float2(0.117f,0.041f))) + 0.65f*cos(dot(pos,float2(0.09f,-0.037f)));
     bed = lerp(shallows, base * float3(0.66f,0.66f,0.82f), deep);
     bed *= contact * (1.0f + 0.095f*mottling);
+    if (kind == 0u)
+    {
+        // Fixed lakebed, independent of the animated wave coordinates.
+        float2 q = pos * float2(0.61f,0.85f) + 0.24f * sin(pos.yx * 1.73f);
+        float2 pebble = frac(q) - 0.5f;
+        float patches = 1.0f - smoothstep(0.047f,0.192f,dot(pebble,pebble));
+        bed *= 1.0f - 0.24f * patches * (1.0f-deep) * saturate(0.6f+mottling);
+    }
     if (kind == 3u)
-        bed *= lerp(0.57f,1.0f,shore.y);
+        bed *= lerp(0.43f,1.0f,smoothstep(0.01f,0.77f,shore.y));
     if (kind == 1u)
     {
         // Broken fringe just above submerged rocks. The foam fades to the
@@ -49,7 +57,7 @@ float2 kestrel_water_slope(uint kind, float2 pos, float2 shore, float2 ripple, f
     {
         float gust = sin(dot(pos,float2(0.103f,0.061f))-0.25f*seconds)
                    + cos(dot(pos,float2(0.047f,-0.185f))-0.19f*seconds);
-        return ripple * (0.019f + wind*(0.122f + 0.042f*gust));
+        return ripple * (0.019f + wind*(0.092f + 0.034f*gust));
     }
     if (kind == 1u) // Cape Sol, longer directional swell
     {

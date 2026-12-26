@@ -1,7 +1,7 @@
 // Lightweight presentation for the single occupied Kestrel. F3 keeps the full diagnostics.
 static bool hidden = false;
 auto& garage=kestrel::session;
-if(!garage.settings&&!kestrel::graphics::editing){
+if(!garage.warming&&!garage.settings&&!kestrel::graphics::editing){
     if(Input::GetKeyDownUnblocked(KeyCode::Z))garage.stable=!garage.stable;
     if(garage.open){
         if(Input::GetKeyDownUnblocked(KeyCode::Q)){garage.next_view();kestrel::graphics::cut();}
@@ -13,7 +13,7 @@ if(!garage.settings&&!kestrel::graphics::editing){
         if(Input::GetKeyDownUnblocked(KeyCode::F6))hidden=!hidden;
     }
 }
-if(garage.open ? garage.clean && !garage.settings : hidden)return;
+if(!garage.warming&&(garage.open ? garage.clean && !garage.settings : hidden))return;
 auto* canvas = ImGui::GetForegroundDrawList();
 ImFont* font = ImGui::GetFont();
 const float s = std::min(region_width / 1280.f, region_height / 720.f);
@@ -34,6 +34,40 @@ const auto slash = [&](float x, float y, float w, float h, ImU32 ink)
     canvas->AddQuadFilled(pt(x,y+h),pt(x+.32f*h,y),pt(x+.32f*h+w,y),pt(x+w,y+h),ink);
 };
 char text[160];
+if(garage.warming){
+    canvas->AddRectFilled(pt(0,0),pt(W,H),IM_COL32(9,14,21,255));
+    label(W*.5f,H*.5f-38,30,milk,kestrel::courses[garage.track].name,true);
+    label(W*.5f,H*.5f+10,17,orange,garage.road_ready?"Preparing the scene":"Loading circuit",true);
+    label(W*.5f,H*.5f+48,15,dim,"F2    Garage",true);
+    return;
+}
+const auto cup_board=[&](float x,float y){
+    canvas->AddRectFilled(pt(x,y),pt(x+578,y+182),IM_COL32(10,18,30,243),7*s);
+    auto row=[&](int n,ImU32 color,const char* car,const char* best,const char* goal,const char* gap,const char* award){
+        const float top=y+11+n*28;
+        label(x+14,top,15,color,car);label(x+168,top,15,color,best);label(x+277,top,15,color,goal);
+        label(x+386,top,15,color,gap);label(x+489,top,15,color,award);
+    };
+    row(0,dim,"CUP  /  CAR","BEST LAP","TARGET","GAP","MEDAL");
+    for(int j=0;j<kestrel::model_count;j++){
+        const auto& v=garage.setups[garage.course][j];
+        const int best=garage.millis(v.cup),goal=garage.cup_ms(garage.course,j);
+        const bool focus=j==garage.model;
+        if(focus)canvas->AddRect(pt(x+5,y+34+j*28),pt(x+573,y+61+j*28),orange,3*s);
+        char lap[24]="-",target[24],gap[24]="-";
+        const auto clock=[](char* buf,int t){snprintf(buf,24,"%d:%02d.%03d",t/60000,(t/1000)%60,t%1000);};
+        clock(target,goal);
+        if(best){clock(lap,best);snprintf(gap,sizeof(gap),"%+.3f",(best-goal)*.001);}
+        row(j+1,focus?yellow:milk,kestrel::models[j].name,lap,target,gap,
+            best&&best<=goal?"Won":v.medal?"Prior":best?"Open":"No lap");
+    }
+    const int rules=garage.cup_rules(garage.model);
+    char info[160];
+    if(rules>=0)snprintf(info,sizeof(info),"Best    %s    /    %s    /    ABS %s    TC %s    ESC %s",
+        rules&1?"Arcade":"Simulation",rules&2?"Manual":"Auto",rules&4?"on":"off",rules&8?"on":"off",rules&16?"on":"off");
+    else snprintf(info,sizeof(info),"%s",garage.selected().cup?"Earlier Cup lap    /    Setup unavailable":"Selected car    /    No Cup lap yet");
+    label(x+14,y+154,15,dim,info);
+};
 if(!garage.open){
     // Keep the lap time readable over pale skies and the grandstand canopy.
     canvas->AddRectFilledMultiColor(pt(0,0),pt(384,115),dark,clear,clear,IM_COL32(7,12,22,164));
@@ -67,6 +101,7 @@ if(garage.changing_grip()){
     if(garage.result)canvas->AddRectFilled(pt(W*.5f-290,62),pt(W*.5f+290,212),dark,6*s);
     label(W*.5f,73,18,milk,garage.notice,true);
     if(garage.result){
+        cup_board(W*.5f-289,220);
         std::snprintf(text,sizeof(text),"R   Retry      Enter   %s %s      F2   Garage",
             garage.medals()==kestrel::course_count?"Improve":"Next",kestrel::courses[garage.next_cup()].name);
         label(W*.5f,100,16,orange,text,true);

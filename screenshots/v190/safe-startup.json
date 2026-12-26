@@ -1,0 +1,80 @@
+{
+  "frames": 1451,
+  "joined": 1451,
+  "render_offset": 1,
+  "frame_discontinuities": 0,
+  "display_observations": {
+    "uncaptured": 1451
+  },
+  "ambiguous_presents": 0,
+  "unmatched_capture_rows": 0,
+  "dimensions_output_base_input": [
+    [
+      1280,
+      720,
+      1280,
+      720,
+      857,
+      482
+    ],
+    [
+      1280,
+      720,
+      1920,
+      1080,
+      1286,
+      723
+    ]
+  ],
+  "peak_commit_mib": 3699.89453125,
+  "peak_vram_sample_mb": 1723.0,
+  "warming_frames": 1151,
+  "metrics": {
+    "update_ms": {
+      "n": 1451,
+      "peak": 934.5344,
+      "p95": 12.8352,
+      "p99": 21.7695
+    },
+    "gpu_ms": {
+      "n": 75,
+      "peak": 105.7514,
+      "p95": 10.5098,
+      "p99": 105.7514
+    },
+    "limiter_ms": {
+      "n": 1418,
+      "peak": 18.251,
+      "p95": 6.4936,
+      "p99": 6.8755
+    },
+    "wake_to_present_ms": {
+      "n": 1451,
+      "peak": 933.6125,
+      "p95": 8.9076,
+      "p99": 19.0618
+    },
+    "acquire_ms": {
+      "n": 1451,
+      "peak": 100.5091,
+      "p95": 0.0062,
+      "p99": 0.0103
+    },
+    "present_ms": {
+      "n": 1451,
+      "peak": 9.1479,
+      "p95": 0.7701,
+      "p99": 1.2366
+    },
+    "return_interval_ms": {
+      "n": 1451,
+      "peak": 1074.7497,
+      "p95": 14.4751,
+      "p99": 25.6623
+    },
+    "displayed_ms": {
+      "n": 0
+    }
+  },
+  "warm_drive_screen": "insufficient data"
+}

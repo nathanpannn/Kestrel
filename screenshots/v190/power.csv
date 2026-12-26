@@ -1,0 +1,9 @@
+phase,power,charge_ratio,watts,state,temperature_C,clock_MHz
+ember1440-start,Online,0.15,7.13, P5, 56, 615
+ember1440-end,Online,0.15,7.82, P5, 59, 405
+port4k-start,Online,0.15,7.24, P5, 59, 405
+port4k-end,Online,0.15,7.83, P5, 57, 510
+port1440-start,Online,0.15,7.88, P5, 57, 510
+port1440-end,Online,0.15,13.26, P0, 57, 1230
+ember4k-start,Online,0.15,13.15, P0, 57, 1230
+ember4k-end,Online,0.15,7.48, P5, 57, 840

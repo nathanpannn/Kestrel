@@ -1,20 +1,26 @@
 # Kestrel Motorsport
 
-Drive four original cars across nine circuits. Learn controlled slides in Arcade, switch to Simulation for full control of corner entry, or chase local Cup targets in the Swift 1.6.
+Drive four original cars across nine circuits. Brake into each corner in Simulation, try assisted cornering in Arcade or chase nine Cup wins with a favourite car.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.8.0/Kestrel-v1.8.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.8.0/Kestrel-v1.8.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.0/Kestrel-v1.9.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.0/Kestrel-v1.9.0-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/v150/garage.jpg)
 
-## Inside v1.8.0
+## Inside v1.9.0
 
-**The same nine circuits return with their timing gates intact.** Look for plants rooted in the banks at Ember Pass, more varied rock faces at Red Mesa and waves that break differently in sheltered water and along exposed shores. [See the circuit guide](VISUALS.md).
+**Cup is a solo championship.** The garage and finish board show all four cars on the selected circuit. Each target is 20% quicker than in v1.8.0, including Swift’s allowance. Equal the target to win. A valid miss still counts as a best. Earlier medals and unlocks stay saved. The current count uses the new times.
 
-**On Windows**, press **G** in the garage. The **60 FPS setup** is a starting point for slower systems. **Render base** follows the window up to 1080p by default. Select Native, 900p or 720p to change it. The readout shows output, render base and the actual input to reconstruction, which can differ from the requested percentage. Choose **Rain on lens → Reduced** to clear the view without changing grip, spray or scoring. Compatible v1.6.0 and v1.7.0 replays still work.
+**Time Trial** keeps the previous benchmarks and its own personal bests. On Windows, Alpine Ring is a timed sprint through five gates. The other eight circuits and all browser and Android Time Trials use laps.
+
+**New drivers start in Simulation.** Existing handling choices carry over. Your car, assists and transmission travel with you between circuits. Paint and wheels belong to each car. A shallow brush scrubs speed. Hit a rail at a steeper angle and expect to steer through the recovery.
+
+Look for layered rock at Red Mesa, uneven blossom cover at Sakura GP and shorter foam crests at Cape Sol. Windows adds shallow lakebed variation and local rain detail on the harbour. [Review the test results and pending hardware checks](screenshots/v190/README.md).
+
+**On Windows**, press **G** in the garage. The **60 FPS setup** is a starting point for slower systems. **Render base** follows the window up to 1080p by default. Select Native, 1440p, 900p or 720p to change it. A base smaller than the output adds a final scaling step. Try 50% input at a native 4K base for a requested 1920 × 1080 source. The readout shows output, render base and the actual input to reconstruction, which can differ from the requested percentage. Choose **Rain on lens → Reduced** to clear the view without changing grip, spray or scoring. Compatible v1.6.0 through v1.8.0 replays still work.
 
 **On the web and Android**, try the optional rain at Port Azure. It changes the view only. Battery Saver targets 30 FPS and pauses the rain effect. Auto adjusts detail to pursue 60 FPS. [See the measurements and hardware limits](screenshots/v180/README.md).
 
-## Returning from v1.6.0
+## Returning drivers
 
 **Cup now keeps its own reference lap.** Your time, sector splits and ghost belong to the same event, car, circuit, handling, assists and conditions. Your overall best and earlier medals remain visible. If an old Cup time has no matching ghost, your next valid Cup lap creates a usable reference.
 
@@ -32,12 +38,19 @@ Drive four original cars across nine circuits. Learn controlled slides in Arcade
 
 The Cup includes nine circuits. **Cape Sol** starts beside a lighthouse and opens into a fast right turn. **Ember Pass** sends you through a red timber bridge into a tight left. Choose either circuit in the last two slots of the garage.
 
-| Circuit | Distance | Cup target | Swift 1.6 target |
-| --- | ---: | ---: | ---: |
-| [Cape Sol](#cape-sol--341-km) | 3,409 m | 2:10 | 2:21 |
-| [Ember Pass](#ember-pass--342-km) | 3,420 m | 2:25 | 2:37 |
+| Circuit | Kestrel, Meridian GT and Vela R | Swift 1.6 |
+| --- | ---: | ---: |
+| Alpine Ring | 0:56.00 | 1:00.80 |
+| Red Mesa | 1:05.60 | 1:11.20 |
+| Port Azure | 1:07.20 | 1:12.80 |
+| Corsa Verde | 1:40.00 | 1:48.00 |
+| Sakura GP | 2:04.00 | 2:14.40 |
+| Marina Lights | 2:16.00 | 2:27.20 |
+| Old Quay | 1:28.00 | 1:35.20 |
+| Cape Sol | 1:44.00 | 1:52.80 |
+| Ember Pass | 1:56.00 | 2:05.60 |
 
-Existing records, ghosts and medals stay with their original circuits. If you completed the first seven events with one car, pick that car and continue the Cup at Cape Sol.
+The board shows the best Cup lap across setups. Its gap is best minus target. Live splits and ghosts use only a matching setup. A missing ghost leaves your time intact.
 
 A scored lap needs two ordered sector gates and a forward finish under the same rules. A reset, wrong-way shortcut or assist change ends eligibility. Crash tests and replay cannot award medals. Previous unclassified times appear as legacy records. A missing ghost can be replaced by setting a new best. **Session only** means progress has not reached local storage.
 
@@ -55,7 +68,7 @@ On a touchscreen, tap **Studio** or drag across the car to turn it. Tap the fram
 
 ## Driving and drifting
 
-**Arcade** is the default. Hold the accelerator on the approach and steer into the bend. Arcade eases off the throttle and helps brake before tight corners. Tap A or D for corrections, then hold the key for a tighter line. **Simulation** leaves entry speed to you.
+**Arcade** assists with braking. Hold the accelerator on the approach and steer into the bend. Arcade eases off the throttle and helps brake before tight corners. Tap A or D for corrections, then hold the key for a tighter line. **Simulation** leaves entry speed to you.
 
 To drift, get up to about 50 km/h, turn and briefly hold **Space** or the **Drift** button. Release the handbrake while keeping some throttle. Ease the steering back or briefly steer against the slide to straighten up. The drift indicator shows your angle. On Windows a controller's east face button also applies the handbrake.
 
@@ -79,7 +92,7 @@ Records stay on the current device and installation. If local storage is blocked
 
 ## Windows
 
-Download **Kestrel-v1.8.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.9.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -106,7 +119,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.8.0/Kestrel-v1.8.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.0/Kestrel-v1.9.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All four cars and nine circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 

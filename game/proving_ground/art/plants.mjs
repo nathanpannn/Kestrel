@@ -95,7 +95,8 @@ export function nursery(ctx){
        const leaves=pink&&k===1&&j%2===0;
        // Vary clusters by limb. Expose a little of the fork and cool
        // the shaded underside without changing the layout RNG sequence.
-       const cluster=.81+.12*cos(3*angle+phase);
+       const blossom=.5+.5*sin(.19*tip[0]+.34*tip[2]+phase);
+       const cluster=.69+.23*blossom+.145*cos(3*angle+phase);
        const root=pink&&!leaves?lerp(start,tip,.28):start;
        const petals=pink&&k===2&&j%3===0?shadeFlowers:group;
        spray(leaves?foliage[2]:petals,pink&&!leaves?0:1,root,end,radial(t+1.57,breadth*(pink?cluster:1),h*rand(-.09,.09)),normal,k%2===0);
@@ -151,7 +152,9 @@ export function parkland(ctx){
  const shade=m('basalt',[.151,.143,.127,.84]);
  const available=(x,z,r)=>!ctx.reserved(x,z,r)&&clearance(x,z)>r+10.8&&!used.some(([a,b,d])=>(x-a)**2+(z-b)**2<(.79*(r+d))**2);
  function grow(p,h,close,flower){
+   // Stands share an age envelope. Keep the original clearance reservation.
    const w=h*.452;
+   if(name==='verde')h*=.84+.16*sin(.046*p[0]+.063*p[2])*cos(.012*p[2]);
    if(!available(p[0],p[2],w))return;
    used.push([p[0],p[2],w]);
    p[1]+=ctx.height(p[0],p[2]);
@@ -259,7 +262,7 @@ export function parkland(ctx){
    for(let k=0;k<8;k++)face(cover,edge[k],edge[(k+1)%8],top,null,Y);
    for(let k=0;k<6;k++)plants.tuft(lerp(edge[k],top,.23),rand(.43,.926),rand(1.3,2.5),k%3);
    if(pink)for(let k=0;k<7;k++){
-     const d=rand(11.04,13.68),f=rand(-3.42,3.42);
+     const d=rand(11.04,13.68),f=rand(-2.4,4.3)+1.05*sin(j*.13);
      const lift=rand(.017,.031),a=at(d-.21,f),b=at(d,f+.24),c=at(d+.15,f+.02),e=at(d,f-.14);
      litter(ctx,petals,[a,b,c],lift);
      litter(ctx,petals,[a,c,e],lift);

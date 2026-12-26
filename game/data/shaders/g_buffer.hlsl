@@ -2286,11 +2286,11 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
         [branch]
         if (kind == 2u && rain_weather_rain() > 0.0f && pixel_m < 0.024f && resolved > 0.0f)
             slope += rain_ripples(world_uv,rain_weather_rain(),seconds) *
-                (0.38f*resolved*(1.0f-smoothstep(0.006f,0.024f,pixel_m)));
+                ((0.32f + 0.13f*sin(dot(world_uv,float2(.63f,.94f)) + seconds*.61f))*resolved*(1.0f-smoothstep(0.006f,0.024f,pixel_m)));
         normal = normalize(float3(-slope.x,1.0f,-slope.y));
         albedo.rgb = bed;
-        float distant_blur = kind == 3u ? 0.176f : 0.115f;
-        roughness = clamp(material.roughness + distant_blur*(1.0f-resolved) + 0.035f*(1.0f-offshore),0.095f,0.39f);
+        float distant_blur = kind == 3u ? 0.204f : 0.133f;
+        roughness = clamp(material.roughness + distant_blur*(1.0f-resolved) + 0.035f*(1.0f-offshore) + (kind==3u ? 0.075f*(1.0f-shore.y) : 0.0f),0.095f,0.39f);
         metalness = 0.0f;
         // PBR handles Fresnel with IOR 1.333 and the same visible scene
         // reflections as the car. Sky IBL is available on the raster path.

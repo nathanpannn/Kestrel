@@ -375,3 +375,27 @@ header span{font-size:.6em;letter-spacing:.16em}
  #swatches{gap:9px}
  #swatches button{width:34px;height:34px}
 }
+
+/* All four Cup times remain visible beside the model picker, even on phones. */
+.cupBoard{color:#e1eaf3;font:600 clamp(11px,1.05vw,16px)/1.45 system-ui;font-variant-numeric:tabular-nums;background:#0a1422ef;padding:.55em .7em;border-radius:10px;border:1px solid #ffffff21}
+#garageCup{position:absolute;right:var(--safe);top:14.5vh;width:min(57vw,640px);pointer-events:none}
+.cupBoard>div{display:grid;grid-template-columns:1.25fr 1.15fr 1.15fr .95fr .83fr;align-items:center;text-align:right;white-space:nowrap;gap:.24em;padding:.22em .36em}
+.cupBoard>div span:first-child{text-align:left}
+.cupBoard .head,.cupBoard small,#result .cupBoard small{display:block;color:#a6b7cb;font-size:.92em;letter-spacing:.02em}
+.cupBoard div.head{display:grid}
+.cupBoard small{padding:.22em .36em 0}
+.cupBoard .picked{background:#37251f;outline:1px solid #fa9164;border-radius:4px;color:white}
+#finishCup{margin-bottom:8px;font-size:clamp(11px,1.45vh,14px)}
+@media(max-height:540px) and (orientation:landscape){
+ #garageCup{font-size:clamp(9px,1.6vw,12px);top:15vh;width:59vw}
+ .cupBoard>div{padding:.04em .2em}
+ #result:has(#finishCup:not([hidden]))>div{width:min(96vw,1050px);display:grid;grid-template-columns:43% 1fr;column-gap:10px;align-items:center;padding:9px}
+ #finishCup{grid-column:2;grid-row:1/6;font-size:clamp(9px,1.6vw,12px);margin:0;padding:.3em}
+ #resultActions{grid-column:1/-1}
+ #result:has(#finishCup:not([hidden])) #splits{grid-column:1;gap:3px}
+ #result:has(#finishCup:not([hidden])) #splits button{padding:4px}
+ #result p,#result h2{margin:2px 0}
+ #result:has(#finishCup:not([hidden])) #splits button small{font-size:10px}
+}
+@media(max-width:700px){.cupBoard{padding:.36em;font-size:10px}}
+@media(orientation:portrait){#garageCup{top:32vh;left:var(--safe);width:auto}}

@@ -89,12 +89,12 @@ export function breakers(ctx,x,z,rx,rz,ring,previous){
  for(let k=0;k<ring.length;k++){
    const n=(k+1)%ring.length;
    if(Math.max(previous[k][1],previous[n][1])>=-1.17||Math.min(ring[k][1],ring[n][1])<-.89)continue;
-   const hi=j=>at(j,-.96+.067*sin(j*3+x),.039);
+   const hi=j=>at(j,-.92+.081*sin(j*3+x)+.043*cos(j*2-z),.039);
    face(wet,at(k,-1.23,.039),at(n,-1.23,.039),hi(n),hi(k),-1);
-   if((previous[k][0]-x)/rx>.06 || sin(z+3*k)<-.67)continue;
+   if((previous[k][0]-x)/rx>.06 || sin(.85*z+3*k)+.36*cos(x+1.7*k)<-.49)continue;
    const fetch=sat((x-previous[k][0])/rx);
    const white=(j,t)=>at(j,-1.132+.019*cos(j+z),.04+t*(.35+.92*fetch)*(.71+.48*sin(z*.142+2*j)));
-   face(pale,white(k,0),white(n,0),white(n,.72),white(k,.85),Y);
+   face(pale,white(k,0),white(n,0),white(n,.56+.21*sin(z+k)),white(k,.71+.23*cos(x-k)),Y);
  }
 }
 

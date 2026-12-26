@@ -42,6 +42,9 @@ namespace kestrel::trace
             unsigned steps,cuts,mounts,shaders,pipelines;
             int generation,preset,scale,width,height,upscaler,cap;
             bool saving,shared,rt;
+            uint64_t wake;
+            double pacing;
+            bool warming;
             Scene view;
         };
         struct Log
@@ -53,7 +56,7 @@ namespace kestrel::trace
                 std::ofstream out("logs/kestrel-frames.csv");
                 out<<"time_ms,update_ms,lap_s,track,laps,garage,replay,running,unix_ms,cpu_sample_ms,gpu_sample_ms,render_sample_ms,"
                        "sample_frame,physics_wait_ms,physics_ms,steps,ram_sample_mb,vram_sample_mb,cut_count,mount_count,"
-                       "last_mount_ms,shared_geometry,shader_queue,pipeline_queue,saving,generation,preset,scale_pct,width,height,upscaler,cap,rt_reflections,"<<Scene::fields<<'\n';
+                       "last_mount_ms,shared_geometry,shader_queue,pipeline_queue,saving,generation,preset,scale_pct,width,height,upscaler,cap,rt_reflections,limiter_wake_qpc,limiter_ms,warming,"<<Scene::fields<<'\n';
                 out<<std::fixed<<std::setprecision(4);
                 for(const auto& r:rows){
                     out<<r.time<<','<<r.delta<<','<<r.elapsed<<','<<r.track<<','<<r.laps<<','
@@ -61,7 +64,7 @@ namespace kestrel::trace
                        <<r.render<<','<<r.sample<<','<<r.wait<<','<<r.physics<<','<<r.steps<<','<<r.ram<<','<<r.vram<<','
                        <<r.cuts<<','<<r.mounts<<','<<r.mount<<','<<r.shared<<','<<r.shaders<<','<<r.pipelines<<','
                        <<r.saving<<','<<r.generation<<','<<r.preset<<','<<r.scale<<','<<r.width<<','<<r.height<<','
-                       <<r.upscaler<<','<<r.cap<<','<<r.rt;
+                       <<r.upscaler<<','<<r.cap<<','<<r.rt<<','<<r.wake<<','<<r.pacing<<','<<r.warming;
                     r.view.write(out);
                 }
             }
@@ -77,7 +80,8 @@ namespace kestrel::trace
             float(proving_view::last_mount_ms),Profiler::GetCapturedFrameNumber(),stats.steps,graphics::cuts,
             proving_view::mount_count,RHI_Compiler::Shaders().GetPendingCount(),RHI_Compiler::Pipelines().GetPendingCount(),
             ui.generation,graphics::current.preset,graphics::effective_scale,graphics::internal_width,graphics::internal_height,
-            graphics::appliedAA,graphics::caps[graphics::current.cap],ui.pending_save.valid(),proving_view::last_shared,graphics::active_reflections,scene(ui,ui.progress_m)});
+            graphics::appliedAA,graphics::caps[graphics::current.cap],ui.pending_save.valid(),proving_view::last_shared,graphics::active_reflections,
+            limiter_wake.load(std::memory_order_relaxed),Timer::GetPacingTimeMs(),ui.warming,scene(ui,ui.progress_m)});
     }
 
     static bool enabled()

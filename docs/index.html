@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="application-version" content="1.8.0">
+<meta name="application-version" content="1.9.0">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0a0f16">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kestrel Motorsport</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="manifest" href="site.webmanifest">
-<link rel="stylesheet" href="garage.css?v=1.8.0">
+<link rel="stylesheet" href="garage.css?v=1.9.0">
 </head>
 <body>
 <canvas id="scene" aria-label="Kestrel race view"></canvas>
@@ -20,8 +20,9 @@
 <button id="reference" title="Material reference (L)" aria-label="Show material reference" aria-keyshortcuts="L"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a6.7 9 0 0 0 0 18zm0 3h6m-6 4h8m-8 4h8m-8 4h6"/></svg></button>
 <button id="photo" title="Hide interface (F6) · Tap to return" aria-label="Clean showroom view. Tap to return." aria-keyshortcuts="F6"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><circle cx="12" cy="12" r="4"/></svg></button>
 </div>
-<button id="tune" disabled>SETUP <strong id="feel">Arcade</strong></button></header>
+<button id="tune" disabled>SETUP <strong id="feel">Simulation</strong></button></header>
 <div id="orbit" title="Drag to rotate · Scroll to zoom · Tap to change view"></div>
+<div class="cupBoard" id="garageCup" hidden></div>
 <section id="models">
 <div class="row eyebrow">GARAGE &nbsp; / &nbsp; <span id="index">01 OF 04</span><div class="arrows"><button id="prev" aria-label="Previous car">‹</button><button id="next" aria-label="Next car">›</button></div></div>
 <h1 id="name">Kestrel</h1><div id="class">SPORT COUPE</div>
@@ -59,7 +60,7 @@
 <aside id="unsaved" role="status" hidden>Session only</aside>
 <section id="result" hidden role="dialog" aria-labelledby="outcome">
  <div><small id="cupStatus"></small><h2 id="outcome"></h2>
- <p id="gap"></p><div id="splits" aria-label="Sector comparison"></div>
+ <p id="gap"></p><div class="cupBoard" id="finishCup" hidden></div><div id="splits" aria-label="Sector comparison"></div>
  <p id="challenge"></p>
  <div id="resultActions">
  <button id="again">Retry</button><button id="advance"></button>
@@ -123,6 +124,6 @@
   <button id="wide" hidden>OPEN LANDSCAPE</button>
 </section>
 <div id="error" hidden role="alert"><span id="errorText"></span><button id="retry">RETRY</button></div>
-<script type="module" src="game.js?v=1.8.0"></script>
+<script type="module" src="game.js?v=1.9.0"></script>
 </body>
 </html>

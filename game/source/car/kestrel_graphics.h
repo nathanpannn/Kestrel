@@ -6,7 +6,7 @@ namespace spartan::kestrel::graphics
 {
     enum Preset { Performance, Balanced, Quality, Custom };
     inline constexpr const char* names[] = {"Performance", "Balanced", "Quality", "Custom"};
-    inline constexpr int scales[] = {67,75,83,100};
+    inline constexpr int scales[] = {67,75,83,100,50};
     // Saved cap indices 0..5 belong to the original graphics profile.
     inline constexpr int caps[] = {60,90,120,144,240,10000,80};
     inline constexpr int next_cap[] = {6,2,3,4,5,0,1};
@@ -49,10 +49,10 @@ namespace spartan::kestrel::graphics
             int version;
             if(!(input>>version>>p.preset>>p.scale>>p.upscaler>>p.grass>>p.cap
                 >>p.reflections>>p.local>>p.gi>>p.halfRays>>p.halfAO>>p.fullscreen)||
-                (version<1||version>3)||p.preset<Performance||p.preset>Custom||p.scale<0||p.scale>3||
+                (version<1||version>3)||p.preset<Performance||p.preset>Custom||p.scale<0||p.scale>4||
                 p.upscaler<0||p.upscaler>5||p.grass<0||p.grass>3||p.cap<0||p.cap>6)return false;
             if(version>=2 && (!(input>>p.water>>p.terrain>>p.mapping)||p.water<0||p.water>2||p.terrain<0||p.terrain>2))return false;
-            if(version>=3 && (!(input>>p.base>>p.reducedLens)||p.base<0||p.base>3))return false;
+            if(version>=3 && (!(input>>p.base>>p.reducedLens)||p.base<0||p.base>4))return false;
             if(p.preset!=Custom)p.select(p.preset);
             *this=p;
             return true;

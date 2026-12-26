@@ -1,4 +1,4 @@
-# Kestrel Motorsport circuit guide · v1.8.0
+# Kestrel Motorsport circuit guide · v1.9.0
 
 ## Garage and camera controls
 
@@ -30,7 +30,7 @@ Each lap has four stretches of distinctive scenery. Use the gaps between them to
 | **Cape Sol** · 3,409 m | Beacon point 152–365 | Upper terrace 935–1,110 | Aqueduct road 1,895–2,290 | Sailing club 2,900–3,190 |
 | **Ember Pass** · 3,420 m | Timber crossing 264–475 | Railway cut 818–1,080 | Maple bend 2,045–2,300 | Fire lookout 2,820–3,175 |
 
-## What to look for in v1.8.0
+## What to look for in v1.9.0
 
 - **Alpine Ring** · Blue markers lead into the ice and snow section at roughly 780–1,020 m. Beyond it, turquoise shallows meet wet stone slabs and loose pebbles.
 - **Red Mesa** · Sandstone layers run through the arch pillars. Fragments collect at the foot of the stepped quarry.
