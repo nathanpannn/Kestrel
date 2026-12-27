@@ -7,12 +7,12 @@ canvas,main,#race,#paused{position:absolute;inset:0;width:100%;height:100%}
 button{cursor:pointer;color:white;border:1px solid #bccce635;background:#192230d9;border-radius:7px;font:600 14px Inter,Arial,sans-serif;min-height:42px;transition:background .14s}
 button:focus-visible{outline:2px solid white;outline-offset:3px}
 button:active,button.held{background:#e25a30;transform:scale(.96)}
-#garage{background:linear-gradient(90deg,#080e16 0%,#080e16af 27%,transparent 58%),linear-gradient(#080e1694,transparent 22%,transparent 52%,#080e16 92%);padding:var(--top) var(--safe)}
+#garage{--model-panel:clamp(262px,27vw,520px);background:linear-gradient(90deg,#080e16 0%,#080e16af 27%,transparent 58%),linear-gradient(#080e1694,transparent 22%,transparent 52%,#080e16 92%);padding:var(--top) var(--safe)}
 header,#paused>div{letter-spacing:.25em;font-weight:700;font-size:clamp(14px,1.7vw,27px);display:flex;align-items:center;gap:14px}
 header{margin-top:1.4vh}
 .logo{display:inline-block;height:1em;width:.32em;background:var(--accent);box-shadow:.52em 0 #fff,1.04em 0 #fff;transform:skewX(-19deg);margin-right:1.1em}
 header span{border-left:1px solid #ffffff50;padding-left:18px;letter-spacing:.2em;color:var(--muted);font-size:.57em}
-#models{position:absolute;top:23%;width:clamp(262px,27vw,520px)}
+#models{position:absolute;top:23%;width:var(--model-panel)}
 .row,.arrows,footer,#specs{display:flex;align-items:center;gap:8px}
 .eyebrow,#class,.selector,#specs,#hint,#timing small{font-size:clamp(11px,1vw,16px);letter-spacing:.09em;color:var(--muted);font-weight:600}
 .eyebrow{color:var(--accent)}
@@ -73,7 +73,7 @@ footer{margin-top:2vh}
 @media(pointer:coarse){#hint{font-size:0}#hint:before{content:'Tap to choose your circuit';font-size:12px}}
 @media(orientation:landscape) and (max-height:620px){
 :root{--edge:3vw;--foot:max(10px,env(safe-area-inset-bottom));--top:max(10px,env(safe-area-inset-top))}
-header{margin:0}#models{top:16%;width:32vw}.eyebrow{font-size:10px}.arrows button{min-height:36px;width:40px}
+header{margin:0}#garage{--model-panel:32vw}#models{top:16%}.eyebrow{font-size:10px}.arrows button{min-height:36px;width:40px}
 h1{font-size:clamp(28px,4.2vw,38px);margin:1vh 0}#class{font-size:10px}#specs{font-size:10px;margin-top:2.2vh;padding-top:2vh;gap:28px}#specs strong{font-size:17px;margin-top:3px}
 .selector{margin:0}.selector button{min-height:31px;font-size:12px}.track{padding:.8vh 1vw;gap:1vw}.track b{font-size:15px}.track small{font-size:10px;margin-top:3px}.track svg{height:10vh;width:27%}footer{margin-top:1.8vh}#go{height:42px}#map{width:94px}#rev{min-width:115px;padding:7px}#speed{font-size:28px}
 }
@@ -89,7 +89,7 @@ h1{font-size:clamp(28px,4.2vw,38px);margin:1vh 0}#class{font-size:10px}#specs{fo
 @media(max-height:680px) and (orientation:portrait){#specs{display:none}.track{padding:6px 0}.selector{margin:0}#go{height:44px}}
 @media(orientation:landscape) and (max-width:735px){
  :root{--edge:15px}
- .track b{font-size:13px}.track .type{display:none}#models{width:35vw}
+ .track b{font-size:13px}.track .type{display:none}#garage{--model-panel:35vw}
  #steering,#pedals{gap:6px}#steering button{width:11vw}
  #pedals [data-key=hand]{bottom:calc(100% + 8px);right:0}
  #map{width:72px}#rev{bottom:var(--foot);min-width:100px}
@@ -291,7 +291,7 @@ header span{font-size:.6em;letter-spacing:.16em}
  #message{font-size:11px;letter-spacing:.09em}
 }
 @media(orientation:landscape) and (max-width:630px){
- #models{width:37vw}
+ #garage{--model-panel:37vw}
  .eyebrow{font-size:9px;letter-spacing:.03em}
  .arrows{gap:3px}
  .arrows button{width:33px}
@@ -398,4 +398,9 @@ header span{font-size:.6em;letter-spacing:.16em}
  #result:has(#finishCup:not([hidden])) #splits button small{font-size:10px}
 }
 @media(max-width:700px){.cupBoard{padding:.36em;font-size:10px}}
+/* Both sides reserve the larger display cutout inset. Keep a touch gap
+   between the car selector and the first column even on notched phones. */
+@media(orientation:landscape){
+ #garageCup{max-width:calc(100% - 2 * var(--safe) - var(--model-panel) - 12px)}
+}
 @media(orientation:portrait){#garageCup{top:32vh;left:var(--safe);width:auto}}

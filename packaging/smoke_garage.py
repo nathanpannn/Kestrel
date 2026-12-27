@@ -33,6 +33,21 @@ with ThreadingHTTPServer(('127.0.0.1',0),Serve) as server,sync_playwright() as p
     first=['cup',True,True,2,2]
     page.locator('.track').nth(5).tap()
     check(5,0,first)
+    # Landscape cutouts reserve space on both sides in Android WebView.
+    for width,height,inset in [(568,320,15),(670,320,38),(812,375,44),(844,390,68),(932,430,64)]:
+        page.set_viewport_size({'width':width,'height':height})
+        gap,clipped=page.evaluate('''async inset=>{
+          document.documentElement.style.setProperty('--safe',inset+'px');
+          await document.fonts.ready;
+          const board=document.querySelector('#garageCup').getBoundingClientRect();
+          const arrows=document.querySelector('#models .arrows').getBoundingClientRect();
+          const clipped=[...document.querySelectorAll('#garageCup span')].some(cell=>
+            cell.getBoundingClientRect().right>board.right||cell.scrollWidth>cell.clientWidth+1);
+          return [board.left-arrows.right,clipped];
+        }''',inset)
+        assert gap>=8 and not clipped,(width,height,gap,clipped)
+    page.evaluate("document.documentElement.style.removeProperty('--safe')")
+    page.set_viewport_size({'width':670,'height':320})
     page.tap('#next')
     check(5,1,['cup',True,True,0,0])
     page.evaluate("customize({paint:4})")
