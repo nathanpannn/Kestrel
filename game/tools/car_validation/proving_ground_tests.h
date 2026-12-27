@@ -151,7 +151,7 @@ namespace road_tests
         check("key symmetry and return to center",std::abs(left[0]+cruise[0])<.005f && std::abs(cruise[2])<.03f && std::abs(low[2])<.03f,left[0],cruise[2]);
         check("key release from either direction",std::abs(low[2])<.03f && std::abs(left[2])<.03f,low[2],left[2]);
         struct Turn { float slip=0, heading=0, speed=0, exit=0, yaw=0; int drift_ticks=0; };
-        auto turn=[&](bool arcade,float direction,float speed,bool hand, int hold=200)
+        auto turn=[&](bool arcade,float direction,float speed,bool hand,int hold=200,int tap=0,float gas=.65f)
         {
             car::Simulation v; rig.initialize(v,spec);
             v.proving.arcade=arcade;
@@ -159,9 +159,9 @@ namespace road_tests
             Turn out;
             for (int i=0;i<hold+320;++i)
             {
-                v.set_throttle(.65f);
+                v.set_throttle(gas);
                 v.set_steering(i<hold?direction:0,false,true);
-                v.set_handbrake(hand && i>=28 && i<hold ? 1.f : 0.f);
+                v.set_handbrake(hand && i>=28 && i<hold && (!tap || i<28+tap) ? 1.f : 0.f);
                 rig.step(v);
                 const auto* body=v.get_body();
                 const auto forward=body->getGlobalPose().q.getBasisVector2();
@@ -192,6 +192,14 @@ namespace road_tests
         check("Drift: straighten after release, degrees and yaw rate",
             std::abs(right.exit)<2 && std::abs(right.yaw)<.15f &&
             std::abs(drift_left.exit)<2 && std::abs(high_drift.exit)<2,right.exit,right.yaw);
+        // At 200 Hz the handbrake is down for 120 ms. Keep steering through
+        // the corner, then release it and verify that the slide settles.
+        const auto tap=turn(true,1,22,true,200,24,1.f);
+        const auto coast=turn(true,-1,22,true,200,24,0.f);
+        check("Arcade keyboard drift tap with throttle and on lift-off",
+            tap.drift_ticks>70 && coast.drift_ticks>50 && tap.slip<36 && coast.slip<36 &&
+            std::abs(tap.exit)<3 && std::abs(tap.yaw)<.15f &&
+            std::abs(coast.exit)<3 && std::abs(coast.yaw)<.15f,tap.slip,coast.slip);
         struct Sample { float x, z; };
         std::vector<Sample> path;
         for(int i=0;i<40;++i) path.push_back({0.f,i*5.f});
@@ -199,6 +207,19 @@ namespace road_tests
         float straight=spartan::kestrel::bend_speed(path,0,60,0,25,false);
         float entry=spartan::kestrel::bend_speed(path,0,200,0,25,false);
         check("Arcade 40 m bend approach and entry speed",straight>39 && entry>18 && entry<21,straight,entry);
+        const float approach=spartan::kestrel::bend_speed(path,0,60,0,25,false,true);
+        const float dry_entry=spartan::kestrel::bend_speed(path,0,200,0,25,false,true);
+        const float wet_entry=spartan::kestrel::bend_speed(path,0,200,0,25,false,true,1.f);
+        check("Keyboard braking leaves turn-in room on dry and wet bends",
+            approach<straight && approach>dry_entry && dry_entry<entry &&
+            std::abs(dry_entry-std::sqrt(40.f*6.6f))<.1f && std::abs(wet_entry-std::sqrt(40.f*5.f))<.1f &&
+            spartan::kestrel::bend_speed(path,0,200,0,-25,false,true)==76.f,dry_entry,wet_entry);
+        const auto steer_bend=[&](float input){
+            return spartan::kestrel::bend_steering(path,40,0,200,0,16,input);
+        };
+        check("Arcade can ease a turn but cannot steer for the driver",
+            steer_bend(1)>0 && steer_bend(1)<1 && steer_bend(-1)==-1 &&
+            steer_bend(0)==0 && steer_bend(.25f)==.25f,steer_bend(1),steer_bend(-1));
         auto steer=[&](bool flat)
         {
             car::Simulation v; rig.initialize(v,spec);

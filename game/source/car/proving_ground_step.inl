@@ -53,6 +53,8 @@ void Simulation::tick_proving_ground(float dt)
     g.commands=0;
     if (cmd & State::repair)
     {
+        g.drift_hold=g.drift_blend=g.slip_degrees=0.f;
+        g.drifting=false;
         g.damage={};
         g.thermal_damage=g.synchro=0;
         g.coolant=78; g.oil=72; g.fuel=42;

@@ -128,7 +128,7 @@ if(garage.open)
             IM_COL32(238,240,245,255),IM_COL32(32,156,115,255),IM_COL32(137,59,199,255)};
         canvas->AddCircleFilled(pt(px+218,py+371),8*s,samples[cfg.paint],24);
         if(item(9,"Wheel finish",finishes[cfg.rims]))cfg.rims=(cfg.rims+1)%3;
-        label(px+34,py+423,16,dim,cfg.arcade?"Arcade helps with corner speed. Steer and tap Space at speed to start a slide.":"Simulation leaves corner speed to you. Use the handbrake and countersteer.");
+        label(px+34,py+423,16,dim,cfg.arcade?"Auto braking in bends. Hold A/D and tap Space over 40 km/h. Release A/D to straighten.":"Simulation leaves corner speed to you. Use the handbrake and countersteer.");
         if(cfg.manual)label(px+34,py+448,16,yellow,"Manual gearbox     Shift   Clutch       Page Up / Down   Change gear");
         else label(px+34,py+448,16,dim,garage.course==0?"Try Crash test on Alpine Ring or set target laps in the Cup.":"Crash test is available on Alpine Ring. Cup progress is saved for each car.");
         snprintf(text,sizeof(text),"CUP   %d / %d    Target %.3f s    %s",garage.medals(),kestrel::course_count,garage.cup_ms(garage.course,garage.model)*.001,garage.earns(garage.course,garage.model,cfg.cup)?"WON":cfg.medal?"PRIOR":"");

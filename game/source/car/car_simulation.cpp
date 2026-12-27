@@ -587,12 +587,16 @@ namespace car
         const float deadzone = PxClamp(spec.steering_deadzone, 0.0f, 0.95f);
         const float stick = copysignf(PxMax(fabsf(raw) - deadzone, 0.0f) / (1.0f - deadzone), raw);
         float limit = get_steering_speed_limit();
+        float corner_boost = 0.f;
         if (keys)
         {
             // The rack still applies the 1.45 power curve after this limit.
             // Leave enough lock for the 40 m hairpins at ordinary corner speeds.
             const float speed = body ? body->getLinearVelocity().magnitude() : 0.f;
-            const float reference = proving.arcade ? 11.45f : 10.65f;
+            // More authority at corner speeds. Leave the high-speed limit
+            // alone so that a lane correction on a straight stays gentle.
+            if (proving.arcade) corner_boost = 1.f - ground::ramp(speed, 23.f, 35.f);
+            const float reference = proving.arcade ? 11.45f + .85f * corner_boost : 10.65f;
             const float envelope = 1.f / sqrtf(1.f + powf(speed / reference, 2.8f));
             limit = std::min(limit, std::max(.115f, envelope));
         }
@@ -666,11 +670,12 @@ namespace car
             // unwind more quickly. Never spend a step adding lock on release.
             const float error = target - input.steering;
             const bool unwind = error * input.steering < 0.f;
-            // Wind on in roughly a third of a second. Scale the rate with
-            // available lock so a short key press stays predictable at speed.
-            const float slew = unwind ? (proving.arcade ? 4.6f : 3.65f)
-                                      : (proving.arcade ? 4.25f : 3.15f) * limit;
-            const float demand = PxClamp(error * (unwind ? 18.f : 11.f), -slew, slew);
+            // A brief tap still makes a small correction. Speed up only
+            // after the wheel has moved through part of its available lock.
+            const float held = ground::ramp(fabsf(input.steering) / limit, .28f, .6f);
+            const float slew = unwind ? (proving.arcade ? 4.6f + .6f * corner_boost : 3.65f)
+                                      : (proving.arcade ? 4.25f + .95f * corner_boost * held : 3.15f) * limit;
+            const float demand = PxClamp(error * (unwind ? 18.f : 11.f + 2.f * corner_boost), -slew, slew);
             if (input.keyboard_rate * error < 0.f) input.keyboard_rate = 0.f;
             input.keyboard_rate += (demand - input.keyboard_rate) * exp_decay(unwind ? 36.f : 21.f, dt);
             const float travel = input.keyboard_rate * dt;
@@ -922,7 +927,9 @@ namespace car
     {
         // Allow the driver to rotate on the handbrake, then restore authority
         // gradually. A single yaw request serves both braking and acceleration.
-        if (!body || !get_stability_level() || burnout_active || input.handbrake > spec.input_deadzone || parked)
+        if (!body || !get_stability_level() || burnout_active || input.handbrake > spec.input_deadzone || parked ||
+            (proving.arcade && input_target.keyboard_steering && input_target.steering * proving.drift_hold > 0.f &&
+             input_target.brake <= spec.input_deadzone))
         {
             stability_authority = stability_target_yaw = 0;
             return;
@@ -6629,6 +6636,7 @@ namespace car
     void Simulation::reset_drivetrain_transients()
     {
             record_reset();
+            proving.drift_hold = 0.f;
 #ifdef SPARTAN_VALIDATION_SHAFT_WORK
             shaft_output_work = shaft_output_impulse = 0;
 #endif
@@ -7703,28 +7711,67 @@ namespace car
                 proving.drifting = grounded && local.z > 7.f && fabsf(proving.slip_degrees) > 8.f;
                 if (grounded && proving.arcade && !input_target.direct_rack && local.z > 5.f)
                 {
-                    const float turn = input_target.steering;
-                    const float hand = input.handbrake * ground::ramp(local.z, 7.f, 11.f)
+                    float turn = input_target.steering;
+                    float hand = input.handbrake * ground::ramp(local.z, 7.f, 11.f)
                         * ground::ramp(fabsf(turn), .08f, .6f);
+                    // Carry a short Space tap into a bounded slide without
+                    // keeping the wheels locked. Steering out, lifting the
+                    // steering key or pressing the foot brake ends it early.
+                    const bool keys = input_target.keyboard_steering;
+                    const bool cancel = input_target.brake > spec.input_deadzone || turn * slip < -.10f;
+                    if (keys && !cancel && local.z > 7.f && fabsf(turn) > .08f)
+                    {
+                        if (input.handbrake > spec.input_deadzone)
+                            proving.drift_hold = copysignf(.52f, turn);
+                        else if (turn * proving.drift_hold > 0.f)
+                            proving.drift_hold = copysignf(PxMax(0.f, fabsf(proving.drift_hold) - dt), turn);
+                        else proving.drift_hold = 0.f;
+                        const float sustain = ground::ramp(fabsf(proving.drift_hold), 0.f, .20f);
+                        hand = PxMax(hand, sustain * ground::ramp(local.z, 7.f, 10.f)
+                            * ground::ramp(fabsf(turn), .08f, .4f));
+                    }
+                    else proving.drift_hold = 0.f;
+                    if (keys && cancel)
+                    {
+                        // A correction should catch the slide without asking
+                        // for a fresh drift in the opposite direction.
+                        turn = 0.f;
+                        hand = 0.f;
+                    }
                     const bool opening = hand > proving.drift_blend;
-                    proving.drift_blend = lerp(proving.drift_blend, hand, exp_decay(opening ? 11.f : 6.f, dt));
+                    const float attack = keys ? 16.f : 11.f;
+                    proving.drift_blend = lerp(proving.drift_blend, hand, exp_decay(opening ? attack : 6.f, dt));
                     if (proving.drift_blend < .001f) proving.drift_blend = 0.f;
                     // Steer into the turn to set the angle, countersteer to
                     // unwind. Only add a bounded yaw moment, never overwrite
                     // velocity or chassis orientation. The tyres turn the car.
-                    if (proving.drift_blend > 0.f)
+                    // Coasting can unload the rear tyres just as the tap ends.
+                    // Follow the measured travel direction with a bounded yaw
+                    // correction until the tyres can support the corner again.
+                    const float lift = (1.f - hand) * (1.f - ground::ramp(input.throttle, 0.f, .35f));
+                    const float catch_slide = keys ? ground::ramp(fabsf(slip),
+                        .11f + .21f * hand - .055f * lift, .25f + .21f * hand - .09f * lift) : 0.f;
+                    if (proving.drift_blend > 0.f || catch_slide > 0.f)
                     {
                         const float yaw = rotation.rotateInv(body->getAngularVelocity()).y;
                         const float yaw_limit = PxMin(.94f, 8.5f / local.z);
                         const float target = .30f * turn * proving.drift_blend;
-                        const float rate = turn * yaw_limit + PxClamp((target - slip) * 5.f, -1.25f, 1.25f);
+                        float rate = turn * yaw_limit + PxClamp((target - slip) * 5.f, -1.25f, 1.25f);
+                        if (catch_slide > 0.f)
+                        {
+                            const float course_rate = (local.z * lateral_accel - local.x * longitudinal_accel)
+                                / (local.z * local.z + local.x * local.x);
+                            const float recover = PxClamp(course_rate, -yaw_limit, yaw_limit)
+                                - PxClamp((slip - target) * 4.f, -1.2f, 1.2f);
+                            rate = lerp(rate, recover, catch_slide);
+                        }
                         const float accel = PxClamp((rate - yaw) * 12.f, -8.f, 8.f);
-                        const float authority = PxMin(1.f, proving.drift_blend * 4.f);
+                        const float authority = PxMax(catch_slide, PxMin(1.f, proving.drift_blend * 4.f));
                         const float moment = body->getMassSpaceInertiaTensor().y * accel * authority;
                         safe_add_torque(body, rotation.rotate(PxVec3(0, moment, 0)));
                     }
                 }
-                else proving.drift_blend = 0.f;
+                else proving.drift_hold = proving.drift_blend = 0.f;
             }
             update_handbrake();
             engine_rotation = fmodf(engine_rotation + engine_rpm * PxPi * 2.0f / 60.0f * dt, PxPi * 2.0f);

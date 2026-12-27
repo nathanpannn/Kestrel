@@ -70,6 +70,8 @@ On a touchscreen, tap **Studio** or drag across the car to turn it. Tap the fram
 
 **Arcade** assists with braking. Hold the accelerator on the approach and steer into the bend. Arcade eases off the throttle and helps brake before tight corners. Tap A or D for corrections, then hold the key for a tighter line. **Simulation** leaves entry speed to you.
 
+**Windows keyboard tip.** Select **Setup → Handling → Arcade** for earlier braking in tight or wet bends. Hold **A** or **D** as you enter a corner. Arcade eases the steering angle as you follow the bend. Release the key on exit. For a slide, hold **W** and **A** or **D** above 40 km/h. Tap **Space** once and keep steering for another half second. Let go of the steering key to straighten up. Braking or countersteering cancels the extra drift assistance.
+
 To drift, get up to about 50 km/h, turn and briefly hold **Space** or the **Drift** button. Release the handbrake while keeping some throttle. Ease the steering back or briefly steer against the slide to straighten up. The drift indicator shows your angle. On Windows a controller's east face button also applies the handbrake.
 
 Open **Setup** in the garage to change handling, automatic or manual gears, ABS, traction and stability control, paint, wheel finish, the personal best ghost and the optional slip, brake heat, lateral G and grip display. Settings are saved separately for each car and circuit on your device. The grip bar is an estimate.

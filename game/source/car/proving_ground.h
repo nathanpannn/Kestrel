@@ -195,6 +195,9 @@ namespace car::ground
         Mode mode = Mode::drive;
         bool arcade=true, drifting=false;
         float slip_degrees=0, drift_blend=0;
+        // Signed seconds of assistance left from a keyboard handbrake tap.
+        // The key itself always releases the rear brakes immediately.
+        float drift_hold=0;
         uint32_t tick=0, start=0, finish=0, gates=0, commands=0;
         enum Command : uint32_t { cycle=1, dark=2, modes=4, ignition=8, manual=16, abs=32, tc=64, esc=128, diff=256, climate=512, up=1024, down=2048, repair=4096 };
         double fuel=42;

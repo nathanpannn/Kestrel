@@ -3821,7 +3821,7 @@ namespace spartan
 
             auto* simulation = CarPhysics::Get(*physics).GetVehicleSimulation();
             if (wasd && simulation && simulation->proving.arcade && !direct_rack && handbrake == 0.f &&
-                !simulation->proving.drifting && !simulation->is_in_reverse())
+                !simulation->proving.drifting && simulation->proving.drift_hold == 0.f && !simulation->is_in_reverse())
             {
                 const auto& ui=kestrel::session;
                 const auto p=m_vehicle_entity->GetPosition();
@@ -3829,7 +3829,10 @@ namespace spartan
                 const float speed=std::hypot(v.x,v.z);
                 if (speed>7.f && ui.track>=0 && ui.track<kestrel::course_count)
                 {
-                    const float target=kestrel::bend_speed(ui.routes[ui.track].points,p.x,p.z,v.x,v.z,ui.track==0);
+                    const bool digital=key_steering && (!is_gamepad_connected || left || right ||
+                        Input::GetKey(KeyCode::W) || Input::GetKey(KeyCode::Arrow_Up));
+                    const float target=kestrel::bend_speed(ui.routes[ui.track].points,p.x,p.z,v.x,v.z,
+                        ui.track==0,digital,simulation->proving.weather.soaked,&steering);
                     throttle*=std::clamp((target-speed)*.55f,0.f,1.f);
                     brake=std::max(brake,std::clamp((speed-target)*.32f,0.f,.77f));
                 }
