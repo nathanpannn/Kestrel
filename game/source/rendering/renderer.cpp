@@ -20,6 +20,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "materials/ies_profile.h"
 #include "passes/ocean_shore.h"
 #include "../../data/shaders/shared_lighting.h"
+#include "../../data/shaders/kestrel_render.h"
 #include "resources/geometry_buffer.h"
 #include "resources/virtual_geometry.h"
 #include "thread_pool.h"
@@ -1550,6 +1551,10 @@ namespace spartan
 
         TConsoleVar<float> cvar_grass_dryness("r.grass_dryness", 0.0f,
             "Seasonal drying of grass blades and distant meadows, 0 keeps the green palette and 1 turns most patches to straw.");
+        TConsoleVar<float> cvar_kestrel_reflection_budget("r.kestrel_reflection_budget", 0.0f,
+            "Distant low-contrast daylight reflection savings, from 0 (full) to 1.");
+        TConsoleVar<float> cvar_kestrel_shadow_budget("r.kestrel_shadow_budget", 0.0f,
+            "Distant shadow sampling savings, from 0 (full) to 1.");
         TConsoleVar<float> cvar_upscaler_max_input_height("r.upscaler_max_input_height", 0.0f,
             "Target input height for desktop upscaling, rounded up for alignment and at least half output. 0 keeps the selected resolution.");
         optional<Vector2> uncapped_render_resolution;
@@ -3744,6 +3749,26 @@ namespace spartan
         Renderer::view().frame.wind                  = World::GetWind();
         Renderer::view().frame.puddliness            = Weather::GetPuddliness();
         Renderer::view().frame.weather               = Vector4(Weather::GetRain(), Weather::GetWetness(), World::GetPuddliness(), Weather::GetRainPuddliness());
+        // Opt-in recurrence log, sampled at transitions, after settling and
+        // periodically in long runs. Do not poll DXGI during normal gameplay.
+        static const bool track_weather_memory = Engine::HasArgument("--kestrel-weather-memory");
+        if (track_weather_memory && !secondary_render_root_active)
+        {
+            static uint32_t last_phase = ~0u;
+            static uint32_t age = 0u;
+            const auto& precipitation = view().frame.weather;
+            const uint32_t phase = precipitation.x >= 0.8f ? 2u : precipitation.x > 0.001f ? 1u :
+                (precipitation.y > 0.001f || precipitation.w > 0.001f) ? 3u : 0u;
+            age = phase != last_phase ? 0u : age + 1u;
+            last_phase = phase;
+            if (age == 180u || age % 900u == 0u)
+            {
+                SP_LOG_INFO("Weather memory frame=%u phase=%u age=%u rain=%.3f wet=%.3f dxgi_used_mb=%llu dxgi_budget_mb=%llu",
+                    view().frame.frame,phase,age,precipitation.x,precipitation.y,
+                    static_cast<unsigned long long>(RHI_Device::MemoryGetAllocatedMb()),
+                    static_cast<unsigned long long>(RHI_Device::MemoryGetAvailableMb()));
+            }
+        }
         {
             const Vector2 occlusion_min = Weather::GetOcclusionMin();
             const uint32_t slice        = m_frame_resource_index * Weather::occlusion_resolution * Weather::occlusion_resolution;
@@ -3984,6 +4009,26 @@ namespace spartan
         Renderer::view().frame.set_bit(cvar_subsurface_scattering.GetValueAs<bool>(),                       1 << 5);
         Renderer::view().frame.set_bit(cvar_cloud_motion.GetValueAs<bool>(),                                 1 << 6);
         Renderer::view().frame.set_bit(WantsSplitRc() && tlas_available && !IsStereoView(),                   1 << 7);
+
+        // Snapshot once per view. Trace, shading, denoising and resolve must
+        // all make the same choice for each pixel in a frame.
+        uint32_t& flags = view().frame.options;
+        flags &= ~kestrel_render::owned_bits;
+        if (ray_tracing_allowed && !IsStereoView())
+        {
+            const auto pack = [](float factor) -> uint32_t
+            {
+                return std::isfinite(factor) ? static_cast<uint32_t>(std::clamp(factor, 0.0f, 1.0f) * 255.0f + 0.5f) : 0u;
+            };
+            flags |= pack(cvar_kestrel_reflection_budget.GetValue()) << kestrel_render::reflection_shift;
+            flags |= pack(cvar_kestrel_shadow_budget.GetValue()) << kestrel_render::shadow_shift;
+            static const uint32_t experiments =
+                (Engine::HasArgument("--kestrel-marina-probe") ? kestrel_render::water_probe : 0u) |
+                (Engine::HasArgument("--kestrel-history-guard") ? kestrel_render::validate_history : 0u) |
+                (Engine::HasArgument("--kestrel-rain-field") ? kestrel_render::rain_field : 0u) |
+                (Engine::HasArgument("--kestrel-static-crowns") ? kestrel_render::still_crowns : 0u);
+            flags |= experiments;
+        }
     }
 
     void Renderer::UpdateFrameCb_StereoXr()
@@ -4464,6 +4509,8 @@ namespace spartan
 
     void Renderer::UpdateFrameConstantBuffer()
     {
+        const float prior_exposure = view().frame.camera_exposure;
+        const float prior_exposure_mode = view().frame.camera_exposure_mode;
         UpdateFrameCb_CameraAndProjectionHistory();
         UpdateFrameCb_ProjectionJitter();
         UpdateFrameCb_ViewProjectionAndCameraFields();
@@ -4481,6 +4528,15 @@ namespace spartan
         // motion blur and taa smear over the whole preview
         const bool camera_cut = camera_cut_pending && !secondary_render_root_active;
         camera_cut_pending    = camera_cut_pending && secondary_render_root_active;
+        if ((view().frame.options & kestrel_render::validate_history) != 0u)
+        {
+            const float exposure = view().frame.camera_exposure;
+            // Radiance history is in scene units. Ordinary adaptation does
+            // not invalidate it. Reject cuts and large camera exposure jumps.
+            if (camera_cut || prior_exposure_mode != view().frame.camera_exposure_mode ||
+                exposure > prior_exposure * 2.0f || prior_exposure > exposure * 2.0f)
+                view().frame.options |= kestrel_render::history_cut;
+        }
         if (camera_cut)
         {
             RHI_VendorTechnology::FSR_ResetHistory();

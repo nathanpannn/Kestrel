@@ -210,6 +210,14 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
             mat->SetProperty(MaterialProperty::SubsurfaceScattering,.37f);
             mat->SetProperty(MaterialProperty::SubsurfaceRadius,.015f);
             const bool flowers=name.starts_with("cherry");
+            const std::string_view venue=kestrel::courses[kestrel::session.track].asset;
+            if(!moving && (venue=="sakura" || venue=="ember") &&
+               (flowers || name.starts_with("maple ") || name.starts_with("leaf ")))
+            {
+                EnvironmentBinding crown{mat,31};
+                crown.update(*mat);
+                environment_materials.push_back(crown);
+            }
             mat->SetProperty(MaterialProperty::SubsurfaceColorR,flowers?1.f:.58f);
             mat->SetProperty(MaterialProperty::SubsurfaceColorG,flowers?.52f:1.f);
             mat->SetProperty(MaterialProperty::SubsurfaceColorB,flowers?.61f:.29f);

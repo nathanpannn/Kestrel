@@ -219,7 +219,43 @@ try{
  const select=(id,car)=>page.evaluate(([i,n,m])=>window.pick(i,n,m),[id,venues[id],car]);
  const shot=async(name,f=0,v=0,garage=false,angle=.72,q=1)=>write(name,await page.evaluate(args=>window.snap(...args),[f,v,garage,angle,q]));
  const scores={};
- if(task==='loading'){
+ if(task==='weather-cycles'){
+   // Repeat the visual weather cycle around a dry night pass. This is
+   // an accelerated resource/setting regression, not a displayed FPS run.
+   const laps=[];
+   for(const id of ['harbour','marina','harbour','marina','ember','sakura']){
+     await select(id,'berlinetta');
+     const rows=await page.evaluate(id=>{
+       const wet=id==='harbour',trees=id==='ember'||id==='sakura',rows=[];
+       r.setQuality(4);
+       for(let i=0;i<480;i++){
+         window.pose((i%160)/160,32);
+         r.setWeather(i>=32&&i<178,false);
+         r.draw(s,1/30,false,i>=140&&i<158?2:0);
+         if(![24,86,146,180,421,479].includes(i))continue;
+         const m=r.getStats();
+         if(!wet&&(m.rain||m.wetness||m.lens))throw Error('Weather leaked '+id);
+         if(wet&&i===86&&(m.rain!==1||m.wetness!==1))throw Error('Storm failed');
+         if(wet&&i===180&&(m.rain||!m.wetness))throw Error('No drying transition');
+         if(i>420&&m.wetness)throw Error('Puddles remained after dry-out');
+         if(trees&&!m.crownWind)throw Error('Missing canopy motion');
+         if(rows.length&&(rows[0].width!==m.width||rows[0].height!==m.height))
+           throw Error('GPU Budget changed scene resolution');
+         rows.push({i,...m});
+       }
+       r.setQuality(3);r.draw(s,1/30,false,0);
+       if(r.getStats().crownWind)throw Error('No static canopy fallback');
+       return rows;
+     },id);
+     const prior=laps.find(p=>p.id===id)?.rows.at(-1);
+     const last=rows.at(-1);
+     if(prior&&(last.geometries>prior.geometries||last.textures>prior.textures))
+       throw Error('Retained resource growth '+id+' '+JSON.stringify({prior,last}));
+     laps.push({id,rows});
+   }
+   fs.writeFileSync(path.join(output,'cycles.json'),JSON.stringify(laps,null,2));
+   console.log('Repeated storm, dry night, memory counts, fixed scene scale and canopy checks passed');
+ }else if(task==='loading'){
    // Start each comparison with a new browser context. This measures the
    // first playable WebGL frame, excluding menu time and user input.
    for(const id of Object.keys(venues)){
@@ -316,6 +352,8 @@ try{
    await open();
    const setup=()=>page.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('kestrel-setup-')).sort());
    const before=JSON.stringify(await setup());
+   for(let i=0;i<4;i++)await page.locator('#graphics').click();
+   if(await page.locator('#graphics b').textContent()!=='GPU Budget')throw Error('GPU Budget selection');
    for(const id of ['rain','lens']){
      const b=page.locator('#'+id);
      if(await b.getAttribute('aria-pressed')!=='false')throw Error('Default '+id);
@@ -324,6 +362,7 @@ try{
    await page.locator('#done').click();
    if(JSON.stringify(await setup())!==before)throw Error('Setup changed with cosmetic settings');
    await page.reload();await open();
+   if(await page.locator('#graphics b').textContent()!=='GPU Budget')throw Error('Lost GPU Budget preference');
    for(const id of ['rain','lens'])if(await page.locator('#'+id).getAttribute('aria-pressed')!=='true')
      throw Error('Lost preference '+id);
    fs.writeFileSync(path.join(output,'rain.json'),JSON.stringify(scores,null,2));

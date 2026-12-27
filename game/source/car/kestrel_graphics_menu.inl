@@ -32,11 +32,11 @@ if(!garage.settings)
         }
         auto p=gfx::current;
         static int focus=0;
-        if(key(KeyCode::Arrow_Down))focus=(focus+2)%18;
-        if(key(KeyCode::Arrow_Up))focus=(focus+16)%18;
+        if(key(KeyCode::Arrow_Down))focus=(focus+2)%20;
+        if(key(KeyCode::Arrow_Up))focus=(focus+18)%20;
         if(key(KeyCode::Arrow_Left)||key(KeyCode::Arrow_Right))focus^=1;
         auto button=[&](int i,const char* title,const char* value,bool enabled=true){
-            const float px=x+32+(i%2)*380.f,py=y0+71+int(i/2)*48.f;
+            const float px=x+32+(i%2)*380.f,py=y0+61+int(i/2)*44.f;
             const bool hot=enabled&&hover(px,py,364,43);
             canvas->AddRectFilled(pt(px,py),pt(px+364,py+43),hot?IM_COL32(53,66,79,255):IM_COL32(29,39,51,255),5*s);
             if(focus==i)canvas->AddRect(pt(px,py),pt(px+364,py+43),orange,5*s);
@@ -76,6 +76,9 @@ if(!garage.settings)
         else if(button(15,"Surface textures",p.mapping?"Detailed":"Simple")){p.mapping=!p.mapping;custom=true;}
         else if(button(16,"Rain on lens",p.reducedLens?"Reduced":"Full"))p.reducedLens=!p.reducedLens;
         else if(button(17,"Render base",bases[gfx::recovery?3:p.base],!gfx::recovery))p.base=(p.base+1)%5;
+        else if(button(18,"Distant detail",p.adaptive?"Adaptive":"Fixed",!gfx::recovery))p.adaptive=!p.adaptive;
+        else if(button(19,"Last drive GPU p95",gfx::budget.p95<=0?"No sample":
+                gfx::budget.p95>14?"Over 14 ms":"In budget",false)){}
         else changed=false;
         if(changed){
             // Taking control of one option must not change a floodlit
@@ -87,15 +90,16 @@ if(!garage.settings)
             gfx::change(p);
             return;
         }
-        snprintf(text,sizeof(text),"OUTPUT  %dx%d     BASE  %dx%d     INPUT  %dx%d  (%d%%)",
-            gfx::output_width,gfx::output_height,gfx::base_width,gfx::base_height,
-            gfx::internal_width,gfx::internal_height,gfx::effective_scale);
+        snprintf(text,sizeof(text),"INPUT  %dx%d (%d%%)    >    BASE  %dx%d    >    OUTPUT  %dx%d",
+            gfx::internal_width,gfx::internal_height,gfx::effective_scale,
+            gfx::base_width,gfx::base_height,gfx::output_width,gfx::output_height);
         label(x+32,y0+510,16,milk,text);
         snprintf(text,sizeof(text),"%s%s    /    %s    /    Requested %d%%%s",
             gfx::reconstruction[gfx::appliedAA],p.upscaler==gfx::appliedAA?"":" (fallback)",
             gfx::active_reflections?"RT reflections":"Environment reflections",gfx::scales[p.scale_for(garage.track)],gfx::base_width<gfx::output_width?" + output scale":"");
         label(x+32,y0+536,16,dim,text);
-        label(x+32,y0+584,16,dim,"Arrows   Select      Enter   Change");
+        label(x+32,y0+573,16,dim,"Arrows   Select      Enter   Change");
+        label(x+32,y0+598,15,dim,p.adaptive?"Adaptive varies distant shadows and reflections.":"Fixed keeps your selected detail level.");
         const bool back=hover(x+528,y0+566,248,53);
         canvas->AddRectFilled(pt(x+528,y0+566),pt(x+776,y0+619),back?orange:panel,6*s);
         label(x+652,y0+584,17,milk,"G    /    BACK TO GARAGE",true);

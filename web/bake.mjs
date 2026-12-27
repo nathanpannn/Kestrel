@@ -3,7 +3,8 @@
 // position grid, signed normals, vertex colours and a 16-bit index buffer.
 import {MeshoptSimplifier as simplifier} from 'meshoptimizer';
 import fs from 'node:fs';
-import {surfaceProfile,terrainTint,waterTint} from './surface.mjs';
+import {surfaceProfile,surfaceCode,terrainTint,waterTint} from './surface.mjs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
@@ -51,15 +52,23 @@ if(decals.length!==4194304)throw Error('Invalid decal atlas');
 fs.writeFileSync(out+'decals.bin',gzipSync(decals));
 const models=['berlinetta','meridian','vela','swift','forged','forged_gt','forged_r','forged_s','touring'];
 const tracks=['mesa','harbour','alpine','verde','sakura','marina','quay','cape','ember'];
+const reports=path.join(base,'resources/kestrel/reports');
+const native=JSON.parse(fs.readFileSync(path.join(reports,'materials.json'),'utf8'));
+if(native.version!==1||native.unmapped.length)throw Error('Regenerate the native material report before baking');
+const report={version:native.version,venues:{}};
 for(const id of [...models,...tracks]){
  const landscape=tracks.includes(id), bins=new Map(),batches=[];
  const raw=fs.readFileSync(path.join(base,'resources/kestrel/meshes/'+id+'.ksm'));
+ const source=native.venues[id];
+ if(landscape&&source?.sha256!==createHash('sha256').update(raw).digest('hex'))
+   throw Error('Stale material manifest for '+id);
+ const audit=Object.create(null);
  const make=(key,mat)=>{
     const b={mat,idx:[],v:[],uv:[],surfaces:[],map:new Map(),min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
     bins.set(key,b);batches.push(b);return b;
  };
  let group=0;
- function add(name,mat,origin,vertices,indices,range){
+ function add(name,mat,origin,vertices,indices,range,role){
    group++;
    const [r,g,b,rough=.5,metal=0,emit=0,style=0]=mat;
    const color=[r,g,b].map(x=>byte(Math.sqrt(x)*255));
@@ -74,11 +83,17 @@ for(const id of [...models,...tracks]){
    // Isolate sub-metre grass from full tree crowns. Both use the same
    // atlas, shader and UV encoding, but only grass uses the brush radius.
    const grass=kind==='canopy'&&name.startsWith('grass ');
-   const surface=landscape&&['scenery','trees','floor','concrete','steel','brick'].includes(kind)?surfaceProfile(name,id):0;
+   const land=landscape&&['scenery','trees','floor','concrete','steel','brick'].includes(kind);
+   const surface=land?surfaceProfile(name,id,role):0;
+   const code=surfaceCode(surface,role);
+   if(role){
+     if(land&&!surface&&!role.exclusion)throw Error('Unmapped web surface '+id+'/'+name);
+     audit[name]={kind,profile:surface,code,...role};
+   }
    const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura','cape','ember'].includes(id));
-   const keyBase=(far?'far:':grass?'grass:':'')+kind+':';
+   const keyBase=(far?'far:':grass?'grass:':role?.sway?'sway:':'')+kind+':';
    const tiled=landscape&&!['road','water','skywheel','flags','decals','lane','kerb','shoulder','rubber'].includes(kind);
-   const info=[kind,moving||pivoted?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving||kind==='decals'?style:scenic?48:drainage?32:grass?64:0,far?1:0];
+   const info=[kind,moving||pivoted?[...origin.slice(0,2),-origin[2]]:[0,0,0],moving?rough:0,moving?metal:0,moving?emit:0,moving||kind==='decals'?style:scenic?48:drainage?32:grass?64:role?.sway?128:0,far?1:0];
    const tile=far?880:grass?88:kind==='canopy'?68:kind==='trees'?68:kind==='brush'?62:kind==='floor'?410:id==='alpine'?80:105;
    for(let i=0;i<indices.length;i+=3){
      const k=indices[i]*8;
@@ -120,7 +135,7 @@ for(const id of [...models,...tracks]){
            bucket.v.push(byte(depth*255),byte(exposure*255),byte(tint*255));
          }else{
            const runs=bucket.surfaces;
-           if(surface!==(runs.at(-1)??0))runs.push(n,surface);
+           if(code!==(runs.at(-1)??0))runs.push(n,code);
            if(!surface)bucket.v.push(...color);
            else{
              const shade=Math.sqrt(terrainTint(surface,vertices[offset]+origin[0],vertices[offset+1]+origin[1],
@@ -139,7 +154,10 @@ for(const id of [...models,...tracks]){
    const f=Array.from({length:9},(_,k)=>raw.readFloatLE(p+48+k*4));p+=84;
    const verts=new Float32Array(raw.buffer,raw.byteOffset+p,nv*8);p+=nv*32;
    const idx=new Uint32Array(raw.buffer,raw.byteOffset+p,ni);p+=ni*4;
-   add(name,[...f.slice(3),flags],f.slice(0,3),verts,idx,range);
+   const role=source?.groups[name];
+   if(landscape&&(!role||role.style!==flags||role.vertices!==nv||role.triangles!==ni/3))
+     throw Error('Missing or stale material '+id+'/'+name);
+   add(name,[...f.slice(3),flags],f.slice(0,3),verts,idx,range,role);
  }
  if(landscape){
   const file=id==='alpine'?'kestrel':'kestrel_'+id;
@@ -195,5 +213,10 @@ for(const id of [...models,...tracks]){
  console.log('triangles',header.reduce((a,h)=>a+h[8]/3,0),'->',header.reduce((a,h)=>a+(h[15]||h[8])/3,0));
  const file=gzipSync(Buffer.concat([prefix,h,...blobs]),{level:6});
  fs.writeFileSync(out+id+'.bin',file);
+ if(landscape){
+   if(Object.keys(audit).length!==Object.keys(source.groups).length)throw Error('Missing web group in '+id);
+   report.venues[id]={source:source.sha256,export:createHash('sha256').update(file).digest('hex'),groups:audit};
+ }
  console.log(id,batches.length,(file.length/1e6).toFixed(2)+' MB');
 }
+fs.writeFileSync(path.join(reports,'web-materials.json'),JSON.stringify(report,null,1)+'\n');

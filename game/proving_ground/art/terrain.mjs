@@ -1,4 +1,34 @@
-import {Y,add,face,cos,sin,tau,lerp} from './geometry.mjs';
+import {Y,add,face,cos,sin,tau,lerp,sat,smooth,sub} from './geometry.mjs';
+
+// World-space fields sampled by banks, talus, roots and crowns. The same
+// drainage basin continues across cell seams. Steep faces shed rain, while
+// low concave ground retains it. A maintained apron has a hard height cap.
+export function site(ctx,[x,,z],hit=ctx.height?.hit(x,z),distance=ctx.clearance(x,z)){
+ const slope=hit?.slope??0,height=hit?.y??0;
+ const basin=.5+.27*sin(.057*x+.039*z+.66*sin(.13*z))+.23*cos(.084*z-.021*x);
+ const wind=sat(.48+.24*sin(.035*x+.016*z)+.21*cos(.058*z-.021*x)+.014*height);
+ const rock=sat(.61*slope+.16*wind+(/shale|stone|gravel|chalk/.test(hit?.material??'')?.31:0));
+ const water=sat(.16+.72*basin-.33*slope-.019*height-.11*wind);
+ const soil=({mesa:.19,cape:.48,ember:.94,sakura:.87,verde:.95,alpine:.62})[ctx.name]??.31;
+ const managed=ctx.reserved?.(x,z,1)||distance<12;
+ const room=smooth((distance-11)/8)*(managed?.24:1);
+ const growth=sat(soil*(.53+.74*water)*(1-.64*rock)*(.65+.35*room));
+ return {height,slope,wind,rock,water,room,growth};
+}
+
+// Embed a weathered plinth at the four actual corners, including where
+// one end of the wall lands on a slope and the other reaches the floor.
+export function footing(ctx,g,corners,center){
+ const rows=corners.map(p=>{
+   const ground=site(ctx,p);
+   const y=ground.height;
+   return [[p[0],y-.09,p[2]],[p[0],y+.18+.28*ground.water,p[2]]];
+ });
+ for(let i=0;i<rows.length;i++){
+   const [lo,hi]=rows[i],[next,top]=rows[(i+1)%rows.length];
+   face(g,lo,next,top,hi,sub(lo,center));
+ }
+}
 
 // A connected lip, drainage channel and tapering back slope. Drop both ends
 // below grade where the channel runs into a district or a paved apron.
@@ -31,11 +61,12 @@ export function roadBanks(ctx){
      if(!rows[i-1])continue;
      // Scour appears where a high bank drains into a low channel. Leave the rail
      // and the road untouched. Reuse the verge material at exposed breaks.
-     const exposure=sin(row[3][0]*.23+row[3][2]*.085)+.48*cos(i*.83);
-     const runoff=row[3][1]>.4&&exposure>.55;
-     const bare=dry||rock||coast&&exposure<-.18;
-     const skirt=coast&&exposure<-.81?stone:grass;
-     const channel=runoff||row[3][1]<.29?wet:stone;
+     const rise=row[3][1]-row[2][1];
+     const land=site(ctx,row[3],{y:row[3][1],slope:Math.max(0,rise/1.31)},12.27);
+     const runoff=rise>.24&&land.water>.51&&!dry;
+     const bare=dry||land.rock>.34||rock&&land.growth<.39;
+     const skirt=land.growth<.25&&land.wind>.47?stone:grass;
+     const channel=runoff||land.water>.39&&rise<.32?wet:stone;
      for(const [k,g] of [stone,channel,runoff?wet:bare?stone:grass,skirt].entries()){
        face(g,rows[i-1][k],row[k],row[k+1],rows[i-1][k+1],Y);
      }
@@ -65,7 +96,7 @@ export function outcrops(ctx,coast,plants){
    m('moss',[.137,.146,.059,.96]):m('sand drift',[.55,.35,.196,.913]);
  const rock=cape?m('limestone bank',[.438,.351,.229,.93]):woods?
    m('shale',[.217,.195,.16,.915]):m('clay wash',[.388,.178,.081,.96]);
- const finish=woods?markGround(ctx,[soil,grass,rock]):null;
+ const finish=markGround(ctx,[soil,grass,rock]);
  for(const s of [-1,1]){
    let prev;
    for(let i=22;i<count-17;i++){
@@ -121,7 +152,7 @@ export function outcrops(ctx,coast,plants){
      prev=blocked?null:row;
    }
  }
- finish?.();
+ finish();
 }
 
 // Capture only indices emitted in this scope. Other uses of a shared
@@ -139,7 +170,7 @@ export function markGround(ctx,groups){
  };
 }
 
-export function terrainHeight(faces){
+export function terrainHeight(faces,baseLevel=0){
  const bins=new Map(),cell=x=>Math.floor(x/16),key=(x,z)=>x*65536+z;
  for(const {material,index,corners:[a,b,c]} of faces){
    const [ax,ay,az]=a,bx=b[0]-ax,bz=b[2]-az,cx=c[0]-ax,cz=c[2]-az;
@@ -159,7 +190,7 @@ export function terrainHeight(faces){
      }
    }
  }
- const base={y:0,material:'floor',index:-1,slope:0};
+ const base={y:baseLevel,material:'floor',index:-1,slope:0};
  function hit(x,z){
    let best=base;
    for(const sample of bins.get(key(cell(x),cell(z)))||[]){

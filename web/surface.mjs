@@ -16,9 +16,24 @@ for(const [profile,names] of [
  [11,['salt line','chalk seam']]
 ])for(const name of names)surfaces.set(name,profile);
 
-export function surfaceProfile(name,course){
+export function surfaceProfile(name,course,role){
+ if(role?.exclusion)return 0;
  if(name==='floor')return course==='ember'?8:course==='cape'||course==='mesa'?10:2;
- return surfaces.get(name)??(name.startsWith('ridge')?1:name.startsWith('bark ')?3:0);
+ if(name==='stone'&&course==='mesa')return 10;
+ const fallback={Generic:10,Rock:1,Scrub:2,Timber:3,Bark:3,Concrete:4,Limewash:4,Enamel:5,Shale:7};
+ return surfaces.get(name)??fallback[role?.family]??(name.startsWith('ridge')?1:name.startsWith('bark ')?3:0);
+}
+
+// One 16-bit attribute per vertex after decoding. All four fields are
+// constant over a triangle. KSM tags stay intact in the audit alongside
+// the few XML-only groups which use the original profile defaults.
+export function surfaceCode(profile,role){
+ if(!profile||!role)return profile;
+ const wet={fixed:0,bead:1,drain:2,stain:3,absorb:4,retain:5}[role.weather];
+ const scale=Math.round(role.scale*16),strength=Math.round(role.strength*20);
+ if(!(scale>0&&scale<32&&strength>0&&strength<16&&wet!==undefined))
+   throw Error('Invalid web material '+JSON.stringify(role));
+ return profile|(scale<<4)|(strength<<9)|(wet<<13);
 }
 
 // A separate blue channel lets sheltered water keep its lakebed colour.

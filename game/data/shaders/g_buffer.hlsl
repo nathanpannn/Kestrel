@@ -2695,13 +2695,8 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
             float3 exterior = normal * rain_face_sign;
             rain_apply(rain_surface, albedo.rgb, exterior, roughness, metalness, pass_is_transparent());
             normal = exterior * rain_face_sign;
-            if (is_road && !is_paint && wet > 0.0f)
-            {
-                float retention = kestrel_road_retention(position_world.xz,height_map,footprint);
-                float pool = smoothstep(0.08f,0.63f,puddle_water);
-                float damp = lerp(0.105f,-0.043f,retention) * wet * (1.0f-pool);
-                roughness = max(0.06f,lerp(roughness+damp,min(roughness,0.085f),pool));
-            }
+            if (is_road && !is_paint && (wet > 0.0f || puddle_water > 0.0f))
+                roughness = kestrel_wet_roughness(roughness,position_world.xz,height_map,footprint,wet,puddle_water);
         }
         else if (skin_layers)
         {

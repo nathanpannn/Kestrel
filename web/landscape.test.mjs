@@ -1,7 +1,7 @@
 import {strict as assert} from 'node:assert';
 import {readFileSync} from 'node:fs';
 import {ShaderLib} from '../docs/vendor/three.module.min.js';
-import {terrainTint,surfaceProfile} from './surface.mjs';
+import {terrainTint,surfaceProfile,surfaceCode} from './surface.mjs';
 import {waters,fitGantry,titleWidth,rippleSlopes,shadeWater,shadeLand,surfaceBuffer} from '../docs/landscape.js';
 
 // A deterministic width model checks reduction order and unusual font
@@ -43,6 +43,14 @@ assert.equal(surfaceProfile('floor','cape'),10);
 assert.equal(surfaceProfile('floor','ember'),8);
 assert.equal(surfaceProfile('drain bed'),7);
 assert.equal(surfaceProfile('moss'),9);
+assert.equal(surfaceProfile('tide rock','marina',{exclusion:'shore contact'}),0);
+const code=surfaceCode(7,{scale:.71,strength:.29,weather:'retain'});
+assert.equal(code&15,7);
+assert.equal((code>>4)&31,11);
+assert.equal((code>>9)&15,6);
+assert.equal(code>>13,5);
+assert.deepEqual([...surfaceBuffer(3,[0,code,2,1])],[code,code,1]);
+assert.throws(()=>surfaceCode(1,{scale:1,strength:.4,weather:'invalid'}));
 assert.equal(surfaceProfile('oak root'),3);
 for(const pair of [['dry wash','bank sage'],['bank turf','rough verge'],['salt line','chalk seam'],['tide rock','damp base']]){
  assert(surfaceProfile(pair[0]));
@@ -60,6 +68,7 @@ for(const family of ['lambert','standard']){
  const program={...ShaderLib[family],uniforms:{}};
  shadeLand(program,{value:1});
  assert(program.vertexShader.includes('vTerrain=terrainProfile'));
+ assert(program.vertexShader.includes('floor(terrainProfile/8192.)'));
  assert(program.fragmentShader.includes('uLandDetail>'));
 }
 const water={...ShaderLib.lambert,uniforms:{}};

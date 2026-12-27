@@ -1,4 +1,4 @@
-import {roadBanks} from './terrain.mjs';
+import {roadBanks,terrainHeight,footing} from './terrain.mjs';
 import {dock,windMask,shelter} from './water.mjs';
 import {cape} from './cape.mjs';
 import {ember} from './ember.mjs';
@@ -358,6 +358,9 @@ function skyline(ctx){
      box(red,[x+w*.43,h+11,z],[.96,.88,.96]);
    }
    if(d<103){
+     const corner=w*.5+.37;
+     footing(ctx,concreteTrim,[[x-corner,0,z-corner],[x+corner,0,z-corner],
+       [x+corner,0,z+corner],[x-corner,0,z+corner]],[x,0,z]);
      box(steel,[x,4.35,z],[w+.5,8.7,w+.5]);
      box(night,[x,4.88,z],[w+1,5.8,w+1]);
      box(i%3?gold:trim,[x,7.97,z],[w+1.6,.16,w+1.6]);
@@ -397,7 +400,7 @@ function freightYard(ctx){
  const blueGlass=m('river glass',[.032,.071,.126,.18,.54]);
  const plants=nursery(ctx),brick=m('brick',[.39,.119,.057,.75]),cream=m('sandstone',[.72,.58,.42,.83]);
  for(let a=-4;a<=13;a++)for(let b=-7;b<=11;b++){
-   const x=a*36+17,z=b*36+13,d=clearance(x,z);
+   const x=a*36+17+1.17*sin(.94*b+1.83*a),z=b*36+13+1.56*cos(.63*a-b),d=clearance(x,z);
    if(d<35||Math.hypot(x,z)<69||ctx.reserved(x,z,17.3)||rand(0,1)<.17)continue;
    const floors=Math.floor(rand(2,d>100?18:7)),h=floors*3.55;
    const wall=floors<6?(a%2?brick:cream):glass;
@@ -507,6 +510,9 @@ function freightYard(ctx){
 export function buildVenue(ctx){
  districts(ctx);
  roadBanks(ctx);
+ // Paved venues start with a level apron. Foothills and cuts are added
+ // later by their respective terrain generators before planting.
+ ctx.height=terrainHeight(ctx.support??[],ctx.name==='cape'?-.047:ctx.name==='ember'?-.004:-.01);
  if(ctx.name==='mesa')return;
  if(ctx.name!=='harbour')paddock(ctx);
  if(ctx.name==='cape'){cape(ctx);windMask(ctx);return}

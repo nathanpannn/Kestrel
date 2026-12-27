@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget,renderProfile,ThermalBudget} from './budget.js?v=1.9.1';
-import {waters,fitGantry,titleWidth,shadeWater,shadeLand,rippleSlopes,surfaceBuffer} from './landscape.js?v=1.9.1';
+import {FrameBudget,GpuTimer,renderProfile,ThermalBudget} from './budget.js?v=1.10.0';
+import {waters,fitGantry,titleWidth,shadeWater,shadeLand,rippleSlopes,surfaceBuffer} from './landscape.js?v=1.10.0';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -108,7 +108,7 @@ const [grain,normals]=noiseMaps();
 // The atlas is shared across all venues and loaded only when needed.
 let foliage,loading;
 async function canopyTexture(){
- const res=await fetch('./assets/foliage.bin?v=1.9.1');
+ const res=await fetch('./assets/foliage.bin?v=1.10.0');
  if(!res.ok)throw Error('Missing foliage');
  const data=await inflate(res);
  if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
@@ -124,7 +124,7 @@ async function canopyTexture(){
 }
 let decals,decalLoad;
 async function markings(){
- const res=await fetch('./assets/decals.bin?v=1.9.1');
+ const res=await fetch('./assets/decals.bin?v=1.10.0');
  if(!res.ok)throw Error('Missing decal atlas');
  const rgba=new Uint8Array(await inflate(res));
  if(rgba.length!==4194304)throw Error('Incomplete decal atlas');
@@ -165,11 +165,13 @@ function shadeRoad(shader,port){
        float puddle=gutter*smoothstep(-.112,.071,drainage+.27*patchiness);
        pool=.11*uFilm*uFilm+.82*puddle*smoothstep(.0,.62,uFilm);
        diffuseColor.rgb*=1.-.32*pool;
-       roughnessFactor=mix(roughnessFactor,.145,pool);
+       float flooded=smoothstep(.24,.77,pool);
+       float aggregate=roughnessFactor*(1.-.28*uFilm*uFilm);
+       roughnessFactor=mix(aggregate,.145,flooded);
      }
    `).replace('#include <lights_fragment_maps>',`
      #include <lights_fragment_maps>
-     radiance*=1.+4.8*pool;
+     radiance*=1.+pool*(1.7+3.1*smoothstep(.24,.77,pool));
    `);
 }
 const masonry=`
@@ -183,15 +185,29 @@ const masonry=`
  diffuseColor.rgb*=mix(1.,.59+.53*oxide,detail);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.283,.224),.46*gap*detail);
 `;
-const windTime={value:0},windStrength={value:1};
-function breeze(shader,flags){
+const windTime={value:0},windStrength={value:1},crownWind={value:0};
+function flagWind(shader){
  shader.uniforms.uTime=windTime;shader.uniforms.uWind=windStrength;
  shader.vertexShader='uniform float uTime,uWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',
  `#include <begin_vertex>
    float heightMask=smoothstep(.4,5.0,position.y);
-   float wave=sin(position.x*.72+position.z*.53+position.y*.86+uTime*${flags?'3.7':'1.38'});
-   transformed.x+=wave*heightMask*uWind*${flags?'.077':'.032'};
-   transformed.z+=wave*heightMask*uWind*${flags?'.088':'.021'};`);
+   float wave=sin(position.x*.72+position.z*.53+position.y*.86+uTime*3.7);
+   transformed.x+=wave*heightMask*uWind*.077;
+   transformed.z+=wave*heightMask*uWind*.088;`);
+}
+// Atlas cells span half a texture. Anchor the root of every bough even
+// on hills. Nearby crowns share a gust and have distinct tip movement.
+let crownDepth;
+function branchWind(shader){
+ shader.uniforms.uTime=windTime;shader.uniforms.uWind=crownWind;
+ shader.vertexShader='uniform float uTime,uWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   if(uWind>0.){
+     float tip=smoothstep(.03,.94,fract(uv.y*2.));
+     float gust=sin(dot(position.xz,vec2(.061,.037))+uTime*1.16);
+     float flutter=sin(dot(position,vec3(.34,.67,.28))+uTime*2.31);
+     transformed.xz+=tip*uWind*vec2(.059*gust+.017*flutter,.025*gust-.011*flutter);
+   }`);
 }
 // Lane stripes, flags and decal sheets share one batch across the venue.
 // Hide the far part before its supporting terrain is culled.
@@ -268,8 +284,14 @@ function material(kind,rough,metal,emit,flags,moving){
  }
  if(kind==='canopy'){
    const leaves=new T.MeshLambertMaterial({vertexColors:true,map:foliage,alphaTest:.38,alphaToCoverage:true,side:T.DoubleSide});
+   const animated=!!(flags&128);
+   leaves.customProgramCacheKey=()=>animated?'crown':'still';
+   if(animated&&!crownDepth){
+     crownDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:foliage,alphaTest:.38,side:T.DoubleSide});
+     crownDepth.onBeforeCompile=branchWind;
+   }
    leaves.onBeforeCompile=s=>{
-     breeze(s,false);
+     if(animated)branchWind(s);
      s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',
        'totalEmissiveRadiance += diffuseColor.rgb * (gl_FrontFacing ? 0.104 : 0.22);');
    };
@@ -282,7 +304,7 @@ function material(kind,rough,metal,emit,flags,moving){
    metalness:paint?.34:glass?.48:ice?.05:moving?metal:kind==='steel'?.53:.01,
    envMapIntensity:paint?1.22:glass?1.04:ice?.57:moving?.93:.13});
  if(matte)m.emissive.setRGB(.007,.009,.012);
- if(kind==='flags'){m.side=T.DoubleSide;m.onBeforeCompile=s=>{breeze(s,true);softenDistance(s)}}
+ if(kind==='flags'){m.side=T.DoubleSide;m.onBeforeCompile=s=>{flagWind(s);softenDistance(s)}}
  if(kind==='lane'||kind==='kerb')m.onBeforeCompile=softenDistance;
  if(paint){m.clearcoat=.96;m.clearcoatRoughness=.126}
  if(moving&&glass){
@@ -322,7 +344,7 @@ async function inflate(res){
  return buf;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=1.9.1');
+ const res=await fetch('./assets/'+id+'.bin?v=1.10.0');
  if(!res.ok)throw Error('Missing '+id);
  const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);
@@ -376,6 +398,7 @@ async function loadModel(id){
      g.setAttribute('terrainProfile',new T.BufferAttribute(surfaceBuffer(nv,surfaces),1));
    g.setIndex(new T.BufferAttribute(indices,1));g.computeBoundingSphere();g.setDrawRange(0,ni);
    const mesh=new T.Mesh(g,material(kind,rough,metal,emit,flags,moving));
+   if(kind==='canopy'&&(flags&128))mesh.customDepthMaterial=crownDepth;
    mesh.name=kind;mesh.position.fromArray(pivot);
    const caster=!far&&!(kind==='canopy'&&(flags&64))&&['scenery','steel','glass','trees','canopy','brick','skywheel'].includes(kind);
    mesh.castShadow=moving||caster;
@@ -715,12 +738,12 @@ const drops=new T.InstancedBufferGeometry();
 drops.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
 drops.setIndex([0,1,2,0,2,3]);
 const showerUniforms={
- uRain:rain,uTime:windTime,uSpeed:{value:0},uRatio:{value:1},uStreaks:{value:0}
+ uRain:rain,uTime:windTime,uSpeed:{value:0},uRatio:{value:1},uStreaks:{value:0},uBonnet:{value:0}
 };
 const showers=new T.Mesh(drops,new T.ShaderMaterial({
  transparent:true,depthWrite:false,uniforms:showerUniforms,
  vertexShader:`
-   uniform float uTime,uSpeed,uRatio,uStreaks;
+   uniform float uTime,uSpeed,uRatio,uStreaks,uBonnet;
    varying vec2 vLocal;
    varying float vLens,vOpacity;
    void main(){
@@ -736,6 +759,10 @@ const showers=new T.Mesh(drops,new T.ShaderMaterial({
        centre=vec2(edge*(.69+.29*fract(seed.x*2.)),seed.y*1.68-.74-.14*life*life);
        offset=vLocal*vec2(.86/uRatio,1.)*(.007+.008*seed.z);
        vOpacity=.32*smoothstep(.0,.13,life)*(1.-smoothstep(.67,1.,life));
+       // Clear the inside edge of the bonnet-view droplets in a soft
+       // travelling sweep. Keep atmospheric streaks in the depth pass.
+       float sweep=fract(uTime*.73-.21*(centre.y+.4*abs(centre.x)));
+       vOpacity*=1.-uBonnet*smoothstep(.0,.045,sweep)*(1.-smoothstep(.08,.38,sweep));
        depth=-.88;
      }else{
        float life=fract(seed.y+uTime*(.79+1.08*seed.z));
@@ -779,6 +806,7 @@ function weather(speed,dt){
  const streaks=profile.load>=2?116:compact?225:392;
  showerUniforms.uSpeed.value=Math.min(1,Math.abs(speed)/50);
  showerUniforms.uRatio.value=aspect;
+ showerUniforms.uBonnet.value=view===2?1:0;
  showerUniforms.uStreaks.value=streaks;
  drops.instanceCount=streaks+(stable||reducedLens||profile.load>=2?0:20);
 }
@@ -793,6 +821,14 @@ function spawn(x,z,s,type,side){
  p.dz=speed*(-Math.cos(s.yaw)+wave*.43);
  p.dy=spark?1.65+wave:.35+.15*wave;
  p.t=0;p.life=spark?.192:.64+.105*wave;p.type=type;
+ if(type===3){
+   const travel=Math.min(1,Math.abs(s.speed)/45);
+   p.dx=-Math.sin(s.yaw)*1.8+.61*side;
+   p.dz=Math.cos(s.yaw)*1.8;
+   p.dy=.41+.42*travel+.09*wave;
+   p.life=.34-.13*travel;
+   p.opacity=film.value*(.15-.06*travel);
+ }
 }
 function smoke(s,dt,cut){
  particle.visible=false;
@@ -805,37 +841,50 @@ function smoke(s,dt,cut){
  const r=stage.segments?.[s.nearest];
  const lateral=r?(s.x-r.x)*r.dz-(s.z-r.z)*r.dx:0;
  const loose=Math.abs(lateral)>7.45&&s.speed>10&&['mesa','verde','sakura','alpine'].includes(stage.id);
+ const spray=film.value>.18&&s.speed>9&&view!==2;
  slipTime=s.drifting?slipTime+dt:0;
  if(s.notice==='BARRIER'&&s.noticeTime>.3&&elapsed-lastImpact>1&&dt>0){
    const side=Math.sign(lateral)||1;
    for(let j=0;j<8;j++)spawn(s.x+1.2*side*cs,-s.z+1.2*side*sn,s,2,side);
    lastImpact=elapsed;
  }
- if(dt>0&&!s.ice&&(slipTime>.19||loose)&&elapsed>nextPuff){
+ if(dt>0&&!s.ice&&(slipTime>.19||loose||spray)&&elapsed>nextPuff){
    for(const side of [-1,1]){
-     if(!s.drifting&&side*lateral<0)continue;
-     spawn(s.x-1.325*sn+.78*side*cs,-s.z+1.325*cs+.78*side*sn,s,loose?1:0,side);
+     if(!spray&&!s.drifting&&side*lateral<0)continue;
+     spawn(s.x-1.325*sn+.78*side*cs,-s.z+1.325*cs+.78*side*sn,s,spray?3:loose?1:0,side);
    }
-   nextPuff=elapsed+(profile.load>=2?.098:.057);
+   nextPuff=elapsed+(profile.load>=2?.098:spray?.065:.057);
  }
- let n=0;
+ const pixels=renderer.domElement.height*cam.projectionMatrix.elements[5]*.5;
+ let n=0,coverage=renderer.domElement.width*renderer.domElement.height*.016;
  for(const p of puffs){
    if(p.life<=0)continue;
    p.t+=dt;const f=p.t/p.life;
    if(f>=1){p.life=0;continue}
    p.x+=p.dx*dt;p.z+=p.dz*dt;p.y+=p.dy*dt;
    if(p.type===2)p.dy-=dt*9;
+   const size=p.type===2?.048:p.type===3?.19+.39*f:.41+1.02*f;
+   if(p.type===3){
+     // Bound combined spray coverage in screen pixels, even at a cut
+     // or a low cinematic angle. No extra emitter or texture allocation.
+     const m=cam.matrix.elements;
+     const depth=(cam.position.x-p.x)*m[8]+(cam.position.y-p.y)*m[9]+(cam.position.z-p.z)*m[10];
+     const area=Math.min(112,size*pixels/Math.max(.5,depth))**2;
+     if(!spray||area>coverage)continue;
+     coverage-=area;
+   }
    centres.setXYZ(n,p.x,p.y,p.z);
-   diameters.setX(n,p.type===2?.048:.41+1.02*f);
+   diameters.setX(n,size);
    if(p.type===2)tones.setXYZW(n,1,.53,.074,1-f);
    else if(p.type===1)tones.setXYZW(n,.59,.40,.255,.26*(1-f));
+   else if(p.type===3)tones.setXYZW(n,.49,.58,.69,p.opacity*(1-f));
    else tones.setXYZW(n,.63,.685,.724,.235*(1-f));
    n++;
  }
  if(n){
    particle.visible=true;cloud.setDrawRange(0,n);
    centres.needsUpdate=tones.needsUpdate=diameters.needsUpdate=true;
-   particle.material.uniforms.pixels.value=renderer.domElement.height*cam.projectionMatrix.elements[5]*.5;
+   particle.material.uniforms.pixels.value=pixels;
  }
 }
 const tail=[-1,1].map(sign=>glow(.581*sign,.65,2.22,0xff1b06,1.33));
@@ -985,7 +1034,7 @@ export async function select(track,model){
  if(changed){
    if(world){scene.remove(world);world.children.forEach(m=>m.geometry.dispose())}
    if(traffic)scene.remove(traffic);
-   budget=new FrameBudget();stage=track;world=course;scene.add(world);
+   budget=new FrameBudget();gpu?.reset();stage=track;world=course;scene.add(world);
    world.updateMatrixWorld(true);world.matrixWorldAutoUpdate=false;
    studio.visible=pools.visible=false;sky.visible=true;scene.environmentIntensity=1;
    rotors=world.children.filter(m=>m.name==='skywheel');
@@ -1005,13 +1054,16 @@ export async function select(track,model){
    renderer.compile(world,cam,scene);
    // One instanced shader serves full and reduced lens settings. Prepare
    // this Port-only program before the first driving frame.
-   if(stage.id==='harbour')renderer.compile(showers,cam,scene);
+   if(stage.id==='harbour'){
+     renderer.compile(showers,cam,scene);
+     renderer.compile(particle,cam,scene);
+   }
  }
  applyFinish();prepareGhost();lightingMode();
  return true;
 }
 let cameraYaw=0,cameraSlip=0,elapsed=0;
-let budget=new FrameBudget(),shadowAge=Infinity,profile;
+let budget=new FrameBudget(),shadowAge=Infinity,profile,gpu;
 const thermal=new ThermalBudget();
 const compact=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
 const aim=V(),delta=V(),right=V();
@@ -1058,7 +1110,7 @@ function cull(x,z,cut=false){
    // flickering while the camera steers around the edge of a tile.
    mesh.visible=!!far||kind==='skywheel'||d2<(limitDist+r+(mesh.visible?9:0))**2;
    if(!mesh.visible)continue;
-   mesh.castShadow=caster&&d2<(shadowExtent*1.56+r)**2;
+   mesh.castShadow=caster&&d2<(shadowExtent*profile.casterRange+r)**2;
    // Stagger foliage tiles deterministically without moving the far limit.
    if(lod){
      const coarse=!high&&!!(far||d2>(r+74+stagger-load*8+(mesh.userData.coarse?-6:6))**2);
@@ -1072,7 +1124,7 @@ function resize(){
  aspect=w/h;
  // Scale only the WebGL surface. The instruments and controls stay at
  // native device resolution, and the projection never changes with load.
- profile=renderProfile(quality,garage?0:budget.level,thermal.current,compact);
+ profile=renderProfile(quality,garage?0:(gpu?.budget.level??budget.level),thermal.current,compact);
  landDetail.value=profile.terrainDetail?1:0;
  const {pixels,scale,high}=profile;
  const extent=garage?4.7:profile.shadowExtent,size=garage?Math.min(1280,profile.shadowSize):profile.shadowSize;
@@ -1092,12 +1144,14 @@ function resize(){
  if(body)vehicleDetail();
  renderer.shadowMap.needsUpdate=true;
 }
-addEventListener('resize',()=>{budget.clearWindow();resize()});resize();
+addEventListener('resize',()=>{budget.clearWindow();gpu?.reset();resize()});resize();
 export function setQuality(index){
+ gpu?.dispose();
+ gpu=index===4?new GpuTimer(renderer.getContext()):null;
  quality=index;budget=new FrameBudget();resize();
 }
 export function setThermal(level){
- if(thermal.report(level)){budget.clearWindow();resize()}
+ if(thermal.report(level)){budget.clearWindow();gpu?.reset();resize()}
 }
 // Per-model close camera distance, height, bonnet position and eye height.
 const cameras={berlinetta:[6.02,2.17,1.27,1.13],meridian:[6.26,2.39,1.31,1.21],
@@ -1144,6 +1198,10 @@ export function limitFrames(){return profile.capped}
 export function getStats(){
  const {calls,triangles}=renderer.info.render;
  return {calls,triangles,width:renderer.domElement.width,height:renderer.domElement.height,quality,level:profile.load,
+   textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,
+   programs:renderer.info.programs.length,crownWind:crownWind.value,
+   outputWidth:Math.round(innerWidth*devicePixelRatio),outputHeight:Math.round(innerHeight*devicePixelRatio),
+   trim:profile.trim,gpuStatus:!gpu?'':gpu.supported?gpu.budget.status:'Fixed · GPU timing unavailable',
    shadow:profile.shadowSize,shadowRate:profile.shadowRate,effects:profile.effects,waterDetail:profile.waterDetail,
    rain:rain.value,wetness:film.value,lens:showers.visible&&drops.instanceCount>showerUniforms.uStreaks.value,
    terrainDetail:profile.terrainDetail,thermal:thermal.current,target:profile.capped?30:60};
@@ -1157,11 +1215,14 @@ export function draw(s,dt,inGarage,camIndex){
  if(cut)budget.clearWindow();
  const interval=profile.capped?dt*.5:dt;
  const recovered=thermal.sample(cut?0:interval);
- if(change||recovered||(!garage&&!cut&&budget.sample(interval)))resize();
+ const adjust=gpu?gpu.poll(interval,garage||cut||recovered||thermal.current>=1):
+   !garage&&!cut&&budget.sample(interval);
+ if(change||recovered||adjust)resize();
  else if(cut)vehicleDetail();
  if(change)lightingMode();
  elapsed+=dt;shadowAge+=dt;
  windTime.value=elapsed;windStrength.value=profile.effects&&!stable?1:0;
+ crownWind.value=profile.effects&&profile.load<2&&!stable&&!garage?1:0;
  waterUniforms.uWaterDetail.value=stable?0:profile.waterDetail;
  if(!garage&&!stable&&profile.waterDetail)waterUniforms.uWaterClock.value+=dt;
  const {yaw,speed,steer}=s;
@@ -1201,17 +1262,20 @@ export function draw(s,dt,inGarage,camIndex){
    sky.position.copy(cam.position);
  }
  pools.visible=!garage&&profile.effects&&pools.count>0;
- smoke(s,dt,reset);
+ if(film.value>0)cam.updateMatrix();
+ smoke(s,dt,cut);
  sunHalo.visible=!garage&&profile.effects&&stage.id!=='marina';
  sunHalo.position.copy(direction).multiplyScalar(990).add(cam.position);
  sun.position.copy(direction).multiplyScalar(90).add(car.position);
  sun.target.position.copy(car.position);
  renderer.shadowMap.autoUpdate=false;
  const rate=profile.load>=2&&Math.abs(speed)<10?Math.min(30,profile.shadowRate):profile.shadowRate;
- if(cut||(!garage&&shadowAge>=1/rate-.001&&(Math.abs(speed)>.01||traffic||Math.abs(steer)>.005||Math.abs(s.roll)>.005||Math.abs(s.pitch)>.005))){
+ const movingLeaves=crownWind.value>0&&(stage.id==='ember'||stage.id==='sakura')&&shadowAge>=1/20;
+ if(cut||(!garage&&shadowAge>=1/rate-.001&&(movingLeaves||Math.abs(speed)>.01||traffic||Math.abs(steer)>.005||Math.abs(s.roll)>.005||Math.abs(s.pitch)>.005))){
    renderer.shadowMap.needsUpdate=true;
  }
  if(renderer.shadowMap.needsUpdate)shadowAge=0;
  if(garage)floorImage();
- renderer.render(scene,cam);
+ const timed=gpu?.begin(interval);
+ try{renderer.render(scene,cam)}finally{if(timed)gpu.end()}
 }

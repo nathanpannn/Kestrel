@@ -17,6 +17,7 @@ Push-Location -LiteralPath $EnginePath
 try {
     node proving_ground/check_patches.mjs
     node proving_ground/build_world.mjs
+    node proving_ground/check_materials.mjs
     node proving_ground/check_vehicles.mjs
     node proving_ground/check_venues.mjs
     node proving_ground/check_track.mjs

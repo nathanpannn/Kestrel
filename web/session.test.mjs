@@ -292,7 +292,7 @@ console.log('Replay interpolation, championship targets, history, malformed and 
 const current=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8').match(/name="application-version" content="([^"]+)"/)[1];
 globalThis.document={querySelector:()=>({content:current})};
 const upgraded=await import('../docs/session.js?upgraded');
-for(const content of ['1.7.0','1.8.0','1.9.0','1.9.1']){
+for(const content of ['1.7.0','1.8.0','1.9.0','1.9.1',current]){
  files.clear();
  globalThis.document={querySelector:()=>({content})};
  const oldEdition=await import('../docs/session.js?migration='+content);

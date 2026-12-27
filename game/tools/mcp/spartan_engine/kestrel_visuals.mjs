@@ -15,6 +15,8 @@ const full=process.argv.includes('--full-lap');
 const experiments=['--kestrel-base1440','--kestrel-half-input','--kestrel-60','--kestrel-water-low','--kestrel-terrain-low','--kestrel-simple','--kestrel-full-grass',
   '--kestrel-base1080','--kestrel-base-native','--kestrel-input75','--kestrel-input100',
   '--kestrel-cold-rain','--kestrel-full-lens-buffer',
+  '--kestrel-static-crowns','--kestrel-adaptive','--kestrel-rain-field','--kestrel-spray-budget',
+  '--kestrel-weather-memory','--kestrel-history-guard','--kestrel-marina-probe',
   '--kestrel-fresh-grid','--kestrel-stock-workers','--kestrel-full-rain','--kestrel-half-rain',
   '--kestrel-no-spray','--kestrel-no-bloom','--kestrel-no-lens','--kestrel-no-reflections',
   '--kestrel-rain','--kestrel-approach','--kestrel-fast','--kestrel-slow'];

@@ -8,12 +8,14 @@ namespace kestrel::trace
         float distance,rain,wet;
         int phase,ow,oh,bw,bh,iw,ih,percent,aa;
         Weather::Work work;
-        static constexpr const char* fields="current_frame,route_m,rain,wetness,phase,output_w,output_h,base_w,base_h,input_w,input_h,actual_pct,active_aa,exposure_queries,exposure_backlog,cache_hits,exposure_ms,emission_rate,particles_estimate";
+        int adaptive_level;
+        float gpu_window;
+        static constexpr const char* fields="current_frame,route_m,rain,wetness,phase,output_w,output_h,base_w,base_h,input_w,input_h,actual_pct,active_aa,exposure_queries,exposure_backlog,cache_hits,exposure_ms,emission_rate,particles_estimate,adaptive_level,gpu_window_p95";
         void write(std::ostream& out) const
         {
             out<<','<<frame<<','<<distance<<','<<rain<<','<<wet<<','<<phase<<','<<ow<<','<<oh<<','<<bw<<','<<bh
                <<','<<iw<<','<<ih<<','<<percent<<','<<aa<<','<<work.rays<<','<<work.pending<<','<<work.hits
-               <<','<<work.ms<<','<<work.rate<<','<<work.particles<<'\n';
+               <<','<<work.ms<<','<<work.rate<<','<<work.particles<<','<<adaptive_level<<','<<gpu_window<<'\n';
         }
     };
     static Scene scene(Session& ui,float distance)
@@ -21,7 +23,8 @@ namespace kestrel::trace
         return {Renderer::GetFrameNumber(),distance,Weather::GetRain(),Weather::GetWetness(),
             ui.changing_grip()?int(ui.laps):-1,graphics::output_width,graphics::output_height,
             graphics::base_width,graphics::base_height,graphics::internal_width,graphics::internal_height,
-            graphics::effective_scale,graphics::appliedAA,Weather::work};
+            graphics::effective_scale,graphics::appliedAA,Weather::work,
+            graphics::current.adaptive?graphics::budget.level:-1,graphics::budget.p95};
     }
     // Opt-in packaged diagnostics. Buffer on the game thread without per-frame
     // allocations or file I/O. The timer includes frame pacing and any stalls.

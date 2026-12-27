@@ -50,7 +50,9 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
     for(let i=0;i<runs.length;i+=2){
       assert(Number.isInteger(runs[i])&&runs[i]>=0&&runs[i]<nv);
       assert(i===0||runs[i-2]<runs[i]);
-      assert(Number.isInteger(runs[i+1])&&runs[i+1]>=0&&runs[i+1]<=11);
+      const code=runs[i+1];
+      assert(Number.isInteger(code)&&code>=0&&code<=65535&&(code&15)<=11);
+      if(code>=16)assert((code&15)>0&&((code>>4)&31)>0&&((code>>9)&15)>0&&(code>>13)<=5);
       profiles++;
     }
     if(group[0]==='water'){
@@ -82,6 +84,7 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
     assert(profiles>0,model+' missing surface profiles');
   if(['harbour','mesa','verde','sakura','marina','quay','cape','ember'].includes(model)){
     assert(groups.some(g=>g[0]==='canopy'),model+' has no detailed foliage');
+    assert.equal(groups.some(g=>g[0]==='canopy'&&(g[5]&128)),['ember','sakura'].includes(model),model+' crown animation');
   }
   if(['berlinetta','vela','swift','meridian'].includes(model)){
     assert(low/total<.58);

@@ -16,20 +16,25 @@ export function fitGantry(ctx,title,family='Inter, Arial, sans-serif'){
  return {label,width,size:48};
 }
 
-// Profiles 1..11 refer to the offline table in web/surface.mjs. One byte
-// per resident vertex avoids a separate batch for each kind of stone.
+// The 16-bit code in web/surface.mjs combines profile, scale, strength
+// and wet response. Legacy meshes with only the profile remain valid.
 export function surfaceBuffer(count,runs=[]){
- const result=new Uint8Array(count);
+ const result=new Uint16Array(count);
  for(let j=0;j<runs.length;j+=2)result.fill(runs[j+1],runs[j],runs[j+2]??count);
  return result;
 }
 export function shadeLand(shader,detail,film={value:0}){
  shader.uniforms.uLandDetail=detail;
  shader.uniforms.uDamp=film;
- shader.vertexShader='attribute float terrainProfile; varying float vTerrain,vGround;\n'+shader.vertexShader
+ shader.vertexShader='attribute float terrainProfile; varying vec4 vTerrain; varying float vGround;\n'+shader.vertexShader
    .replace('#include <uv_vertex>',`
     #include <uv_vertex>
-    vTerrain=terrainProfile;
+    float family=mod(terrainProfile,16.);
+    float tile=mod(floor(terrainProfile/16.),32.)/16.;
+    float relief=mod(floor(terrainProfile/512.),16.)/20.;
+    float wet=floor(terrainProfile/8192.);
+    vTerrain=terrainProfile<16.?vec4(family,1.,1.,family>0.?1.:0.):
+      vec4(family,tile/.52,clamp(relief/.34,.4,1.28),.42+.17*wet);
     vGround=position.y;
     // Project steep faces vertically instead of stretching ground UVs.
     if(abs(normal.y)<.61){
@@ -37,13 +42,15 @@ export function shadeLand(shader,detail,film={value:0}){
       vMapUv=vec2(along,position.y)*.39;
     }
    `);
- shader.fragmentShader='uniform float uLandDetail,uDamp; varying float vTerrain,vGround;\n'+shader.fragmentShader
+ shader.fragmentShader='uniform float uLandDetail,uDamp; varying vec4 vTerrain; varying float vGround;\n'+shader.fragmentShader
    .replace('#include <map_fragment>',`
     // Baked shade and weathering still work with the extra layers disabled.
     vec2 q=vMapUv;
-    float closeRange=1.-smoothstep(10.,63.,length(vViewPosition));
-    vec2 field=q;
-    float family=floor(vTerrain+.5);
+    float metres=length(vViewPosition);
+    float closeRange=1.-smoothstep(18.,49.,metres);
+    float middle=1.-smoothstep(79.,165.,metres);
+    vec2 field=q*vTerrain.y;
+    float family=floor(vTerrain.x+.5);
     if(family==3.)field*=vec2(2.54,.092); // grain along timber
     if(family==1.)field*=vec2(.36,1.62); // layered rock
     if(family==2.)field*=.51;             // scrub
@@ -52,10 +59,10 @@ export function shadeLand(shader,detail,film={value:0}){
     if(family==8.)field*=vec2(.27,.43);  // leaf duff
     if(family==10.)field*=vec2(.25,.13); // dry mineral soil
     float grain=texture2D(map,field).g-.775;
-    float strength=family==9.?.34:family==11.?.56:1.;
+    float strength=vTerrain.z*(family==9.?.54:family==11.?.56:1.)*(.34+.66*middle);
     float shade=.845+grain*(.27+.17*closeRange)*strength;
     if(uLandDetail>.5){
-      float wash=texture2D(map,q*vec2(.012,.017)).r-.775;
+      float wash=(texture2D(map,q*vec2(.012,.017)).r-.775)*middle;
       shade+=wash*.21*strength;
       if(family==1.){
         float band=sin(19.*q.y+.67*wash+2.*grain);
@@ -76,7 +83,7 @@ export function shadeLand(shader,detail,film={value:0}){
     // signs independent, even on the lowest detail setting.
     if(uDamp>0.){
       float low=1.-smoothstep(.03,.58,vGround+.37*grain);
-      shade*=1.-uDamp*low*(.16-.30*grain);
+      shade*=1.-uDamp*low*(.16-.30*grain)*vTerrain.w;
     }
     diffuseColor.rgb*=shade;
    `);
@@ -144,7 +151,10 @@ export function shadeWater(shader,uniforms){
    vec2 slope=vec2(0.);
    if(uWaterDetail>.5){
      vec2 along=uWindField.xy,across=vec2(-along.y,along.x);
+     // A fixed offset from the bed breaks the repeating wave alignment.
+     // Wind bends only the normals, never the shoreline or contact mask.
      vec2 p=vec2(dot(vWaterPos.xz,across)*uWindField.z,dot(vWaterPos.xz,along))*uSea.x;
+     p+=variation*vec2(.31,.12);
      float phase=uWaterClock*uWindField.w;
      vec2 chop=texture2D(uRipple,p+vec2(.24,-1.)*phase).rg*2.-1.;
      // One filtered sample on phones. Secondary waves and impact rings
@@ -158,16 +168,26 @@ export function shadeWater(shader,uniforms){
          float age=fract(dot(seed,seed.yx+2.71)+uWaterClock*2.84);
          vec2 offset=fract(cell)-.4-.2*seed;
          float ring=1.-smoothstep(.02,.09,abs(length(offset)-age*.41));
-         chop+=offset*ring*(1.-age)*6.*uRain;
+         // Raindrops can strike the calm water in a pile's wind shadow.
+         slope=offset*ring*(1.-age)*.24*uRain*detail;
        }
      }
-     slope=(along*chop.y+across*chop.x)*uSea.y*detail*(.19+.81*wind)*(.62+.38*depth);
+     slope+=(along*chop.y+across*chop.x)*uSea.y*detail*(.19+.81*wind)*(.62+.38*depth);
    }
    vec3 N=normalize(vec3(slope.x,1.,slope.y));
    vec3 R=reflect(-eye,N);
    float grazing=1.-clamp(dot(eye,N),0.,1.);
    float fresnel=.047+.66*grazing*grazing*grazing*grazing;
    vec3 env=mix(uHorizon*.52,uSky,.14+.81*clamp(R.y,0.,1.));
+   // Local raster fallback at Marina. Occlude only the low sky seen
+   // through the moorings, fading back to open sky outside the quay.
+   // No extra camera or screen history survives a cut.
+   if(uSea.z>240.){
+     float quay=smoothstep(-432.,-408.,vWaterPos.z)*(1.-smoothstep(255.,279.,vWaterPos.z));
+     float hull=(1.-smoothstep(.08,.38,wind))*quay;
+     float horizon=1.-smoothstep(.05,.34,max(0.,R.y));
+     env=mix(env,uDeep*.77,hull*horizon*.65);
+   }
    // Broaden reflected sunlight smoothly at grazing distances.
    float shine=max(dot(R,uKey),0.);
    float spec=pow(shine,mix(32.,149.-43.*wind-19.*depth,detail));

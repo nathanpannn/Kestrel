@@ -1,6 +1,7 @@
 import {dressRoad} from './markings.mjs';
 import {nursery} from './plants.mjs';
 import {outcrops} from './terrain.mjs';
+import {materialReport,inspectVenue,saveReport} from './materials.mjs';
 import fs from 'node:fs';
 import {venues,buildVenue} from './circuit.mjs';
 import {routes,roadFrames,writeRoutes} from './routes.mjs';
@@ -8,6 +9,7 @@ import {Pack,X,Y,Z,O,add,mul,unit as norm,sub,lerp,box,beam,pipe,face,grid,mix,r
 
 export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,ground,label}){
  writeRoutes();
+ const report=materialReport();
  for(const name of Object.keys(routes)){
   const port=name==='harbour',path=routes[name],count=path.length,world=new Pack();
   const alpine=name==='alpine',gp=['verde','sakura','marina','quay','cape','ember'].includes(name),night=name==='marina';
@@ -387,6 +389,8 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
   }
   if(port)buildVenue({name,venue,world,m,frames,point,count,clearance,rand,paint,accent,black,concrete,steel,glass,red,neon,glow});
   world.save(name);
+  inspectVenue(report,name);
   fs.writeFileSync('worlds/'+file+'.world',xml+' </Entities>\n</World>\n');
  }
+ saveReport(report);
 }

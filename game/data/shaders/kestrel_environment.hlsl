@@ -101,4 +101,17 @@ float kestrel_road_retention(float2 pos, float grain, float footprint)
     return saturate(0.57f + (0.265f*basin + 0.46f*aggregate)*(1.0f-smoothstep(0.27f,1.2f,footprint)));
 }
 
+// The rain film evaporates before a basin drains. Use the engine's measured
+// coverage for the pool and its exposure for the aggregate, including when a
+// ray hits this surface. Neither this response nor the budget feeds physics.
+float kestrel_wet_roughness(float current, float2 pos, float grain, float footprint, float wet, float pool_water)
+{
+    float retention = kestrel_road_retention(pos, grain, footprint);
+    float pool = smoothstep(0.08f,0.63f,pool_water);
+    float film = saturate(wet * lerp(0.64f,1.14f,retention));
+    float aggregate = current + wet * lerp(0.105f,-0.043f,retention);
+    float exposed = lerp(0.42f,0.17f,film);
+    return clamp(lerp(max(aggregate,exposed), min(current,0.085f),pool),0.06f,1.0f);
+}
+
 #endif

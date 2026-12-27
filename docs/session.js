@@ -267,7 +267,7 @@ function player(track,packed,ghost,id,best){
  };
 }
 const build=globalThis.document?.querySelector('meta[name=application-version]')?.content??'test';
-const replayEditions=['1.7.0','1.8.0','1.9.0','1.9.1'];
+const replayEditions=['1.7.0','1.8.0','1.9.0','1.9.1','1.10.0'];
 const readableBuilds=new Set([build,...replayEditions.slice(0,replayEditions.indexOf(build)+1)]);
 const clipKey=(track,car,pin)=>key(track,car)+(pin?'/pinned':'/replay');
 export function clip(track,car,pin=false){

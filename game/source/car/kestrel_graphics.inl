@@ -12,6 +12,16 @@ namespace kestrel::graphics
     static double deadline=0;
     static int mounted=-1;
 
+    static void detail(int level)
+    {
+        auto& vars=ConsoleRegistry::Get();
+        const char* factor=level==2?"1":level==1?"0.5":"0";
+        for(const char* key:{"r.kestrel_shadow_budget","r.kestrel_reflection_budget"}){
+            Settings::MarkSessionOnly(key);
+            vars.SetValueFromString(key,factor);
+        }
+    }
+
     static void persist()
     {
         if(recovery||Engine::IsHeadless())return;
@@ -28,6 +38,8 @@ namespace kestrel::graphics
         };
         set("r.dynamic_resolution","0");
         const auto probe=[](const char* arg){return Engine::IsHeadless() && Engine::HasArgument(arg);};
+        budget=DetailBudget{};
+        detail(0);
         set("r.lens_rain",probe("--kestrel-no-lens")?"0":current.reducedLens?"0.32":"1");
         if(probe("--kestrel-no-bloom"))set("r.bloom","0");
         const float input=probe("--kestrel-half-input")?.50f:probe("--kestrel-input75")?.75f:
@@ -79,6 +91,7 @@ namespace kestrel::graphics
             if(recovery||Engine::IsHeadless()){
                 current.select(Performance);
                 if(Engine::IsHeadless()&&Engine::HasArgument("--kestrel-60"))current.economy();
+                current.adaptive=!recovery&&Engine::HasArgument("--kestrel-adaptive");
                 if(recovery)current.upscaler=2;
             }else{
                 std::ifstream input(file);
@@ -93,6 +106,7 @@ namespace kestrel::graphics
         // Commit once after the OS has finished resizing. Use output rather
         // than the current DLSS input as the source, avoiding a feedback loop.
         const auto output=Renderer::GetResolutionOutput();
+        const bool resizing=output_width!=int(output.x)||output_height!=int(output.y);
         output_width=int(output.x);
         output_height=int(output.y);
         const int probe_base=!Engine::IsHeadless()?-1:Engine::HasArgument("--kestrel-base1440")?4:
@@ -129,6 +143,21 @@ namespace kestrel::graphics
         appliedAA=std::clamp(int(Renderer::GetActiveUpscaler()),0,5);
         static bool was_open=session.open;
         if(was_open!=session.open){was_open=session.open;cut();}
+        // Drop delayed queries from the previous view. A budget step only
+        // changes continuous shader parameters and never resets history.
+        static unsigned priorCuts=0;
+        static double resume=0;
+        const double now=Timer::GetTimeSec();
+        if(priorCuts!=cuts || resizing || countdown || Window::IsFullScreenTogglePending() || session.warming ||
+           session.open || (session.playback ? session.paused : !session.running&&!session.drill_running) ||
+           Timer::GetDeltaTimeRealMs()>250){
+            priorCuts=cuts;
+            resume=now+1;
+        }
+        const int oldLevel=budget.level;
+        budget.sample(now, Profiler::GetCapturedFrameNumber(), Profiler::GetTimeGpuLast(), now>=resume);
+        if(!current.adaptive || recovery)budget.level=0;
+        if(budget.level!=oldLevel)detail(budget.level);
         if(!recovery&&!Engine::IsHeadless()&&!countdown&&!Window::IsFullScreenTogglePending()&&Window::IsFullScreen()!=current.fullscreen){
             // An OS shortcut changed the mode outside our menu.
             current.fullscreen=Window::IsFullScreen();

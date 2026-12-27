@@ -25,6 +25,7 @@ Commercial use requires written permission and negotiated payment terms.
 #include "../../rhi/frame_generation.h"
 #include "../../xr/xr.h"
 #include "../../../data/shaders/shared_taau.h"
+#include "../../../data/shaders/kestrel_render.h"
 //=============================================
 
 //= NAMESPACES ===============
@@ -1417,6 +1418,7 @@ namespace spartan
                 vector<ParticleEmitterSnapshot> emitter_snapshots;
                 vector<uint32_t> range_counts;
                 vector<uint32_t> emit_counts;
+                vector<uint32_t> volume_candidates;
                 vector<Sb_EmitterParams> emitter_params;
                 vector<float> emitter_distance;
                 vector<ParticleFluidSource> fluid_sources;
@@ -1652,11 +1654,52 @@ namespace spartan
             }
         }
 
+        // The camera sees the tyre sheet and splash first. Only thin the
+        // overlapping airborne mist behind them. Estimate its summed disc
+        // area in screen heights before the GPU simulation, without readback.
+        static const bool budget_mist = Engine::HasArgument("--kestrel-spray-budget");
+        if (budget_mist && view_camera && !IsSecondaryViewActive() && !IsStereoView())
+        {
+            const Vector2& extent = Renderer::view().frame.resolution_render;
+            const float tangent = max(0.1f, tanf(0.5f * view_camera->GetFovVerticalRad()));
+            const float scale = extent.y / (max(1.0f,extent.x) * 16.0f * tangent * tangent);
+            const auto is_mist = [&](uint32_t i)
+            {
+                return snapshots[i].billboard_visible && snapshots[i].has_live_particles &&
+                    emitters[i]->GetEntity()->GetObjectName() == "tyre_mist";
+            };
+            float coverage = 0.0f;
+            for (uint32_t i = 0; i < emitter_count; ++i)
+            {
+                if (!is_mist(i))
+                    continue;
+                const float diameter = (emitter_params[i].start_size + emitter_params[i].end_size) * 0.5f;
+                const float angular = diameter / max(1.5f,emitter_distance[i]);
+                coverage += scale * 3.14159265f * angular * angular * static_cast<float>(emitters[i]->GetEstimatedLiveParticles());
+            }
+            if (coverage > 0.45f)
+            {
+                // Hold at least 60% of the source. A deterministic fractional
+                // cadence avoids rounding a sparse plume down to zero forever.
+                const float keep = max(0.60f,0.45f/coverage);
+                for (uint32_t i = 0; i < emitter_count; ++i)
+                {
+                    if (!emit_counts[i] || !is_mist(i))
+                        continue;
+                    const float phase = static_cast<float>((Renderer::view().frame.frame * 157u + i * 71u) & 255u) / 256.0f;
+                    emit_counts[i] = static_cast<uint32_t>(keep*static_cast<float>(emit_counts[i])+phase);
+                    emitter_params[i].emit_count = emit_counts[i];
+                }
+            }
+        }
+
         {
             const float volume_max_distance  = 64.0f;
             const uint32_t volumetric_budget = particle_fluid_source_capacity;
 
-            vector<uint32_t> candidates;
+            // One reusable list bounded by the fixed GPU emitter pool.
+            auto& candidates = s_particle_frame.volume_candidates;
+            candidates.clear();
             candidates.reserve(emitter_count);
             for (uint32_t i = 0; i < emitter_count; i++)
             {
@@ -2071,11 +2114,16 @@ namespace spartan
             RHI_Texture* rate = nullptr;
             RHI_Shader* rate_shader = GetShader(Renderer_Shader::particle_vapor_rate_c);
             constexpr float near_vapor = 18.0f;
+            // Use the existing rate image for a half-linear-rate field over
+            // distant backgrounds. No extra resolve, texture or rain history.
+            const bool rain_field = (Renderer::view().frame.options & kestrel_render::rain_field) != 0u &&
+                Renderer::view().frame.weather.x > 0.0f;
             const auto can_share_vapor = [&](uint32_t i)
             {
-                return emitter_distance[i] < near_vapor && emitter_params[i].soft_depth_scale <= 5.0f && is_vapor(i);
+                return (rain_field && emitter_params[i].rain_occluded != 0u) ||
+                    (vapor_vrs.GetValue() && emitter_distance[i] < near_vapor && emitter_params[i].soft_depth_scale <= 5.0f && is_vapor(i));
             };
-            if (vapor_vrs.GetValue() && RHI_Device::Caps().vrs && !cvar_variable_rate_shading.GetValueAs<bool>() &&
+            if ((rain_field || vapor_vrs.GetValue()) && RHI_Device::Caps().vrs && !cvar_variable_rate_shading.GetValueAs<bool>() &&
                 !IsSecondaryViewActive() && !cvar_restir_pt.GetValueAs<bool>() && rate_shader && rate_shader->IsCompiled() &&
                 any_of(draw_order.begin(), draw_order.end(), can_share_vapor))
             {

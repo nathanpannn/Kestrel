@@ -3,7 +3,7 @@
 import {Y,add,mul,grid,face,pipe,lathe,box,obox,beam,cos,sin,mix,tau} from './geometry.mjs';
 import {ocean,breakers,shelter} from './water.mjs';
 import {nursery} from './plants.mjs';
-import {outcrops} from './terrain.mjs';
+import {outcrops,terrainHeight,footing} from './terrain.mjs';
 
 export function cape(ctx){
  const {m,frames,point,count,rand,paint,steel,black,accent,glow,glass,clearance,reserved}=ctx;
@@ -24,6 +24,7 @@ export function cape(ctx){
  const slice=t=>mix(south,north,t);
  grid(floor,25,116,(u,v)=>shore(-u*(far-coast(slice(v))),-.047,slice(v)),Y);
  outcrops(ctx,coast,plants);
+ ctx.height=terrainHeight(ctx.support,-.047);
  ocean(water,coast,south,north,far);
  const surf=m('spindrift',[.614,.754,.69,.403]);
  const wet=m('wet chalk',[.18,.127,.085,.397,.043]);
@@ -263,7 +264,11 @@ export function cape(ctx){
  function lot(x,z,angle,h,grade,detail){
    const w=rand(8.4,13.4),d=rand(6.8,10.2);
    if(!free(x,z,12.1)||inValley(x,z,11)||homes.some(([a,b])=>Math.hypot(a-x,b-z)<15))return;
-   if(grade>0)box(earth,[x,grade*.5-.12,z],[18.5,grade+.24,18.5]);
+   if(grade>0){
+     box(earth,[x,grade*.5-.12,z],[18.5,grade+.24,18.5]);
+     if(detail)footing(ctx,m('damp base',[.294,.242,.173,.72]),[
+       [x-9.28,0,z-9.28],[x+9.28,0,z-9.28],[x+9.28,0,z+9.28],[x-9.28,0,z+9.28]],[x,0,z]);
+   }
    casa([x,grade,z],angle,w,d,h,detail);
    homes.push([x,z]);
  }
@@ -307,12 +312,14 @@ export function cape(ctx){
      const sea=(i<108||i>698)&&s<0;
      const [x,,z]=point(i,s*rand(15.1,19.3));
      if(i%4===1&&vacant(x,z,4.1)){
-       if(sea&&i%16===1&&Math.abs(z-215)>41)plants.palm([x,-.15,z],rand(7,11.25));
-       else if(!sea&&i%8===1)cypress([x,-.13,z],rand(6.9,13.1));
-       else if(!sea&&i%3!==0)plants.broad([x,-.09,z],rand(3,5),false,false);
+       const y=ctx.height(x,z);
+       if(sea&&i%16===1&&Math.abs(z-215)>41)plants.palm([x,y-.15,z],rand(7,11.25));
+       else if(!sea&&i%8===1)cypress([x,y-.13,z],rand(6.9,13.1));
+       else if(!sea&&i%3!==0)plants.broad([x,y-.09,z],rand(3,5),false,false);
      }
      for(let k=0;k<2;k++){
        const p=point(i,s*rand(10.9,14.9),-.061,rand(-2,2));
+       p[1]+=ctx.height(p[0],p[2]);
        if(!reserved(p[0],p[2],1))plants.tuft(p,rand(.35,1.15),rand(.68,1.96),k);
      }
    }

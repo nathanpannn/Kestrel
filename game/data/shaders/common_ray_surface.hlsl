@@ -343,6 +343,10 @@ RaySurface ray_surface_reconstruct(float ray_t, uint instance_index, uint primit
             absorbed = material_apply_moisture(mat, rain_exposed * rain_weather_wetness(), albedo, roughness);
         if (!absorbed)
             rain_apply(rain, albedo, normal_world, roughness, metallic, false);
+        // A ray cone resolves the basin but lacks raster's subpixel tread relief.
+        float wet = rain_exposed * rain_weather_wetness();
+        if (is_road && !is_paint && (wet > 0.0f || puddle_water > 0.0f))
+            roughness = kestrel_wet_roughness(roughness,hit_pos.xz,0.5f,footprint,wet,puddle_water);
     }
     if (dot(normal_world, geometric) < 0.0f)
         normal_world = normalize(normal_world - geometric * dot(normal_world, geometric) * 1.01f);

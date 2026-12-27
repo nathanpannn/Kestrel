@@ -1,4 +1,4 @@
-import {terrainHeight,rootShade,markGround,litter} from './terrain.mjs';
+import {terrainHeight,rootShade,markGround,litter,site} from './terrain.mjs';
 import {Y,add,mul,sub,unit,cross,lerp,face,pipe,beam,box,cos,sin,tau} from './geometry.mjs';
 
 // Foliage uses a single UV atlas, with a quarter turn of variation between
@@ -35,6 +35,11 @@ export function nursery(ctx){
  const cell=Number(process.env.KESTREL_GRASS_CELL??128);
  if(![0,128,256].includes(cell))throw Error('Use 0, 128 or 256 for KESTREL_GRASS_CELL');
  function tuft(p,h,w,type=0,a=rand(0,tau)){
+   // Use density and wind for size only. Preserve the caller's random
+   // stream and the maintenance gaps at braking boards and service roads.
+   const land=site(ctx,p);
+   h*=.68+.26*land.growth+.11*land.room;
+   w*=.83+.14*land.growth;
    // Keep the entire tilted grass card out of the race corridor, including
    // on hairpins where the closest rail may lie behind the root.
    if(ctx.clearance){
@@ -46,7 +51,7 @@ export function nursery(ctx){
    const group=cell?m(source.name+'@'+Math.floor(p[0]/cell)+','+Math.floor(p[2]/cell),source.mat):source;
    for(let j=0;j<2;j++){
      const r=a+j*1.61;
-     spray(group,3,p,add(p,radial(r+.7,.14*h,h)),radial(r,w),[0,1,0],j===0);
+     spray(group,3,p,add(p,radial(r+.7,.14*h*(.52+.48*land.wind),h)),radial(r,w),[0,1,0],j===0);
    }
  }
  function broad(root,h,pink,close,pine=false){
@@ -54,7 +59,8 @@ export function nursery(ctx){
    // light spreading canopy and a more wind-swept, broken silhouette.
    const family=Math.floor(rand(0,3));
    const phase=rand(0,tau),lean=radial(phase,h*rand(.023,[.065,.101,.161][family]));
-   const density=.107*cos(root[0]*.069)+.068*sin(root[2]*.112);
+   const land=site(ctx,root);
+   const density=.107*cos(root[0]*.069)+.068*sin(root[2]*.112)+.12*(land.growth-.63);
    const cover=ctx.name==='verde'||ctx.name==='sakura'?1.15-.53*sunGap(root):1;
    const spread=[.88,1.08,.94][family]*(1+density),height=[1.19,.92,.95][family];
    const at=(x,y,z=0)=>add(root,add(mul(lean,y),radial(phase+z,x*h,y*h)));
@@ -153,7 +159,8 @@ export function parkland(ctx){
  function grow(p,h,close,flower){
    // Stands share an age envelope. Keep the original clearance reservation.
    const w=h*.452;
-   const stand=sin(.046*p[0]+.063*p[2])*cos(.012*p[2]);
+   const land=site(ctx,p);
+   const stand=.79*sin(.046*p[0]+.063*p[2])*cos(.012*p[2])+.21*(land.growth-land.wind);
    if(name==='verde')h*=(close?.87:1.13)+.14*stand;
    // Retain the spacing envelope used for the clearance test. Smaller
    // specimens under the windward canopy open gaps without moving trees.

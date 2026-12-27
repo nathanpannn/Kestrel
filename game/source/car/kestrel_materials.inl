@@ -10,6 +10,14 @@ struct EnvironmentBinding
     int base;
     void update(Material& mat) const
     {
+        if(base==31)
+        {
+            // Rest pose is the original static mesh. A live quality change
+            // updates just this flag, never the vertex or shadow buffers.
+            mat.SetPropertyRuntime(MaterialProperty::TerrainCoatingScale,
+                mapping_enabled && terrain_detail>0?-31.f:0.f);
+            return;
+        }
         const int detail=base>=16?water_detail:(mapping_enabled?terrain_detail+1:0);
         mat.SetPropertyRuntime(MaterialProperty::TerrainCoatingScale,-float(base+detail));
     }
@@ -186,64 +194,19 @@ struct SurfaceRule
     std::string_view tag;
     SurfaceGrain::Profile profile;
     float strength,tile;
+    std::string_view variation,weather,venue;
 };
 
 static void apply_environment_surface(const std::shared_ptr<Material>& mat,std::string_view name,std::string_view venue)
 {
     using P=SurfaceGrain::Profile;
-    // The two base sheets share a mesh tag. Preserve their distinct palettes
-    // and give the headland a coarser mineral grain than the organic duff.
-    if(name=="floor" && (venue=="cape" || venue=="ember"))
-    {
-        if(venue=="cape")surface_grain(P::Generic).apply(mat,.27f,.39f,true);
-        else surface_grain(P::Scrub).apply(mat,.29f,.55f,true);
-        return;
-    }
     static constexpr SurfaceRule rules[]={
-        {"bank turf",P::Scrub,.23f,.42f},{"drain bed",P::Shale,.29f,.71f},
-        {"bank sage",P::Scrub,.29f,.45f},{"bank straw",P::Scrub,.27f,.45f},
-        {"moss",P::Scrub,.17f,.39f},{"rough verge",P::Scrub,.28f,.45f},
-        {"leaf duff",P::Scrub,.32f,.55f},{"root loam",P::Scrub,.30f,.53f},
-        {"oak root",P::Bark,.31f,.81f},{"cut grass",P::Scrub,.20f,.45f},
-        {"clay wash",P::Shale,.26f,.53f},{"stone",P::Generic,.21f,.34f},
-        {"dry wash",P::Shale,.31f,.51f},{"chalk seam",P::Rock,.36f,.39f},
-        {"tide rock",P::Rock,.29f,.41f},{"salt line",P::Concrete,.28f,.76f},
-        {"damp base",P::Concrete,.31f,.77f},{"sandstone",P::Rock,.25f,.47f},
-        {"ridge maquis",P::Scrub,.24f,.31f},{"bank loam",P::Scrub,.31f,.45f},
-        {"pine litter",P::Scrub,.45f,.56f},{"maple litter",P::Scrub,.39f,.58f},
-        {"foothill moss",P::Scrub,.23f,.34f},{"sand drift",P::Generic,.36f,.53f},
-        {"limestone",P::Rock,.51f,.34f},{"limestone bank",P::Rock,.52f,.34f},
-        {"basalt",P::Rock,.56f,.31f},{"ridge chalk",P::Rock,.48f,.15f},
-        // Mesa strata share one rock grain. Keep each layer's own albedo
-        // and base roughness from the baked mesh material.
-        {"ridge0",P::Rock,.43f,.18f},{"ridge1",P::Rock,.43f,.18f},
-        {"ridge2",P::Rock,.43f,.18f},{"ridge3",P::Rock,.43f,.18f},
-        {"ridge4",P::Rock,.43f,.18f},
-        {"ridge amber",P::Rock,.48f,.15f},{"wet chalk",P::Rock,.31f,.25f},
-        {"arch recess",P::Rock,.51f,.34f},{"shingle wet",P::Shale,.45f,.74f},
-        {"shingle",P::Shale,.56f,.74f},{"shale",P::Shale,.52f,.45f},
-        {"verge gravel",P::Shale,.46f,.66f},{"stone damp",P::Rock,.34f,.42f},
-        {"quay stone",P::Rock,.48f,.55f},{"stone lintel",P::Concrete,.39f,.87f},
-        {"plinth",P::Concrete,.39f,.87f},{"shoulder",P::Concrete,.39f,.87f},
-        {"kerb",P::Concrete,.39f,.87f},{"mortar",P::Concrete,.36f,.91f},
-        {"brick",P::Concrete,.32f,.37f},{"brick shade",P::Concrete,.35f,.37f},
-        {"brick sun",P::Concrete,.32f,.37f},{"limewash",P::Limewash,.32f,.89f},
-        {"cedar",P::Timber,.38f,.72f},{"rail timber",P::Timber,.39f,.72f},
-        {"pile tide",P::Timber,.36f,.84f},{"vermilion",P::Enamel,.21f,1.42f},
-        {"trestle patina",P::Enamel,.37f,.98f},{"seam roof",P::Enamel,.21f,1.25f},
-        {"zinc",P::Enamel,.19f,1.51f},{"blue steel",P::Enamel,.19f,1.51f},
-        {"graphite",P::Enamel,.19f,1.51f},{"dock patina",P::Enamel,.34f,1.1f},
-        {"rust",P::Enamel,.49f,1.15f},{"rust runoff",P::Enamel,.42f,1.15f},
-        {"oxide",P::Enamel,.48f,1.23f},{"ice",P::Generic,.18f,1.38f}
+        #include "kestrel_surfaces.inl"
     };
     for(const auto& rule:rules)
-        if(rule.tag==name)
+        if(rule.tag==name && (rule.venue.empty() || venue==rule.venue))
         {
             surface_grain(rule.profile).apply(mat,rule.strength,rule.tile,true);
             return;
         }
-    // Known generated LOD suffixes. Unlisted trim, glass, signs and colour
-    // swatches retain their authored PBR values with no invented rock grain.
-    if(name=="bark" || name.starts_with("bark "))surface_grain(P::Bark).apply(mat,.51f,.72f,true);
-    else if(name=="foothill" || name.starts_with("foothill "))surface_grain(P::Scrub).apply(mat,.33f,.39f,true);
 }

@@ -131,6 +131,43 @@ static void check_background(const Session& base)
     fs::current_path(root);
 }
 int main(int argc,char** argv){
+    {
+        graphics::DetailBudget b;
+        graphics::DetailBudget gameplay;
+        for(int i=1;i<=17;i++)gameplay.sample((i-1)*.25,i,17,true);
+        assert(gameplay.level==1);
+        uint64_t frame=0;
+        double time=0;
+        auto samples=[&](int n,float gpu){
+            for(int i=0;i<n;i++){
+                b.sample(time,++frame,gpu,true);
+                b.sample(time,frame,80,true); // repeated readback
+                time+=.0625;
+            }
+        };
+        samples(33,18);assert(b.hot==1 && b.level==0);
+        b.sample(time,++frame,21,false); // camera cut or resize
+        samples(33,18);assert(b.level==0);
+        samples(32,17);assert(b.level==1);
+        samples(64,17);assert(b.level==2);
+        samples(159,11);assert(b.level==2);
+        samples(1,11);assert(b.level==1);
+        samples(160,11);assert(b.level==0);
+        samples(64,14);assert(b.level==0);
+        for(int i=0;i<100;++i)b.sample(time+=.1,frame,22,true);
+        assert(b.level==0);
+        samples(33,19);
+        b.sample(time,++frame,0,true);
+        samples(33,19);assert(b.level==0);
+        graphics::Profile fixed;
+        std::istringstream previous("3 3 1 4 1 2 1 0 0 1 1 0 2 0 1 4 1");
+        assert(fixed.read(previous)&&!fixed.adaptive&&fixed.base==4);
+        fixed.adaptive=true;
+        std::stringstream saved;
+        fixed.write(saved);
+        graphics::Profile restored;
+        assert(restored.read(saved)&&restored.adaptive&&restored.scale==1&&restored.base==4);
+    }
     if(argc!=2||!fs::is_empty(fs::current_path()))return 2;
     {
         graphics::Profile p;
@@ -310,7 +347,7 @@ int main(int argc,char** argv){
         std::ostringstream payload;
         payload<<clip.rdbuf();
         clip.close();
-        for(const char* previous:{"1.9.0","1.8.0","1.7.0","1.6.0"}){
+        for(const char* previous:{"1.9.1","1.9.0","1.8.0","1.7.0","1.6.0"}){
             std::ofstream(file)<<previous<<payload.str();
             assert(resumed.load_clip(true)&&resumed.active().laps==before);
         }

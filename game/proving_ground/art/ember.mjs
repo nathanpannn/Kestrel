@@ -1,5 +1,5 @@
 import {writeFileSync} from 'node:fs';
-import {terrainHeight,rootShade,scree,markGround,outcrops} from './terrain.mjs';
+import {terrainHeight,rootShade,scree,markGround,outcrops,site,footing} from './terrain.mjs';
 import {X,Y,Z,add,mul,sub,unit,cross,lerp,face,grid,beam,obox,box,pipe,tau,sin,cos} from './geometry.mjs';
 import {nursery} from './plants.mjs';
 
@@ -165,8 +165,10 @@ export function ember(ctx){
    if(!available(p(0,0),12))return;
    reserve(p(0,0),11);
    const wall=[cedar,dark,timber][style],gable=style===1?cream:cedar;
-   const h=style===0?5.41:3.73;
+   const h=(style===0?5.41:3.73)+.29*sin(i*1.23+side);
    block(shale,0,.55,0,11.69,1.34,14.55);
+   footing(ctx,m('stone damp',[.086,.081,.063,.45,.027]),
+     [p(-5.87,0,-7.3),p(5.87,0,-7.3),p(5.87,0,7.3),p(-5.87,0,7.3)],p(0,0));
    block(wall,0,h*.5+.51,0,11.31,h-1.01,14.22);
    for(let j=0;j<12;j++){
      const top=1.21+j*(h-1.2)/12;
@@ -312,7 +314,8 @@ export function ember(ctx){
  for(const [i,[x,,z]] of talus.entries()){
    const y=ctx.height(x,z);
    if(y>.32||clearance(x,z)<12||ctx.reserved(x,z,1))continue;
-   const r=.29+.17*sin(1.71*x+.34*z);
+     const land=site(ctx,[x,y,z]);
+     const r=(.29+.17*sin(1.71*x+.34*z))*(.86+.31*land.rock);
    scree(i%4?shale:seam,[x,y,z],r,r*.74,i);
  }
  const report=process.env.KESTREL_SUPPORT_FILE;
@@ -352,8 +355,10 @@ export function ember(ctx){
        if(!available(p,h*(pine?.19:.66)))continue;
        p[1]+=ctx.height(p[0],p[2]);
        if(close)rootShade(ctx,p,Math.min(2.35,.136*h));
-       if(pine)spruce(p,h);
-       else grove.broad(p,h,true,close);
+       const land=site(ctx,p);
+       const age=.78+.24*land.growth+.083*land.room-.051*land.wind;
+       if(pine)spruce(p,h*age);
+       else grove.broad(p,h*age,true,close);
      }
    }
  }
