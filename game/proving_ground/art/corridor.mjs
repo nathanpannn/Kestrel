@@ -78,6 +78,7 @@ export function districts(ctx){
    const [x,,z]=frames[i-1].p,[a,,b]=frames[i%count].p;
    distance.push(distance.at(-1)+Math.hypot(a-x,b-z));
  }
+ ctx.stations=distance;
  const index=s=>Math.min(count-1,distance.findIndex(v=>v>=s));
  const lots=[];
  ctx.reserved=(x,z,r=0)=>lots.some(b=>Math.hypot(x-b[0],z-b[2])<8+r);

@@ -215,6 +215,8 @@ RaySurface ray_surface_reconstruct(float ray_t, uint instance_index, uint primit
     }
 
     float roughness = mat.roughness * grain_masks.x;
+    if (kestrel_detail && !terrain_shaded)
+        kestrel_weathering(hit_pos.xz, albedo, roughness);
     float metallic  = mat.metalness;
     if (terrain_shaded)
     {

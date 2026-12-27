@@ -356,6 +356,10 @@ namespace road_tests
             for(auto e:{q,r,l}) b.on_impact(e);
             a.step(1,.005f); b.step(1,.005f);
             check("contact order independent side impacts J",a.total_j==127000 && b.total_j==a.total_j && a.detached==12 && b.detached==12 && a.wheel[0]==b.wheel[0],a.total_j,b.total_j);
+            a={};
+            a.on_impact({0,0,2,75000,15}); a.on_impact(l); a.step(1,.005f);
+            for(uint32_t tick=2;tick<=20;++tick){a.on_impact(q);a.step(tick,.005f);}
+            check("adjacent manifolds and continuous rail scrape count once",a.impacts==1 && a.total_j==75000,a.impacts,a.total_j);
         }
         auto front=impact(rig,spec,cb,material,23);
         auto light=impact(rig,spec,cb,material,-8);

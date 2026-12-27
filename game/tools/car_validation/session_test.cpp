@@ -302,6 +302,21 @@ int main(int argc,char** argv){
     auto before=resumed.active().laps;
     resumed.race(0,8,0,.1f);
     assert(resumed.active().laps==before&&resumed.load_clip(true));
+    {
+        const auto file=Session::clip_path(0,0,true);
+        std::ifstream clip(file);
+        std::string version;
+        clip>>version;
+        std::ostringstream payload;
+        payload<<clip.rdbuf();
+        clip.close();
+        for(const char* previous:{"1.9.0","1.8.0","1.7.0","1.6.0"}){
+            std::ofstream(file)<<previous<<payload.str();
+            assert(resumed.load_clip(true)&&resumed.active().laps==before);
+        }
+        std::ofstream(file)<<"9.0.0"<<payload.str();
+        assert(!resumed.load_clip(true));
+    }
     std::ofstream(Session::clip_path(0,0,true))<<"corrupt";
     assert(!resumed.load_clip(true)&&resumed.active().laps==before);
     // The alternate pace rival advances only its sampling clock.

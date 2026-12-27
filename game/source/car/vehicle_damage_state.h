@@ -39,12 +39,15 @@ namespace car
                 Impact hit = pending[f];
                 pending[f] = {};
                 if (hit.joules <= 0) continue;
-            // Extend the quiet window across a continuing rail scrape, including
-            // a second manifold at the seam. A materially harder strike still counts.
-            if ((tick < cooldown[f] || (impacts && tick-last_step<5)) && hit.joules<=last.joules*1.6f) {
-                cooldown[f]=tick+12;
-                continue;
-            }
+                // Adjacent manifolds can straddle a rail seam. Opposite faces
+                // struck in the same tick represent two independent contacts.
+                const bool opposite = tick == last_step && (f ^ face(last)) == 1;
+                const bool seam = impacts && tick - last_step < 5 && !opposite;
+                if ((tick < cooldown[f] || seam) && hit.joules <= last.joules * 1.6f)
+                {
+                    cooldown[f] = tick + 12;
+                    continue;
+                }
                 cooldown[f] = tick + 12;
                 ++impacts;
                 last = hit;
@@ -52,7 +55,7 @@ namespace car
                 total_j += hit.joules;
                 const float kJ = hit.joules * 0.001f;
                 const float corner=sat(std::abs(hit.x)/.85f)*sat(std::abs(hit.z)/1.7f);
-            kick = std::copysign(std::min(4.f, kJ*(1.f+.18f*corner)/26.f), hit.x);
+                kick = std::copysign(std::min(4.f, kJ*(1.f+.18f*corner)/26.f), hit.x);
                 zone[f] = sat(zone[f] + (kJ - 3.5f) / 155);
                 chassis = sat(chassis + std::max(0.f, kJ - 25) / 450);
                 if (zone[f] > .14f) detached |= 1u << f;

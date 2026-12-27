@@ -105,7 +105,15 @@ namespace spartan
 
         // one wait per present, a timeout only falls back to present doing the blocking
         ScopedTimeBlock time_block("acquire_image_wait");
-        WaitForSingleObjectEx(it->second.waitable, 100, TRUE);
+        const DWORD result = WaitForSingleObjectEx(it->second.waitable, 100, TRUE);
+        if (result == WAIT_TIMEOUT)
+        {
+            SP_LOG_WARNING("DXGI frame latency wait timed out after 100 ms on swap chain %p", static_cast<void*>(swapchain));
+        }
+        else if (result == WAIT_FAILED)
+        {
+            SP_LOG_WARNING("DXGI frame latency wait failed (%lu)", GetLastError());
+        }
         it->second.waited = true;
     }
 

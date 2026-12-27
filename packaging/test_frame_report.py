@@ -57,6 +57,22 @@ class FrameJoin(unittest.TestCase):
         self.assertEqual(s["metrics"]["displayed_ms"], {"n": 0})
         self.assertEqual(s["warm_drive_screen"], "insufficient data")
 
+    def test_missing_gpu_and_outlier_context(self):
+        self.frames[1].update(update_ms=81, rain=1, shader_queue=3)
+        self.frames[-1]["gpu_sample_ms"] = "nan"
+        s, _ = self.check_join()
+        self.assertEqual(s["absent_gpu_samples"], 1)
+        self.assertEqual(s["warm_drive_screen"], "insufficient data")
+        self.assertEqual(s["longest_updates"][0]["shader_queue"], 3)
+        self.assertEqual(s["longest_updates"][0]["gpu_ms"], 11)
+
+    def test_conflicting_sample(self):
+        self.frames.append(dict(self.frames[-1], current_frame=6, gpu_sample_ms=88))
+        s, joined = self.check_join()
+        self.assertEqual(s["conflicting_gpu_ids"], 1)
+        self.assertIsNone(joined[-1]["gpu_ms"])
+        self.assertEqual(s["warm_drive_screen"], "insufficient data")
+
 
 if __name__ == "__main__":
     unittest.main()

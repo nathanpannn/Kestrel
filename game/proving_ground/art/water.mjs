@@ -42,8 +42,9 @@ export function windMask(ctx){
      if(d2<4)cover=Math.max(cover,(1-smooth((d2-.35)/3.65))*(1-.17*trail/o.rx));
    }
    const gust=.5+.27*sin(.035*x+.016*z)+.23*cos(.058*z-.021*x);
-   const open=ctx.name==='alpine'?.49+.51*gust:.79+.21*gust;
-   v[k+7]=sat(open*(.44+.56*depth)*(1-.94*cover));
+   const open=ctx.name==='alpine'?.49+.51*gust:ctx.name==='harbour'?.59+.41*gust:.79+.21*gust;
+   const basin=ctx.name==='marina'||ctx.name==='harbour';
+   v[k+7]=sat(open*(.44+.56*depth)*(1-(basin?.992:.94)*cover));
  }
 }
 
@@ -107,7 +108,9 @@ export function dock(ctx){
  // straight bows 4.36 m towards the sea. Recess the shore and quay around
  // this bend rather than letting the old rectangle clip the dry road.
  const inset=z=>port?5.9*smooth((z+184)/52)*smooth((182-z)/54):0;
- sheet(g,port?260:320,[0,.6,1.8,4,8,13,19,25,32,43,58,73,95,123,174,236,width],(d,t)=>{
+ // Spend water vertices close to the piles and moorings. Keep the same
+ // number of columns and allow larger, quiet facets out in the channel.
+ sheet(g,port?390:388,[0,.6,1.8,3,5,8,12,16,21,27,35,47,63,86,112,188,width],(d,t)=>{
    const z=mix(z0,z1,t);
    return [[x-d-inset(z)*(1-d/width),y,z],smooth(d/(port?11+2*sin(.036*z):8+1.4*cos(.045*z)))];
  });
@@ -134,8 +137,17 @@ export function dock(ctx){
    course(damp,-.315,.111,.088,.31);
    course(damp,-.315,.489,.091,.081);
    course(stone,.087,.604,1.019,.177);
+   if(port){
+     // Mineral deposits at the ends of the individual blocks. Streaks
+     // cross the edge of the coping and end at the wet course below it.
+     const salt=ctx.m('salt line',[.172,.181,.164,.71]);
+     const q=(t,h,o)=>[x-inset(z+t)+o,h,z+t];
+     const t=pitch*.38*sin(i*3.46),w=.22+.16*cos(i*.46);
+     face(salt,q(t,.272,-.311),q(t+w,.272,-.311),q(t+w*.46,.51,-.311),q(t-.07,.51,-.311),[-1,0,0]);
+     face(damp,q(t-.11,.702,-.406),q(t+w,.702,-.406),q(t+w+.13,.702,.49),q(t,.702,.49),Y);
+   }
    if(i%2)continue;
-   shelter(ctx,xx,z,1.31,1.44);
+   shelter(ctx,xx,z,1.53,1.44+.3*cos(.52*i));
    pipe(timber,[xx,-.16,z],[xx,1.55,z],.41,.36,7,true);
    pipe(damp,[xx,-.07,z],[xx,.42,z],.433,.421,7);
    pipe(iron,[xx,1.19,z],[xx,1.38,z],.398,.392,7);

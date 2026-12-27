@@ -493,6 +493,22 @@ namespace spartan
         if (!camera)
             return;
 
+        // The first wet replay used to create both entities and grow the
+        // complete roof queue during a timed frame. Keep the emitters dormant
+        // in dry weather. A fresh world gets fresh entities but reuses storage.
+        static const bool prepare_rain = (GameManifest::IsPackaged() || Engine::HasArgument("--proving-ground"))
+            && !Engine::HasArgument("--kestrel-cold-rain");
+        if (prepare_rain && !rain_entity_id)
+        {
+            const auto start = chrono::steady_clock::now();
+            pending.reserve(cell_count);
+            rain_particles(true)->SetEmissionRate(0.0f);
+            rain_audio(true);
+            const double elapsed = chrono::duration<double, milli>(chrono::steady_clock::now() - start).count();
+            SP_LOG_INFO("Wet weather emitters prepared in %.3f ms, roof queue %u KiB", elapsed,
+                static_cast<unsigned>(pending.capacity() * sizeof(pending.front()) / 1024u));
+        }
+
         const Vector3 camera_position = camera->GetEntity()->GetPosition();
         if (camera_has_last && delta_time > 0.0f)
         {

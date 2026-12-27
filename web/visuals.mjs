@@ -290,11 +290,15 @@ try{
      delete result.wet;delete result.clear;scores[label]=result;
    }
    await page.evaluate(()=>{
+     r.setWeather(false,false);r.draw(s,1/60,false,0);
+     const drying=r.getStats();
+     if(drying.rain||drying.lens||drying.wetness<=0||drying.wetness>=1)
+       throw Error('Road must dry after the rain stops');
      r.setWeather(true,false);
      for(const [heat,quality] of [[2,0],[4,0],[-1,3]]){
        r.setThermal(heat);r.setQuality(quality);r.draw(s,1/60,false,0);
        const stats=r.getStats();
-       if(stats.rain||stats.lens)throw Error('Thermal or saver fallback '+JSON.stringify(stats));
+       if(stats.rain||stats.lens||stats.wetness)throw Error('Thermal or saver fallback '+JSON.stringify(stats));
      }
      r.setQuality(0);
    });

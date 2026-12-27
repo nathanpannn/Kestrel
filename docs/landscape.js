@@ -16,26 +16,28 @@ export function fitGantry(ctx,title,family='Inter, Arial, sans-serif'){
  return {label,width,size:48};
 }
 
-// Profiles 1..6 refer to the offline table in web/surface.mjs. One byte
+// Profiles 1..11 refer to the offline table in web/surface.mjs. One byte
 // per resident vertex avoids a separate batch for each kind of stone.
 export function surfaceBuffer(count,runs=[]){
  const result=new Uint8Array(count);
  for(let j=0;j<runs.length;j+=2)result.fill(runs[j+1],runs[j],runs[j+2]??count);
  return result;
 }
-export function shadeLand(shader,detail){
+export function shadeLand(shader,detail,film={value:0}){
  shader.uniforms.uLandDetail=detail;
- shader.vertexShader='attribute float terrainProfile; varying float vTerrain;\n'+shader.vertexShader
+ shader.uniforms.uDamp=film;
+ shader.vertexShader='attribute float terrainProfile; varying float vTerrain,vGround;\n'+shader.vertexShader
    .replace('#include <uv_vertex>',`
     #include <uv_vertex>
     vTerrain=terrainProfile;
+    vGround=position.y;
     // Project steep faces vertically instead of stretching ground UVs.
     if(abs(normal.y)<.61){
       float along=abs(normal.x)>abs(normal.z)?position.z:position.x;
       vMapUv=vec2(along,position.y)*.39;
     }
    `);
- shader.fragmentShader='uniform float uLandDetail; varying float vTerrain;\n'+shader.fragmentShader
+ shader.fragmentShader='uniform float uLandDetail,uDamp; varying float vTerrain,vGround;\n'+shader.fragmentShader
    .replace('#include <map_fragment>',`
     // Baked shade and weathering still work with the extra layers disabled.
     vec2 q=vMapUv;
@@ -46,11 +48,15 @@ export function shadeLand(shader,detail){
     if(family==1.)field*=vec2(.36,1.62); // layered rock
     if(family==2.)field*=.51;             // scrub
     if(family==5.)field*=vec2(.37,.04);  // runoff on metal
+    if(family==7.)field*=vec2(.91,.55);  // washed shale
+    if(family==8.)field*=vec2(.27,.43);  // leaf duff
+    if(family==10.)field*=vec2(.25,.13); // dry mineral soil
     float grain=texture2D(map,field).g-.775;
-    float shade=.845+grain*(.27+.17*closeRange);
+    float strength=family==9.?.34:family==11.?.56:1.;
+    float shade=.845+grain*(.27+.17*closeRange)*strength;
     if(uLandDetail>.5){
       float wash=texture2D(map,q*vec2(.012,.017)).r-.775;
-      shade+=wash*.21;
+      shade+=wash*.21*strength;
       if(family==1.){
         float band=sin(19.*q.y+.67*wash+2.*grain);
         shade+=closeRange*(.034*band+.14*grain);
@@ -59,6 +65,18 @@ export function shadeLand(shader,detail){
       if(family==4.)shade-=.15*grain; // porous limewash
       if(family==5.)shade-=.09*grain;
       if(family==6.)shade+=.17*grain;
+      if(family==7.)shade+=closeRange*(.18*grain-.14*max(0.,-wash));
+      if(family==8.)shade+=.14*wash;
+      if(family==10.)shade+=.18*wash+.06*grain;
+      if(family==1.||family==2.||family>=7.){
+        diffuseColor.rgb*=1.+vec3(.20,.04,-.18)*wash*strength;
+      }
+    }
+    // Damp contact at the foot of walls and low verges. Keep kerbs and
+    // signs independent, even on the lowest detail setting.
+    if(uDamp>0.){
+      float low=1.-smoothstep(.03,.58,vGround+.37*grain);
+      shade*=1.-uDamp*low*(.16-.30*grain);
     }
     diffuseColor.rgb*=shade;
    `);
@@ -110,10 +128,14 @@ export function shadeWater(shader,uniforms){
    uniform float uWaterClock,uWaterDetail,uRain;
  `+shader.fragmentShader.replace('#include <color_fragment>',`
    float depth=vColor.r;
-   float wind=vColor.g;\n   float variation=vColor.b-.5;
+   float wind=vColor.g;
+   float variation=vColor.b-.5;
+   // Geometry stamps the lee of each piling, rock and moored hull into
+   // the exposure field. Its darkest core stays fixed as waves cross it.
+   float contact=1.-smoothstep(.055,.29,wind);
    vec3 bed=mix(uShoal,uDeep,smoothstep(.0,1.,depth+variation*.13));
    bed*=.70+.30*smoothstep(.0,.085,depth);
-   diffuseColor.rgb=bed*(1.+variation*.24);
+   diffuseColor.rgb=bed*(1.+variation*.24)*(1.-.32*contact);
  `).replace('#include <opaque_fragment>',`
    vec3 eye=cameraPosition-vWaterPos;
    float dist=max(length(eye),.01);
@@ -148,28 +170,31 @@ export function shadeWater(shader,uniforms){
    vec3 env=mix(uHorizon*.52,uSky,.14+.81*clamp(R.y,0.,1.));
    // Broaden reflected sunlight smoothly at grazing distances.
    float shine=max(dot(R,uKey),0.);
-   float spec=pow(shine,mix(32.,149.-43.*wind,detail));
+   float spec=pow(shine,mix(32.,149.-43.*wind-19.*depth,detail));
    env+=uSun*spec*(.07+.66*detail);
-   outgoingLight=mix(outgoingLight,env,fresnel);
+   outgoingLight=mix(outgoingLight,env,fresnel*(1.-.52*contact));
    // The chalk shelf stays fixed. Flecks of foam gather where swell
    // meets exposed reef, without moving the collision or beach edge.
    if(uWaterDetail>.5 && uSea.y>.11){
      float shelf=smoothstep(.015,.105,depth)*(1.-smoothstep(.16,.46,depth));
      float foam=smoothstep(.017,.077,slope.x+.43*slope.y+.07*variation);
-     outgoingLight=mix(outgoingLight,vec3(.64,.79,.75),shelf*foam*wind*.56);
+     float exposed=smoothstep(.18,.46,wind)*smoothstep(-.31,.09,variation);
+     outgoingLight=mix(outgoingLight,vec3(.64,.79,.75),shelf*foam*wind*.68*exposed);
    }
    if(uWaterDetail>.5 && uSea.w>0.){
-     float phase=(uSea.z-vWaterPos.z+slope.y*(14.+12.*wind))/uSea.w;
+     float station=(uSea.z-vWaterPos.z)/uSea.w;
+     float phase=station+slope.y*(12.+14.*wind)/uSea.w;
      float index=2.*floor(.5*phase+.5);
      float extent=uSea.z>240.?86.:61.;
      bool lit=uSea.z>240.?mod(index,8.)<3.:mod(index,6.)!=2.;
      if(lit&&index>=0.&&index<extent){
        float edge=1.-smoothstep(.52,1.,depth);
-       float width=mix(.26,.108,detail);
+       float width=mix(.26,.095,detail)*(.81+.67*wind);
        float streak=1.-smoothstep(.024,width,abs(phase-index));
        vec3 lamp=uSea.z>240.?vec3(.08,.33,.68):vec3(.65,.23,.05);
-       float broken=clamp(.62+.5*variation+12.*slope.x,.09,1.);
-       outgoingLight+=lamp*(streak*detail*edge)*broken;
+       float broken=clamp(.68+.42*variation+(7.+8.*wind)*slope.x,.09,1.);
+       float pile=contact*(1.-smoothstep(.05,.18,abs(station-index)));
+       outgoingLight+=lamp*(streak*detail*edge)*broken*(1.-pile)*(1.-.53*contact);
      }
    }
    #include <opaque_fragment>

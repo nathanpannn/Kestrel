@@ -1,5 +1,5 @@
 import {writeFileSync} from 'node:fs';
-import {terrainHeight,rootShade,scree,markGround} from './terrain.mjs';
+import {terrainHeight,rootShade,scree,markGround,outcrops} from './terrain.mjs';
 import {X,Y,Z,add,mul,sub,unit,cross,lerp,face,grid,beam,obox,box,pipe,tau,sin,cos} from './geometry.mjs';
 import {nursery} from './plants.mjs';
 
@@ -36,7 +36,7 @@ export function ember(ctx){
      for(let k=0;k<24;k++){
        const z=131.25+k*2.5,h=.31+.167*cos(k*.92+s);
        plank(damp,x-s*.594,h*.48,z,.11,h,2.49);
-       plank(moss,x-s*.659,h,z+.32,.068,.11,1.6+.58*sin(k));
+       plank(m('bridge moss',[.137,.146,.059,.96]),x-s*.659,h,z+.32,.068,.11,1.6+.58*sin(k));
        for(let j=0;j<3;j++){
          const r=.17+.098*cos(k*3+j);
          scree(j?shale:damp,[x-s*.96,0,z+j*.51],r,r*.69,k+j);
@@ -288,7 +288,8 @@ export function ember(ctx){
      for(let j=0;j<8;j++){
        const a=j*tau/8,b=(j+1)*tau/8;
        for(let k=0;k<3;k++){
-         const g=!stone||k===2?moss:(j%3===0?concrete:shale);
+         const growth=sin(.07*x+.28*z+2*a)+.47*cos(.18*x-.09*z-4*a+k);
+         const g=!stone||k===2?moss:j%3===0?concrete:k===1&&growth>.56?moss:shale;
          const u=strata(a,k),v=strata(b,k),w=strata(b,k+1),t=strata(a,k+1);
          face(g,u,v,w,t,Y);
          if(stone&&k===0&&clearance(u[0],u[2])<39){
@@ -306,6 +307,7 @@ export function ember(ctx){
  }
 
  finish();
+ outcrops(ctx);
  ctx.height=terrainHeight(ctx.support);
  for(const [i,[x,,z]] of talus.entries()){
    const y=ctx.height(x,z);
@@ -322,12 +324,17 @@ export function ember(ctx){
    m(name.replace('cherry','maple'),[...palette[name],.89,0,0,512]):m(name,mat)});
  const fir=m('spruce',[.019,.075,.047,.93]),firSun=m('spruce tips',[.041,.113,.074,.91]);
  function spruce(root,h){
-   const at=y=>add(root,mul(Y,h*y));
+   const lean=.043*sin(.37*root[0]+.21*root[2]);
+   const at=y=>add(root,[h*y*lean,h*y*(1+lean*2.48),h*y*.019*cos(root[2])]);
    pipe(timber,root,at(.62),h*.017,h*.01,5);
    for(let j=0;j<4;j++){
-     const lean=.043*sin(.37*root[0]+.21*root[2]);
      const v=.168+.173*j+lean*(.4+.16*j);
-     pipe(j<2?fir:firSun,at(v),at(v+.362),h*rand(.153,.186)*(1.08-.19*j+lean),h*.005,7);
+     const r=h*rand(.153,.186)*(1.08-.19*j+lean);
+     const rim=k=>{
+       const a=k*tau/7+j*.68+root[0],w=r*(1+.15*sin(3*a+j));
+       return add(at(v),[w*cos(a),r*.19*cos(a*2.0+root[2]),w*sin(a)]);
+     };
+     for(let k=0;k<7;k++)face(j<2?fir:firSun,rim(k),rim(k+1),at(v+.362),null,sub(rim(k),at(v)));
    }
  }
  for(let i=21;i<frames.length-15;i+=4){

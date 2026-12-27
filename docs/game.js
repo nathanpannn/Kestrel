@@ -1,8 +1,8 @@
-import {calibrate} from './pad.js?v=1.9.0';
-import {cupRow,benchmark,millis,clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.9.0';
-import {enableAudio,feedback} from './feedback.js?v=1.9.0';
-import {editControls,closeControls,restoreControls} from './controls.js?v=1.9.0';
-import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.9.0';
+import {calibrate} from './pad.js?v=1.9.1';
+import {cupRow,benchmark,millis,clip,pinLap,discardClip,practice,gates,paceTarget,mastery,nextCup,read as saved,save as persist,sessionOnly,begin,summary,history,medals,target} from './session.js?v=1.9.1';
+import {enableAudio,feedback} from './feedback.js?v=1.9.1';
+import {editControls,closeControls,restoreControls} from './controls.js?v=1.9.1';
+import {cars,bakeRoute,reset,rollingStart,step,shift} from './drive.js?v=1.9.1';
 const $=id=>document.getElementById(id);
 const tracks=[
  {id:'alpine',name:'Alpine Ring',type:'Mountain'},
@@ -374,9 +374,9 @@ function sheet(){
    b.querySelector('b').textContent=values[k]??(prefs[k]?'On':'Off');
  }
  for(const b of $('swatches').children)b.setAttribute('aria-pressed',String(+b.dataset.paint===prefs.paint));
- $('setupNote').textContent=(prefs.simulation?'You control entry speed. ':'Arcade helps slow the car before corners. ')+
-  (prefs.mode==='cup'?'Match or beat '+stamp(target(t,c))+' here to earn a Cup win. For Precision, centre the car at both marked exits and avoid the barriers. Pace target '+official(millis(paceTarget(t,c,prefs)))+'. ':prefs.mode==='crash'?'Aim for the barrier on Alpine Ring. ':prefs.mode==='timed'?'Improve your personal best. Benchmark '+stamp(benchmark(t,c))+'. ':'Steer at speed and tap Drift or Space to slide. ')+
-  (prefs.manual?'Shift with + / − or Page Up / Down.':'Countersteer to recover.');
+ $('setupNote').textContent=(prefs.simulation?'You control entry speed. ':'Arcade helps brake and hold a bend. Steer and tap Drift or Space to slide. ')+
+  (prefs.mode==='cup'?'Match or beat '+stamp(target(t,c))+' here to earn a Cup win. For Precision, centre the car at both marked exits and avoid the barriers. Pace target '+official(millis(paceTarget(t,c,prefs)))+'. ':prefs.mode==='crash'?'Aim for the barrier on Alpine Ring. ':prefs.mode==='timed'?'Improve your personal best. Benchmark '+stamp(benchmark(t,c))+'. ':prefs.simulation?'Steer at speed and tap Drift or Space to slide. ':'')+
+  (prefs.manual?'Shift with + / − or Page Up / Down.':prefs.simulation?'Countersteer to recover.':'Release steering to recover.');
  label('standing','Cup  '+wins.filter(Boolean).length+' / '+tracks.length+'   ·   '+event+' best  '+
    (stats.best?stamp(stats.best):'—')+'   ·   Overall  '+(all.best?stamp(all.best):'—'));
  label('mastery','Precision '+(m.precision?'✓':'○')+'  ·  Both exits within 3 m of centre, no wall contact.   Pace '+
@@ -848,7 +848,7 @@ $('wide').onclick=async()=>{
 orientation();
 async function init(){
  loading('STARTING GRAPHICS');
- render=await import('./render.js?v=1.9.0');
+ render=await import('./render.js?v=1.9.1');
  $('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();fail('WebGL context lost')});
  render.setThermal(window.kestrelThermalStatus??-1);
  motion(saved('kestrel-stable')==='true');
@@ -859,13 +859,13 @@ async function init(){
  $('quality').disabled=false;
  loading('READING CIRCUITS');
  await Promise.all(tracks.map(async t=>{
-   t.path=await (await fetch('assets/'+t.id+'.json?v=1.9.0')).json();
+   t.path=await (await fetch('assets/'+t.id+'.json?v=1.9.1')).json();
    bakeRoute(t);t.map=mapView(t);
  }));
  for(const [i,t] of tracks.entries()){
    const button=t.button=document.createElement('button');
    button.className='track';
-   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.9.0")');
+   button.style.setProperty('--thumbnail','url("assets/'+t.id+'.jpg?v=1.9.1")');
    button.innerHTML='<svg viewBox="0 0 140 122">'+t.map+'</svg><div><b>'+t.name+
     '</b><small><span class="type">'+t.type+' · </span>'+(t.length/1000).toFixed(2)+' km</small></div>';
    button.onclick=()=>choose(model,i);

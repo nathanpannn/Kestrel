@@ -50,7 +50,7 @@ for(const model of ['alpine','harbour','mesa','verde','sakura','marina','quay','
     for(let i=0;i<runs.length;i+=2){
       assert(Number.isInteger(runs[i])&&runs[i]>=0&&runs[i]<nv);
       assert(i===0||runs[i-2]<runs[i]);
-      assert(Number.isInteger(runs[i+1])&&runs[i+1]>=0&&runs[i+1]<=6);
+      assert(Number.isInteger(runs[i+1])&&runs[i+1]>=0&&runs[i+1]<=11);
       profiles++;
     }
     if(group[0]==='water'){

@@ -74,7 +74,7 @@ for(const id of [...models,...tracks]){
    // Isolate sub-metre grass from full tree crowns. Both use the same
    // atlas, shader and UV encoding, but only grass uses the brush radius.
    const grass=kind==='canopy'&&name.startsWith('grass ');
-   const surface=landscape&&['scenery','trees','floor','concrete','steel','brick'].includes(kind)?surfaceProfile(name):0;
+   const surface=landscape&&['scenery','trees','floor','concrete','steel','brick'].includes(kind)?surfaceProfile(name,id):0;
    const far=landscape && (name.startsWith('ridge') && ['alpine','verde','sakura','cape','ember'].includes(id));
    const keyBase=(far?'far:':grass?'grass:':'')+kind+':';
    const tiled=landscape&&!['road','water','skywheel','flags','decals','lane','kerb','shoulder','rubber'].includes(kind);

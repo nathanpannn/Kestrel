@@ -188,10 +188,27 @@ struct SurfaceRule
     float strength,tile;
 };
 
-static void apply_environment_surface(const std::shared_ptr<Material>& mat,std::string_view name)
+static void apply_environment_surface(const std::shared_ptr<Material>& mat,std::string_view name,std::string_view venue)
 {
     using P=SurfaceGrain::Profile;
+    // The two base sheets share a mesh tag. Preserve their distinct palettes
+    // and give the headland a coarser mineral grain than the organic duff.
+    if(name=="floor" && (venue=="cape" || venue=="ember"))
+    {
+        if(venue=="cape")surface_grain(P::Generic).apply(mat,.27f,.39f,true);
+        else surface_grain(P::Scrub).apply(mat,.29f,.55f,true);
+        return;
+    }
     static constexpr SurfaceRule rules[]={
+        {"bank turf",P::Scrub,.23f,.42f},{"drain bed",P::Shale,.29f,.71f},
+        {"bank sage",P::Scrub,.29f,.45f},{"bank straw",P::Scrub,.27f,.45f},
+        {"moss",P::Scrub,.17f,.39f},{"rough verge",P::Scrub,.28f,.45f},
+        {"leaf duff",P::Scrub,.32f,.55f},{"root loam",P::Scrub,.30f,.53f},
+        {"oak root",P::Bark,.31f,.81f},{"cut grass",P::Scrub,.20f,.45f},
+        {"clay wash",P::Shale,.26f,.53f},{"stone",P::Generic,.21f,.34f},
+        {"dry wash",P::Shale,.31f,.51f},{"chalk seam",P::Rock,.36f,.39f},
+        {"tide rock",P::Rock,.29f,.41f},{"salt line",P::Concrete,.28f,.76f},
+        {"damp base",P::Concrete,.31f,.77f},{"sandstone",P::Rock,.25f,.47f},
         {"ridge maquis",P::Scrub,.24f,.31f},{"bank loam",P::Scrub,.31f,.45f},
         {"pine litter",P::Scrub,.45f,.56f},{"maple litter",P::Scrub,.39f,.58f},
         {"foothill moss",P::Scrub,.23f,.34f},{"sand drift",P::Generic,.36f,.53f},

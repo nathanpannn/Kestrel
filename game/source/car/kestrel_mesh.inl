@@ -181,7 +181,7 @@ static bool mount(Entity* parent,const char* path,bool moving,bool pace=false)
         }
         if(p.style&8) surface_grain(SurfaceGrain::Profile::Generic).apply(mat,.32f,4.f,false);
         if(!moving && !water && !(p.style&(1|2|4|8|16|32|512|1024)))
-            apply_environment_surface(mat,name);
+            apply_environment_surface(mat,name,kestrel::courses[kestrel::session.track].asset);
         if(name.starts_with("spruce") || name.starts_with("juniper"))
         {
             mat->SetProperty(MaterialProperty::SubsurfaceScattering,.29f);

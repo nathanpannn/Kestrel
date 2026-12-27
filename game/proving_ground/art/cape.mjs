@@ -3,6 +3,7 @@
 import {Y,add,mul,grid,face,pipe,lathe,box,obox,beam,cos,sin,mix,tau} from './geometry.mjs';
 import {ocean,breakers,shelter} from './water.mjs';
 import {nursery} from './plants.mjs';
+import {outcrops} from './terrain.mjs';
 
 export function cape(ctx){
  const {m,frames,point,count,rand,paint,steel,black,accent,glow,glass,clearance,reserved}=ctx;
@@ -22,6 +23,7 @@ export function cape(ctx){
  const shore=(u,y,z)=>[coast(z)-u,y,z];
  const slice=t=>mix(south,north,t);
  grid(floor,25,116,(u,v)=>shore(-u*(far-coast(slice(v))),-.047,slice(v)),Y);
+ outcrops(ctx,coast,plants);
  ocean(water,coast,south,north,far);
  const surf=m('spindrift',[.614,.754,.69,.403]);
  const wet=m('wet chalk',[.18,.127,.085,.397,.043]);
@@ -31,6 +33,12 @@ export function cape(ctx){
    const tide=z=>shore(.62,-.844+.075*cos(z*.067),z);
    face(i%6?chalk:ochre,shore(0,-.047,a),shore(0,-.047,b),tide(b),tide(a),[-1,0,0]);
    face(wet,tide(a),tide(b),shore(1,-1.42,b),shore(1,-1.42,a),[-1,0,0]);
+   if(cos(.071*a)+.69*sin(.143*a)>.28){
+     // Small pools of foam join the dark intertidal lip in exposed coves.
+     const wave=(t,r)=>add(mul(shore(r,-1.14,a),1-t),mul(shore(r,-1.14,b),t));
+     face(surf,wave(.03,.79),wave(.42,.87),wave(.46,1.52+.52*sin(i)),wave(.14,1.29),Y);
+     face(surf,wave(.49,.84),wave(.61,.89),wave(.57,1.21),null,Y);
+   }
  }
  // Keep the v1.6 scenery stream in sync after replacing the random
  // offshore triangles (eight wavelets, four samples per wavelet).
@@ -198,6 +206,16 @@ export function cape(ctx){
    const a=w/2,b=d/2,peak=d*.24;
    p(facade,0,h/2-.06,0,w,h+.14,d);
    p(shutters,0,.356,0,w+.11,.806,d+.11);
+   const foot=m('damp base',[.294,.242,.173,.72]);
+   p(foot,0,.132,0,w+.24,.31,d+.24);
+   if(detail){
+     p(earth,0,.045,b+.242,w+.61,.18,.49);
+     p(foot,0,h-.22,b+.04,w+.16,.291,.12);
+     for(let j=0;j<6;j++){
+       const u=(j/6-.47)*w,v=.31+.13*sin(root[0]+j*1.42);
+       face(foot,q(u-.38,.19,b+.069),q(u+.48,.19,b+.069),q(u+.16,v+.1,b+.069),q(u-.2,v,b+.069),out);
+     }
+   }
    for(const s of [-1,1]){
      const u=s*(b+.46),v=a+.42;
      face(roof,q(-v,h-.15,u),q(v,h-.15,u),q(v,h+peak,0),q(-v,h+peak,0),Y);
@@ -225,6 +243,10 @@ export function cape(ctx){
        face(door?shutters:glass,...pane(u-.64,door?0:k+.84,u+.64,k+2.55),out);
        if(!detail)continue;
        p(pale,u,k+2.69,b+.106,1.82,.18,.41);
+       for(const j of [-1,1]){
+         const l=u+.63*j,r=u+.72*j;
+         face(foot,q(l,k+.81,b+.04),q(l,k+2.57,b+.04),q(r,k+2.57,b+.19),q(r,k+.81,b+.19),out);
+       }
        if(door)continue;
        for(const side of [-1,1])p(shutters,u+side*.95,k+1.69,b+.107,.511,1.64,.128);
        p(paint,u,k+1.69,b+.083,.066,1.64,.058);

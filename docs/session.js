@@ -267,6 +267,8 @@ function player(track,packed,ghost,id,best){
  };
 }
 const build=globalThis.document?.querySelector('meta[name=application-version]')?.content??'test';
+const replayEditions=['1.7.0','1.8.0','1.9.0','1.9.1'];
+const readableBuilds=new Set([build,...replayEditions.slice(0,replayEditions.indexOf(build)+1)]);
 const clipKey=(track,car,pin)=>key(track,car)+(pin?'/pinned':'/replay');
 export function clip(track,car,pin=false){
  const packed=read(clipKey(track,car,pin));
@@ -276,7 +278,7 @@ export function clip(track,car,pin=false){
    const [duration,,,,meta]=JSON.parse(packed);
    // Pose format, gates and rules are unchanged between these releases.
    // Keep the original bytes for checksum and circuit validation below.
-   if(!meta||(meta.build!==build&&!(build==='1.9.0'&&['1.7.0','1.8.0'].includes(meta.build))))return {play:empty,error:'Different game version'};
+   if(!meta||!readableBuilds.has(meta.build))return {play:empty,error:'Different game version'};
    if(meta.revision!==(track.revision??1))return {play:empty,error:'Different circuit version'};
    if(!modes.includes(meta.mode)||meta.mode!==meta.settings.mode||
       meta.rules!==rules(track,car,meta.settings)||!Array.isArray(meta.gates)||meta.gates.length>2||

@@ -34,8 +34,7 @@ export function nursery(ctx){
  // partitioning for comparisons against the original full-course batches.
  const cell=Number(process.env.KESTREL_GRASS_CELL??128);
  if(![0,128,256].includes(cell))throw Error('Use 0, 128 or 256 for KESTREL_GRASS_CELL');
- function tuft(p,h,w,type=0){
-   const a=rand(0,tau);
+ function tuft(p,h,w,type=0,a=rand(0,tau)){
    // Keep the entire tilted grass card out of the race corridor, including
    // on hairpins where the closest rail may lie behind the root.
    if(ctx.clearance){
@@ -154,7 +153,11 @@ export function parkland(ctx){
  function grow(p,h,close,flower){
    // Stands share an age envelope. Keep the original clearance reservation.
    const w=h*.452;
-   if(name==='verde')h*=.84+.16*sin(.046*p[0]+.063*p[2])*cos(.012*p[2]);
+   const stand=sin(.046*p[0]+.063*p[2])*cos(.012*p[2]);
+   if(name==='verde')h*=(close?.87:1.13)+.14*stand;
+   // Retain the spacing envelope used for the clearance test. Smaller
+   // specimens under the windward canopy open gaps without moving trees.
+   if(pink&&close)h*=stand<-.57?.60:flower?.97+.076*stand:.78+.11*stand;
    if(!available(p[0],p[2],w))return;
    used.push([p[0],p[2],w]);
    p[1]+=ctx.height(p[0],p[2]);
@@ -171,14 +174,14 @@ export function parkland(ctx){
      const r=Math.min(clearance(center[0],center[2])-12,rand(23,46));
      if(r<17||ctx.reserved(center[0],center[2],r*.59))continue;
      const y=rand(2.9,10.5)*r/37;
-     const g=moss[(i>>2)%3===1?0:1];
+     const g=moss[sin(center[0]*.046+center[2]*.09)+.57*cos(i*.21)<0?0:1];
      // Shared vertices with radial normals keep grazing sunlight soft.
      const base=g.v.length/8;
      for(let j=0;j<10;j++){
        const a=tau*j/10;
        for(let k=0;k<3;k++){
          const t=[1,.61,.275][k],rise=[0,.57,.913][k];
-         const v=add(center,radial(a,t*r*(.93+.06*sin(a*3+i)),y*rise));
+         const v=add(center,radial(a,t*r*(.89+.07*sin(a*3+i)+.037*cos(4*a-i)),y*rise));
          const n=unit(add(Y,radial(a,1.93*y*t/r)));
          g.v.push(...v,...n,j/10,k/3);
        }
@@ -198,10 +201,20 @@ export function parkland(ctx){
    const stripe=m('cut grass',[.203,.251,.069,.94]),litter=m('pine litter',[.124,.081,.039,.92]);
    for(let i=0;i<count-1;i++){
      if(i/count*3315<808||i/count*3315>1081)continue;
-     const band=(n,k)=>point(n,10.64+1.13*k+.24*cos(.42*n+k),.028);
+     const band=(n,k)=>point(n,10.64+1.13*k+.24*cos(.42*n+k)+.18*k*sin(n*.29),.028);
      for(let k=0;k<4;k++){
        const quad=[band(i,k),band(i,k+1),band(i+1,k+1),band(i+1,k)];
-       if(quad.every(([x,,z])=>clearance(x,z)>10.36))face([stripe,moss[1],moss[0],litter][k],...quad,Y);
+       if(quad.every(([x,,z])=>clearance(x,z)>10.36)){
+         face([stripe,moss[1],moss[0],litter][k],...quad,Y);
+         if(k===3&&sin(i*.42)+.42*cos(i*.73)>.22){
+           const g=m('rough verge',[.117,.154,.052,.94]);
+           for(let j=1;j<6;j++){
+             const foot=lerp(quad[0],quad[2],j/6);
+             const h=.28+.19*cos(i+j*2.42);
+             face(g,foot,add(foot,[.14,h,.13]),add(foot,[.02,0,.41]),null,ctx.frames[i].r);
+           }
+         }
+       }
      }
    }
  }
@@ -227,7 +240,8 @@ export function parkland(ctx){
        for(let k=0;k<4;k++){
          const v=add(b,radial(a+k*1.56,rand(.1,1.32)*vigor));
          v[1]+=ctx.height(v[0],v[2]);
-         plants.tuft(v,rand(.64,1.68)*vigor,rand(1.24,2.85)*vigor,k%2?2:light>.71?1:0);
+         const layer=pink?1:grove<-.39?.58:curve>.29?.74:1+.14*grove;
+         plants.tuft(v,rand(.64,1.68)*vigor*layer,rand(1.24,2.85)*vigor,k%2?2:light>.71?1:0);
        }
        if(i%3===0){
          for(let j=0;j<4;j++){
@@ -262,7 +276,7 @@ export function parkland(ctx){
    for(let k=0;k<8;k++)face(cover,edge[k],edge[(k+1)%8],top,null,Y);
    for(let k=0;k<6;k++)plants.tuft(lerp(edge[k],top,.23),rand(.43,.926),rand(1.3,2.5),k%3);
    if(pink)for(let k=0;k<7;k++){
-     const d=rand(11.04,13.68),f=rand(-2.4,4.3)+1.05*sin(j*.13);
+     const d=rand(11.04,12.48)+.41*(1+cos(.48*j)),f=rand(-2.4,4.3)+1.05*sin(j*.13)+.13*k;
      const lift=rand(.017,.031),a=at(d-.21,f),b=at(d,f+.24),c=at(d+.15,f+.02),e=at(d,f-.14);
      litter(ctx,petals,[a,b,c],lift);
      litter(ctx,petals,[a,c,e],lift);

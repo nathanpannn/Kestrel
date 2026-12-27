@@ -13,14 +13,16 @@ export function ridges({name,m}){
    sakura?[[.077,.139,.123],[.119,.178,.193],[.186,.243,.275],[.39,.48,.56],[.80,.813,.844]]:
    [[.051,.105,.081],[.091,.143,.075],[.112,.187,.124],[.18,.244,.178],[.208,.282,.198]];
  for(let layer=0;layer<2;layer++){
-   const rocks=colors.map((rgb,i)=>m('ridge'+layer+'_'+i,[...rgb.map((c,k)=>layer?c*.705+[.116,.144,.176][k]:c),.948]));
+   const rocks=colors.map((rgb,i)=>m('ridge'+layer+'_'+i,[...rgb.map((c,k)=>layer?
+     (alpine?c*.705+[.116,.144,.176][k]:c*.54+[.147,.178,.219][k]):c),.948]));
    if(alpine)rocks.push(m('ridge'+layer+'_weathered',layer?
      [.147,.186,.212,.975]:[.082,.118,.129,.975]));
    const N=240,H=14,phase=layer*3;
    const contour=(a,t)=>{
      const rise=.55+.18*sin(7*a+phase)+.149*cos(13*a-1.5*layer)+.059*sin(32*a)+.027*sin(73*a+1.23);
      const saddle=.12*cos(a*3+phase)-.095*sin(a*4-.7*layer);
-     const spur=alpine?(.1*sin(17*a+phase)+.036*cos(47*a))*(layer?.42:1):0;
+     const spur=alpine?(.1*sin(17*a+phase)+.036*cos(47*a))*(layer?.42:1):
+       layer?0:.067*sin(29*a)*cos(13*a)+.039*cos(61*a);
      const crest=(alpine?178:sakura?120:59)*(.46+rise+saddle+spur)*(1+.86*layer);
      const edge=(alpine?503:811)+layer*305+13*sin(a*14)+9*cos(31*a);
      const gully=sin(23*a+.84*t+phase)*sin(11*a-3*t)+.38*sin(68*a+t*4.9);
@@ -90,6 +92,17 @@ export function alpinePark(ctx){
    const p=t=>polar(t,edge(t)+2.8+sin(27*t),.168);
    face(damp,u,p(a),p(b),v,Y);
    face(bank,p(a),polar(a,383,.026),polar(b,383,.026),p(b),Y);
+   // Low, broken outcrops in the shallows. The stones and contact mask
+   // stay fixed while the shader scrolls only the ripple normals.
+   if(sin(a*13)+.71*cos(a*37)>.23){
+     const tide=m('tide rock',[.135,.161,.168,.57,.04]);
+     for(let j=0;j<8;j++){
+       const t=a+(b-a)*j/8,r=.13+.58*(.5+.5*sin(i*1.61+j*2.73))**2;
+       const root=polar(t,edge(t)+.45+1.22*cos(i+j*2.4),-.067);
+       scree(j%3?tide:damp,root,r,r*(.56+.21*sin(i+j)),i*.72+j);
+       if(r>.61)shelter(ctx,root[0],root[2],r,r*.7);
+     }
+   }
    // Exposed points on the lake lookout. Split slabs meet the
    // waterline with a dark wet lower edge and a lighter broken cap.
    if(a>2.98&&a<3.67){
@@ -134,7 +147,8 @@ export function alpinePark(ctx){
    for(let j=0;j<6;j++){
      const [l,b,t]=ring[j],[L,B,T]=ring[(j+1)%6];
      face(damp,l,L,B,b,sub(b,v));
-     face(j%3?rock:bank,b,B,T,t,sub(b,v));
+     const slope=Math.hypot(t[0]-b[0],t[2]-b[2])/Math.max(.05,t[1]-b[1]);
+     face(slope<.48?rock:slope<1.1?bank:damp,b,B,T,t,sub(b,v));
      face(a>1.85&&a<2.64?paint:bank,t,T,top,null,Y);
    }
    plants.tuft(polar(a,r-spread,.01),1.22,2.42,i%2?1:2);

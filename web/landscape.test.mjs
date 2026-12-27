@@ -39,6 +39,20 @@ assert.equal(surfaceProfile('ridge maquis'),2);
 assert.equal(surfaceProfile('ridge chalk'),1);
 assert.equal(surfaceProfile('wet chalk'),6);
 assert.equal(surfaceProfile('road'),0);
+assert.equal(surfaceProfile('floor','cape'),10);
+assert.equal(surfaceProfile('floor','ember'),8);
+assert.equal(surfaceProfile('drain bed'),7);
+assert.equal(surfaceProfile('moss'),9);
+assert.equal(surfaceProfile('oak root'),3);
+for(const pair of [['dry wash','bank sage'],['bank turf','rough verge'],['salt line','chalk seam'],['tide rock','damp base']]){
+ assert(surfaceProfile(pair[0]));
+ assert.equal(surfaceProfile(pair[0]),surfaceProfile(pair[1]));
+}
+assert(terrainTint(7,8,-.1,9,1)<terrainTint(7,8,.4,9,1));
+for(let id=1;id<=11;id++)for(let x=-500;x<=500;x+=7){
+ const tint=terrainTint(id,x,Math.sin(x),x*.5,.8);
+ assert(tint>.45&&tint<1.35,'bounded terrain tint '+id);
+}
 assert.equal(terrainTint(0,13,1,5,.65),1);
 assert(terrainTint(1,15,3,9,0)<terrainTint(1,15,3,9,1));
 assert.deepEqual([...surfaceBuffer(7,[1,3,4,0,6,6])],[0,3,3,3,0,0,6]);

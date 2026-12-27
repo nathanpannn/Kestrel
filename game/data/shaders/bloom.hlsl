@@ -45,6 +45,18 @@ float3 bloom_downsample(float2 uv, bool prefilter)
     return center * 0.125f + axial * 0.0625f + outer * 0.03125f + inner * 0.125f;
 }
 
+// At 3:1 the ordinary 2:1 tap pattern gives unequal weight to the three
+// phases of a moving point light. Each +/-1.5 tap bilinearly covers two
+// neighbours. Across adjacent output pixels each input contributes 1/9.
+float3 bloom_prefilter_third(float2 uv, float2 inv_input)
+{
+    float3 sum = 0.0f;
+    [unroll] for (int y = -1; y <= 1; ++y)
+    [unroll] for (int x = -1; x <= 1; ++x)
+        sum += bloom_sample(uv + float2(x, y) * 1.5f * inv_input, true);
+    return sum * (1.0f / 9.0f);
+}
+
 float3 bloom_upsample(float2 uv)
 {
     uint width, height;
@@ -88,7 +100,13 @@ void main_cs(uint3 thread_id : SV_DispatchThreadID)
     [branch]
     if (phase == pass_bloom::prefilter)
     {
-        filtered = bloom_downsample(uv, true);
+        uint2 source;
+        tex.GetDimensions(source.x, source.y);
+        [branch]
+        if (source.y >= 2160 && source.y >= size.y * 3)
+            filtered = bloom_prefilter_third(uv, rcp(float2(source)));
+        else
+            filtered = bloom_downsample(uv, true);
         // Limit the halo of saturated rails and rear lamps once at the top of
         // the pyramid. Relative chroma preserves linear response to exposure.
         float cyan = min(filtered.g,filtered.b)-filtered.r;

@@ -2,11 +2,15 @@
 
 Drive four original cars across nine circuits. Brake into each corner in Simulation, try assisted cornering in Arcade or chase nine Cup wins with a favourite car.
 
-**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.0/Kestrel-v1.9.0-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.0/Kestrel-v1.9.0-Windows-x64.zip)**
+**[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.1/Kestrel-v1.9.1-Android.apk)** · **[Play in a browser](https://nathanpannn.github.io/Kestrel/)** · **[Download for Windows](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.1/Kestrel-v1.9.1-Windows-x64.zip)**
 
 ![Kestrel garage with the orange coupe and circuit selector](screenshots/v150/garage.jpg)
 
-## Inside v1.9.0
+## Inside v1.9.1
+
+**Easier corners and drifts in Arcade.** Use **Setup → Handling → Arcade** for progressive digital steering, approach braking and a short drift assist. Turn into a bend above 40 km/h and tap **Space** or **Drift**. Keep steering briefly to carry the slide. Straighten up, countersteer or brake to end the assist. Simulation remains the default for new players.
+
+All nine circuits have revised ground cover, rock, planting or shoreline detail. The Windows build prepares rain emitters earlier and uses smaller bloom and lens buffers at 4K. [See the driving checks, screenshots and performance limits](screenshots/v191/README.md).
 
 **Cup is a solo championship.** The garage and finish board show all four cars on the selected circuit. Each target is 20% quicker than in v1.8.0, including Swift’s allowance. Equal the target to win. A valid miss still counts as a best. Earlier medals and unlocks stay saved. The current count uses the new times.
 
@@ -14,9 +18,9 @@ Drive four original cars across nine circuits. Brake into each corner in Simulat
 
 **New drivers start in Simulation.** Existing handling choices carry over. Your car, assists and transmission travel with you between circuits. Paint and wheels belong to each car. A shallow brush scrubs speed. Hit a rail at a steeper angle and expect to steer through the recovery.
 
-Look for layered rock at Red Mesa, uneven blossom cover at Sakura GP and shorter foam crests at Cape Sol. Windows adds shallow lakebed variation and local rain detail on the harbour. [Review the test results and pending hardware checks](screenshots/v190/README.md).
+Look for layered rock at Red Mesa, uneven blossom cover at Sakura GP and shorter foam crests at Cape Sol. Windows adds shallow lakebed variation and local rain detail on the harbour. [Earlier v1.9.0 measurements](screenshots/v190/README.md) describe that build only.
 
-**On Windows**, press **G** in the garage. The **60 FPS setup** is a starting point for slower systems. **Render base** follows the window up to 1080p by default. Select Native, 1440p, 900p or 720p to change it. A base smaller than the output adds a final scaling step. Try 50% input at a native 4K base for a requested 1920 × 1080 source. The readout shows output, render base and the actual input to reconstruction, which can differ from the requested percentage. Choose **Rain on lens → Reduced** to clear the view without changing grip, spray or scoring. Compatible v1.6.0 through v1.8.0 replays still work.
+**On Windows**, press **G** in the garage. The **60 FPS setup** is a starting point for slower systems. **Render base** follows the window up to 1080p by default. Select Native, 1440p, 900p or 720p to change it. A base smaller than the output adds a final scaling step. Try 50% input at a native 4K base for a requested 1920 × 1080 source. The readout shows output, render base and the actual input to reconstruction, which can differ from the requested percentage. Choose **Rain on lens → Reduced** to clear the view without changing grip, spray or scoring. Compatible v1.6.0 through v1.9.0 replays still work.
 
 **On the web and Android**, try the optional rain at Port Azure. It changes the view only. Battery Saver targets 30 FPS and pauses the rain effect. Auto adjusts detail to pursue 60 FPS. [See the measurements and hardware limits](screenshots/v180/README.md).
 
@@ -94,7 +98,7 @@ Records stay on the current device and installation. If local storage is blocked
 
 ## Windows
 
-Download **Kestrel-v1.9.0-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
+Download **Kestrel-v1.9.1-Windows-x64.zip** from Releases. Extract the entire archive to a writable folder and run **Kestrel.exe**. The Windows archive includes precompiled DirectX shaders. The loading screen shows elapsed time and remaining graphics jobs while your driver prepares the game. A recent 64-bit Windows 10 or 11 PC with an AVX2 processor, a DirectX 12 GPU and current graphics drivers is recommended. Ray tracing needs compatible hardware. No Steam account or build tools are required to play.
 
 **If startup stalls**, close the game with Alt+F4, hold Shift and open **Kestrel.exe**. Keep holding Shift until the splash appears. This starts a 1280 by 720 window with ray tracing and vendor upscaling disabled. You can also run `Kestrel.exe --safe-mode`. Open the game normally to restore your settings. If both modes stall, check the last lines of `logs/log.txt` in the extracted folder and note your GPU model.
 
@@ -121,7 +125,7 @@ More controls and simulation details are in the [driving guide](game/proving_gro
 
 ## Android
 
-[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.0/Kestrel-v1.9.0-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
+[Download the Android APK](https://github.com/nathanpannn/Kestrel/releases/download/v1.9.1/Kestrel-v1.9.1-Android.apk) on a phone with Android 8.0 or later, an up-to-date Android System WebView and WebGL 2 support. Open the downloaded file and choose **Install**. This is a signed APK distributed through GitHub.
 
 All four cars and nine circuits work offline. The app plays in landscape with either edge of the phone facing up. Android Back pauses a drive, returns to the garage from pause and exits from the garage. The game pauses when you switch apps. Lap records are stored separately from your browser. See the [Android build guide](android/README.md).
 

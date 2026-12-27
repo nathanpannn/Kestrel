@@ -30,6 +30,19 @@ for(const car of cars){
    const unassisted=run(slide,75,[],{stability:false},car);
    assert(!unassisted.stabilityActive&&Math.abs(unassisted.slip)>2);
    assert(!run(fresh(4),45,[turn,'hand'],{},car).drifting);
+   // A 67 ms tap is enough for a keyboard or touch slide. Let go of
+   // Drift but keep steering, then independently exercise each exit.
+   const tap=run(fresh(22),8,[turn,'hand'],{},car);
+   run(tap,23,[turn],{},car);
+   assert(tap.drifting&&tap.driftHold*sign>.3&&tap.slip*sign>10);
+   assert(!tap.braking,'slide must not lock the wheels after release');
+   for(const exit of [[],[turn,'brake'],[sign>0?'left':'right']])
+     assert.equal(Math.abs(run({...tap},1,exit,{},car).driftHold),0);
+   run(tap,42,[turn],{},car);
+   assert.equal(Math.abs(tap.driftHold),0);
+   const direct=run(fresh(22),8,[turn,'hand'],{simulation:true},car);
+   assert.equal(direct.driftHold,0);
+   assert(!run(direct,23,[turn],{simulation:true},car).drifting);
  }
  const arcade=run(fresh(25),60,['left'],{},car);
  const sim=run(fresh(25),60,['left'],{simulation:true},car);
@@ -54,6 +67,25 @@ const tc=run(fresh(10),20,['gas'],{},cars[2]);
 const spin=run(fresh(10),20,['gas'],{tc:false},cars[2]);
 assert(tc.tcActive&&!spin.tcActive&&tc.speed>spin.speed);
 console.log('Drift, recovery, steering, gears, brake heat and ABS/TC/stability checks passed.');
+
+// The wide, right-handed ring should accept one sustained press from
+// the grid. Lifting the steering key must never initiate a turn.
+for(const car of cars){
+ const ring=tracks[0],s=reset(),keys=new Set(['gas','right']);
+ let lap=0;
+ for(let tick=0;tick<120*95&&!lap;tick++){
+   lap=step(s,ring,car,keys,dt);
+   assert(!s.barrier,car.id+' held right');
+ }
+ assert(lap>0);
+ const straight=fresh(27);
+ step(straight,ring,car,new Set(['gas']),dt);
+ assert.equal(straight.steer,0);
+ const wrong=fresh(27);
+ step(wrong,ring,car,new Set(['gas','left']),dt);
+ assert(wrong.steer<0);
+}
+console.log('Four held-right Alpine laps, no steering injection or rail contact.');
 
 // Hold gas for an entire lap. A test driver steers 15 times per second and
 // leaves the braking to Arcade. Check every sample instead of just impacts.

@@ -8,7 +8,7 @@ export function roadBanks(ctx){
  if(['harbour','marina','quay'].includes(name))return;
  const dry=name==='mesa',coast=name==='cape',rock=name==='alpine';
  const stone=m('verge gravel',dry?[.392,.195,.079,.89]:coast?[.364,.294,.18,.87]:[.207,.203,.155,.93]);
- const wet=m('drain bed',dry?[.269,.104,.043,.96]:[.081,.071,.048,.79]);
+ const wet=m('drain bed',dry?[.316,.147,.063,.96]:[.121,.114,.081,.86]);
  const grass=m('bank turf',dry?[.467,.238,.096,.946]:rock?[.124,.156,.064,.94]:
    coast?[.241,.205,.068,.93]:name==='ember'?[.146,.12,.049,.93]:[.094,.145,.043,.97]);
  const finish=markGround(ctx,[stone,wet,grass]);
@@ -35,7 +35,8 @@ export function roadBanks(ctx){
      const runoff=row[3][1]>.4&&exposure>.55;
      const bare=dry||rock||coast&&exposure<-.18;
      const skirt=coast&&exposure<-.81?stone:grass;
-     for(const [k,g] of [stone,wet,runoff?wet:bare?stone:grass,skirt].entries()){
+     const channel=runoff||row[3][1]<.29?wet:stone;
+     for(const [k,g] of [stone,channel,runoff?wet:bare?stone:grass,skirt].entries()){
        face(g,rows[i-1][k],row[k],row[k+1],rows[i-1][k+1],Y);
      }
    }
@@ -50,6 +51,77 @@ export function roadBanks(ctx){
    }
  }
  finish();
+}
+
+// Independent of the forest random stream. Broader slopes appear in groups
+// with low ground between them. The taper at each end intersects the base
+// sheet so there are no exposed vertical ends at a building or access gap.
+export function outcrops(ctx,coast,plants){
+ const {name,m,point,count,stations,clearance,reserved}=ctx;
+ const cape=name==='cape',woods=name==='ember';
+ const soil=cape?m('chalk seam',[.358,.276,.159,.93]):woods?
+   m('leaf duff',[.156,.088,.033,.96]):m('dry wash',[.303,.124,.051,.94]);
+ const grass=cape?m('rough verge',[.216,.228,.083,.95]):woods?
+   m('moss',[.137,.146,.059,.96]):m('sand drift',[.55,.35,.196,.913]);
+ const rock=cape?m('limestone bank',[.438,.351,.229,.93]):woods?
+   m('shale',[.217,.195,.16,.915]):m('clay wash',[.388,.178,.081,.96]);
+ const finish=woods?markGround(ctx,[soil,grass,rock]):null;
+ for(const s of [-1,1]){
+   let prev;
+   for(let i=22;i<count-17;i++){
+     const d=stations[i],p=(u,y,t=0)=>point(i,u*s,y,t);
+     const [x,,z]=p(19,0);
+     const bridge=woods&&d>126&&d<197;
+     const shelf=cape&&(s<0&&d>145&&d<301||s>0&&d>1180&&d<1382);
+     const wash=name==='mesa'&&s>0&&d>596&&d<717;
+     const focus=shelf||bridge||wash;
+     const wave=sin(.081*x+.047*z)+.51*cos(.146*z-.061*x);
+     const rubble=cos(.319*x+.092*z)+.32*sin(.49*z);
+     // Mesa fans lie across, not along, the wash. The shallow trough bends
+     // out to the rock shelf as deposition alternates from side to side.
+     const dune=name==='mesa',u=18+1.44*wave+.41*rubble;
+     const low=shelf&&s<0&&(d>173&&d<202||d>248&&d<274);
+     const relief=bridge?.29:low?.126:cape?.61:.42;
+     const h=relief*(.82+.24*wave+.16*rubble);
+     const row=dune?[p(12.8,-.11),p(u-2.2,h*.86),p(u-.48,.061),p(u+1.05,.045),
+       p(u+3.32,h),p(26+.52*wave,h*.41),p(31+rubble,-.14)]:
+       [p(12.73,-.105),p(15+.58*wave,h*.37),p(u,h*.63),p(u+.62,h),
+        p(22+.66*wave,h*.89),p(25+.78*rubble,h*.36),p(29+wave,-.16)];
+     const blocked=i===count-18||woods&&!bridge||(!focus&&wave<-.52)||reserved(x,z,5.2)||
+       row.some(([a,,b])=>clearance(a,b)<11.8||cape&&a<coast(b)+1.2);
+     if(blocked&&!prev)continue;
+     if(blocked||!prev)for(const v of row)v[1]=-.093;
+     if(prev){
+       const groups=dune?[rock,rock,soil,rock,grass,grass]:
+         [soil,woods?soil:grass,rock,rubble>.08?rock:grass,grass,wave<0?soil:grass];
+       for(const [k,g] of groups.entries())face(g,prev[k],row[k],row[k+1],prev[k+1],Y);
+       if(bridge&&prev[3][1]>0&&row[3][1]>0&&wave>-.53){
+         const g=ctx.m('oak root',[.105,.056,.028,.92]);
+         const foot=lerp(row[3],prev[3],.71);
+         // Traces of exposed roots taper into the cut. Bury the far end in
+         // the moss, and vary the root direction with the ledge.
+         const top=add(foot,[0,.096,0]);
+         const end=lerp(prev[2],row[2],.58+.24*wave);
+         face(g,lerp(foot,row[3],.07),top,end,null,Y);
+         face(g,lerp(foot,prev[3],.16),top,end,null,Y);
+       }
+       if(!blocked&&row[3][1]>0&&rubble>-.52&&!low){
+         if(plants&&wave>.05)for(let j=0;j<3;j++){
+           const q=lerp(row[4],row[5],.22*(j+1));
+           plants.tuft(add(q,[0,-.04,0]),.42+.22*wave+.09*j,1.11+.31*rubble,j%2,i*1.67+j);
+         }
+         const size=(dune?.39:cape?.51:.26)*(.95+.27*rubble);
+         for(let j=0;j<(dune?6:3);j++){
+           const q=lerp(row[dune?4:3],row[dune?2:4],j/(dune?6:3));
+           const r=size*(1-j*.137);
+           scree(j%3?rock:soil,q,r,r*.57,i+j);
+         }
+       }
+     }
+     prev=blocked?null:row;
+   }
+ }
+ finish?.();
 }
 
 // Capture only indices emitted in this scope. Other uses of a shared
@@ -137,13 +209,29 @@ export function rootShade(ctx,[x,,z],r){
    const a=k*tau/7+x*.11,u=x+d*cos(a),w=z+.83*d*sin(a);
    return [u,0,w];
  };
- const rim=k=>at(k,r*(1+.17*cos(k*tau*3/7+z)));
+ const rim=k=>at(k,r*(1+.17*cos(k*tau*3/7+z)+(pink?.31*sin(k*tau*2/7+x):0)));
  for(let k=0;k<7;k++){
    const start=g.i.length/3,points=[at(0,0),rim(k),rim(k+1)];
    litter(ctx,g,points);
    if(ctx.patches)ctx.patches.push({start,end:g.i.length/3,points});
  }
  if(autumn||pink){
+   // Tapered buttress roots follow the local slope and merge into the
+   // litter at the far end. Omit them on bare cliffs or vertical faces.
+   const roots=ctx.m('oak root',[.105,.056,.028,.92]);
+   for(const k of [0,2,5]){
+     const tip=at(k,r*(.81+.27*cos(k+x)));
+     const h=ctx.height.hit(tip[0],tip[2]);
+     if(h.slope>.48||Math.abs(h.y-ctx.height(x,z))>r*.15)continue;
+     tip[1]=h.y+.015;
+     const base=at(k,.23*r),high=[base[0],ctx.height(base[0],base[2])+.17*r,base[2]];
+     const side=j=>{
+       const [u,,v]=at(k+j*.45,.18*r);
+       return [u,ctx.height(u,v)+.026,v];
+     };
+     face(roots,side(-1),high,tip,null,Y);
+     face(roots,side(1),high,tip,null,Y);
+   }
    const leaves=pink?ctx.m('fallen blossom',[.79,.435,.476,.79]):ctx.m('ochre leaf',[.51,.173,.018,.94]);
    for(const k of [1,3,5]){
      const p=at(k,r*(.62+.19*cos(x+k)));

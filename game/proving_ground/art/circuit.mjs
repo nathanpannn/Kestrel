@@ -203,6 +203,18 @@ function yacht(ctx,x,z,length,bearing){
  for(const t of [-9,-6,-3,0,3,6,9]){
    const [u,,v]=p(0,0,t);
    shelter(ctx,u,v,(t===9?2:3.4)*f,3.8*f);
+   const wake=ctx.m('tide rock',[.018,.048,.071,.35,.16]);
+   // Baked wind shelter softens the broad reflection. A narrow stationary
+   // shadow just above the water follows the actual curved waterline.
+   if(t===9)continue;
+   for(const side of [-1,1]){
+     const under=(t,s)=>{
+       const w=3.04-.012*(t+2)**2;
+       const [a,,b]=p(side*(w+s),0,t);
+       return [a,ctx.name==='marina'?.024:.032,b];
+     };
+     face(wake,under(t,-.54),under(t,.34),under(t+3,.34),under(t+3,-.54),Y);
+   }
  }
  const sections=[[-12,2.9],[-10,3.72],[-4,4.21],[2,4.12],[6,3.37],[10,1.88],[13,.08]];
  for(let j=1;j<sections.length;j++){
@@ -367,6 +379,7 @@ function skyline(ctx){
        for(let j=-1;j<=1;j++)if(rand(0,1)<pattern*(.47+lit)){
          // Distant towers use a single grouped bank on selected floors.
          if(d>172&&(j!==0||floor%3===0))continue;
+         if((floor+Math.abs(i))%7===0||cos(.79*floor+.33*i)<-.88)continue;
          const u=j*w*.307,wid=d>172?w*.387:w*size;
          window(stripe,x+u,z+side*(w/2+.078),wid,y,1.68,X,side);
          window(stripe,x+side*(w/2+.078),z+u,wid,y,1.68,Z,side);
@@ -402,21 +415,46 @@ function freightYard(ctx){
      box(cream,[x+side*12.21,h/2,z+j*4.31],[.44,h,.42]);
    }
    if(floors<6&&d<106){
+     const damp=m('damp base',[.164,.126,.086,.62]),salt=m('salt line',[.432,.351,.257,.81]);
+     box(damp,[x,.29,z],[24.37,.63,25.38]);
      // Raised lintels, repainted shutters, inset panes and copper downpipes.
      const shutter=(a+b)%3===0?accent:(a+b)%2?verdigris:rust;
      for(const side of [-1,1]){
        for(const offset of [-7.21,0,7.21]){
+         // Deep reveals around the shutters and a worn projecting sill.
+         // Keep the lip below the numbered transoms.
+         const open=offset===0&&(a+b)%3!==1;
+         if(open){
+           box(black,[x,1.61,z+side*13.09],[5.65,3.19,.06]);
+           box(black,[x+side*12.75,1.61,z],[.06,3.19,5.65]);
+           for(const j of [-1,1]){
+             box(damp,[x+j*2.88,1.61,z+side*13.34],[.16,3.19,.64]);
+             box(damp,[x+side*13.01,1.61,z+j*2.88],[.63,3.19,.16]);
+           }
+         }
+         const lip=Math.sin(offset+a*.38+b)*.027;
+         box(salt,[x+offset,.073,z+side*13.23],[5.62,.144+lip,.67]);
+         box(salt,[x+side*12.88,.073,z+offset],[.67,.144+lip,5.62]);
          box(shutter,[x+offset,1.77,z+side*12.83],[5.81,3.51,.37]);
          box(shutter,[x+side*12.45,1.77,z+offset],[.44,3.51,5.81]);
          box(steel,[x+offset,3.65,z+side*13.25],[6.16,.24,1.55]);
          box(steel,[x+side*12.86,3.65,z+offset],[1.41,.24,6.06]);
-         for(let j=0;j<7;j++){
+         for(let j=0;!open&&j<7;j++){
            const y=j*.41+.42;
            face(black,[x+offset-2.8,y,z+side*13.055],[x+offset+2.8,y,z+side*13.055],
               [x+offset+2.8,y+.055,z+side*13.055],[x+offset-2.8,y+.055,z+side*13.055],[0,0,side]);
            face(black,[x+side*12.72,y,z+offset-2.8],[x+side*12.72,y,z+offset+2.8],
               [x+side*12.72,y+.055,z+offset+2.8],[x+side*12.72,y+.055,z+offset-2.8],[side,0,0]);
          }
+       }
+       for(const j of [-1,1]){
+         const u=x+j*3.59,v=z+side*12.72;
+         box(damp,[u,.39,v],[1.18,.84,.41]);
+         for(const h of [.24,.52,.76]){
+           const q=(a,y)=>[u+a,h+y,v+side*.225];
+           face(salt,q(-.58,0),q(.58,0),q(.58,.027),q(-.58,.031),[0,0,side]);
+         }
+         box(salt,[u,2.95,v+side*.07],[1.21,.123,.53]);
        }
        for(let k=0;k<2;k++)pipe(verdigris,[x+side*11.64,0,z+(k?1:-1)*12.79],
           [x+side*11.64,h+.27,z+(k?1:-1)*12.79],.141,.141,5);

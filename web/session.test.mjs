@@ -289,22 +289,25 @@ assert.equal(summary(track,car).best,62);
 console.log('Replay interpolation, championship targets, history, malformed and denied storage passed.');
 
 // An installed upgrade must read the original, checksummed bytes unchanged.
-files.clear();
-globalThis.document={querySelector:()=>({content:'1.7.0'})};
-const oldEdition=await import('../docs/session.js?migration170');
-record(track,car,'cup',63,true,1/120,oldEdition.begin);
-assert(oldEdition.pinLap(track,car));
-const priorBytes=JSON.stringify([...files]);
-globalThis.document={querySelector:()=>({content:'1.9.0'})};
-const upgraded=await import('../docs/session.js?migration190');
-delete globalThis.document;
-for(const pinned of [false,true]){
- const replay=upgraded.clip(track,car,pinned);
- assert(replay.clean&&replay.play(4));
- assert.equal(upgraded.clip({...track,revision:2},car,pinned).error,'Different circuit version');
+const current=readFileSync(new URL('../docs/index.html',import.meta.url),'utf8').match(/name="application-version" content="([^"]+)"/)[1];
+globalThis.document={querySelector:()=>({content:current})};
+const upgraded=await import('../docs/session.js?upgraded');
+for(const content of ['1.7.0','1.8.0','1.9.0','1.9.1']){
+ files.clear();
+ globalThis.document={querySelector:()=>({content})};
+ const oldEdition=await import('../docs/session.js?migration='+content);
+ record(track,car,'cup',63,true,1/120,oldEdition.begin);
+ assert(oldEdition.pinLap(track,car));
+ const priorBytes=JSON.stringify([...files]);
+ for(const pinned of [false,true]){
+   const replay=upgraded.clip(track,car,pinned);
+   assert(replay.clean&&replay.play(4),content);
+   assert.equal(upgraded.clip({...track,revision:2},car,pinned).error,'Different circuit version');
+ }
+ assert.equal(JSON.stringify([...files]),priorBytes);
+ console.log(content,'replay compatibility passed on',current);
 }
-assert.equal(JSON.stringify([...files]),priorBytes);
-console.log('v1.7.0 replay compatibility passed');
+delete globalThis.document;
 
 // Drive every scoring boundary through the lap validator, not just the target function.
 const csv=readFileSync(new URL('./cup-targets.csv',import.meta.url),'utf8').trim().split(/\r?\n/).slice(1);

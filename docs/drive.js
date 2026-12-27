@@ -23,13 +23,17 @@ export function bakeRoute(track){
  // The approach speed for Arcade's brake assist follows the local bend radius.
  // Work backwards twice to cover the finish line, allowing 6 m/s² to slow down.
  const segments=track.segments,n=segments.length;
- let v2=76*76;
+ let v2=76*76,buttonV2=v2;
  for(let i=2*n-1;i>=0;i--){
    const r=segments[i%n],previous=segments[(i+n-1)%n];
    const curvature=Math.abs(wrap(r.angle-previous.angle))/r.length;
    const ice=track.id==='alpine'&&r.distance>=780&&r.distance<1020;
    v2=Math.min(v2+12*r.length,(ice?6:11)/Math.max(curvature,.0001),76*76);
    r.pace=Math.sqrt(v2);
+   // Reserve a slower recovery line when a button driver runs wide.
+   // Weather remains a visual setting on web and Android.
+   buttonV2=Math.min(buttonV2+9.6*r.length,(ice?4:6.6)/Math.max(curvature,.0001),76*76);
+   r.buttonPace=Math.max(8,Math.sqrt(buttonV2));
  }
  return track;
 }
@@ -38,7 +42,7 @@ export function reset(){
    braking:false,reverse:false,hold:false,ice:false,nearest:0,lap:1,time:0,sector:0,
    distance:0,started:false,rivals:[],trafficTime:0,notice:'',noticeTime:0,
    gear:1,rpm:900,shiftTime:0,slip:0,grip:1,lateralG:0,brakeTemp:20,drifting:false,
-   tcActive:false,absActive:false,stabilityActive:false,cornerAssist:false};
+   tcActive:false,absActive:false,stabilityActive:false,cornerAssist:false,driftHold:0};
 }
 // A standing start would bias a short sector. Approach the gate rolling
 // on the centre line with the same speed and gear on every attempt.
@@ -96,7 +100,7 @@ function walls(s,track,dt){
  const impact=railStrike(s.speed,travel,normal,repeat);
  s.speed=impact.velocity;
  s.slip=wrap(heading-impact.angle)*180/Math.PI;
- s.drifting=false;
+ s.drifting=false;s.driftHold=0;
  if(repeat)return;
  s.kick=.12+.18*impact.severity;
  s.kickStrength=Math.min(1,impact.into/15);
@@ -179,6 +183,26 @@ function buttons(keys){
  const input=digital||pad?.steer||0;
  return {gas,brake,hand,digital,input};
 }
+// Estimate the lock needed to follow the driver's chosen bend. Only cap
+// an existing request in its own direction. Leave corrections, straights,
+// handbrake slides and analogue steering under direct control.
+function bendLock(s,track,turn,limit){
+ const v=s.speed,seg=track.segments,n=seg.length,r=seg[s.nearest];
+ // Alpine starts on a broad curve. A held right key must find the
+ // gentle lock of the ring even during the standing start.
+ if(v<(track.id==='alpine'?1.5:9))return turn;
+ const yaw=s.yaw-s.slip/degrees,vx=Math.sin(yaw),vz=Math.cos(yaw);
+ if(vx*r.dx+vz*r.dz<.8)return turn;
+ const look=clamp(v*.95,12,38);
+ for(let j=1;j<n;j++){
+   const p=seg[(s.nearest+j)%n],x=p.x-s.x,z=p.z-s.z,d2=x*x+z*z;
+   if(d2<look*look)continue;
+   if(turn*(r.dz*p.dx-r.dx*p.dz)<=.014||x*vx+z*vz<=0)return turn;
+   const demand=turn*2*v*v*(vz*x-vx*z)/d2;
+   return turn*clamp(demand/(1.13*limit),.004,1);
+ }
+ return turn;
+}
 // Run at a fixed 120 Hz. Digital inputs are smoothed before calculating tyre
 // loads. Travel direction and body angle stay independent throughout a slide.
 export function step(s,track,car,keys,dt,options={}){
@@ -192,9 +216,19 @@ export function step(s,track,car,keys,dt,options={}){
  if(brake&&s.speed>.05)s.hold=true;
  if(brake&&!s.hold&&!gas&&s.speed<=.05)s.reverse=true;
 
- // Arcade eases off before tight turns. Never alter the player's steering.
- const pace=track.segments[s.nearest].pace;
- const excess=!simulation&&s.speed>0&&!hand&&!brake?v-pace:-10;
+ const buttonsOnly=!simulation&&(digital!==0||keys.has('gas')||!keys.pad);
+ const counter=input*s.slip<0&&Math.abs(s.slip)>5;
+ // Carry a brief Drift/Space tap into a slide, without applying another
+ // tick of handbrake drag. Lifting, countersteering or braking cancels it.
+ const canTap=buttonsOnly&&digital!==0&&!brake&&!counter&&s.speed>7;
+ s.driftHold=canTap?digital*(hand?.52:Math.max(0,digital*s.driftHold-dt)):0;
+ const assist=!simulation&&s.speed>0&&!hand&&!brake&&!s.driftHold&&(!buttonsOnly||!s.drifting);
+ const r=track.segments[s.nearest];
+ // Keep the original Cup pace on a clean line. Gradually gain braking
+ // room as a late turn takes the car farther off the centre line.
+ const offset=Math.abs((s.x-r.x)*r.dz-(s.z-r.z)*r.dx);
+ const pace=buttonsOnly?r.pace+(r.buttonPace-r.pace)*clamp((offset-1.5)/3,0,1):r.pace;
+ const excess=assist?v-pace:-10;
  const assistBrake=clamp(excess*5,0,7.8);
  s.cornerAssist=assistBrake>0||!!gas&&excess>-2;
  s.braking=brake&&!s.reverse||hand||assistBrake>.5;
@@ -212,8 +246,8 @@ export function step(s,track,car,keys,dt,options={}){
  const lock=brakeForce>grip*1.1&&v>2;
  s.absActive=lock&&abs;
  const decel=Math.min(brakeForce,grip*1.1)*(lock&&!abs?.78:1);
- const slideSpeed=clamp((s.speed-7)/6,0,1);
- const pulling=hand&&input!==0&&slideSpeed>0;
+ const slideSpeed=clamp((s.speed-7)/(canTap?4:6),0,1);
+ const pulling=hand&&input!==0&&slideSpeed>0&&(!buttonsOnly||!digital||canTap);
  const handForce=hand?(pulling?4.6:8.6)*surface:0;
  const friction=Math.max(decel,handForce);
  const drag=.16+.005*v+.44*v*v/car.mass+Math.abs(s.slip)*.027;
@@ -225,11 +259,11 @@ export function step(s,track,car,keys,dt,options={}){
 
  // Scale lock with speed so short taps stay proportional even at racing
  // speed. A sustained press reaches the tyre limit, including in hairpins.
- const counter=input*s.slip<0&&Math.abs(s.slip)>5;
- const rate=counter?23:input===0?18:simulation?9:12;
- s.input=approach(s.input,input,rate*(digital?keys.keyRate||1:1),dt);
  const latLimit=grip*(simulation?1:1.34)*(lock&&!abs?.24:1)
    *(1-(simulation?.5:.22)*decel/(grip*1.1));
+ const rate=counter?23:input===0?18:simulation?9:digital?15:12;
+ const requested=assist&&digital&&!counter?bendLock(s,track,digital,latLimit):input;
+ s.input=approach(s.input,requested,rate*(digital?keys.keyRate||1:1),dt);
  const angle=Math.min(.58,Math.atan(1.13*car.wheelbase*latLimit/Math.max(v*v,1)));
  s.steer=s.input*angle*(1-(s.kick||0)*1.4);
  const maxRate=latLimit/Math.max(v,1);
@@ -243,11 +277,12 @@ export function step(s,track,car,keys,dt,options={}){
  const travel=s.yaw-s.slip/degrees+s.spin*dt;
  const powerSlip=tc?0:wheelspin*(stability?5:19);
  const loose=!stability&&s.ice?6:0;
- const target=s.input*slideSpeed*(pulling?(simulation?34:28):powerSlip+loose);
+ const sustain=clamp(Math.abs(s.driftHold)/.2,0,1);
+ const target=s.input*slideSpeed*(pulling?(simulation?34:28):Math.max(22*sustain,powerSlip+loose));
  const carrying=!hand&&gas&&input*s.slip>0&&Math.abs(s.slip)>8;
  const recovery=counter?10:carrying?1.45:stability?5.6:3.2;
- s.stabilityActive=stability&&!pulling&&Math.abs(s.slip)>5;
- s.slip=approach(s.slip,target,pulling?6.8:v<7?12:recovery,dt);
+ s.stabilityActive=stability&&!pulling&&!sustain&&Math.abs(s.slip)>5;
+ s.slip=approach(s.slip,target,pulling||sustain?6.8:v<7?12:recovery,dt);
  s.drifting=s.speed>7&&Math.abs(s.slip)>=8;
  s.yaw=travel+s.slip/degrees;
  s.x+=Math.sin(travel)*s.speed*dt;s.z+=Math.cos(travel)*s.speed*dt;

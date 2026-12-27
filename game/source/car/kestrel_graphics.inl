@@ -30,7 +30,9 @@ namespace kestrel::graphics
         const auto probe=[](const char* arg){return Engine::IsHeadless() && Engine::HasArgument(arg);};
         set("r.lens_rain",probe("--kestrel-no-lens")?"0":current.reducedLens?"0.32":"1");
         if(probe("--kestrel-no-bloom"))set("r.bloom","0");
-        set("r.resolution_scale",std::to_string(probe("--kestrel-half-input")?.50f:scales[current.scale_for(mounted)]*.01f).c_str());
+        const float input=probe("--kestrel-half-input")?.50f:probe("--kestrel-input75")?.75f:
+                          probe("--kestrel-input100")?1.f:scales[current.scale_for(mounted)]*.01f;
+        set("r.resolution_scale",std::to_string(input).c_str());
         set("r.rt_half_res",current.halfRays?"1":"-1");
         set("r.ssao_half_res",current.halfAO?"1":"-1");
         set("r.ray_traced_reflections",current.reflections&&!raster&&!probe("--kestrel-no-reflections")?"1":"0");
@@ -93,11 +95,13 @@ namespace kestrel::graphics
         const auto output=Renderer::GetResolutionOutput();
         output_width=int(output.x);
         output_height=int(output.y);
-        const bool base_test=Engine::IsHeadless()&&Engine::HasArgument("--kestrel-base1440");
+        const int probe_base=!Engine::IsHeadless()?-1:Engine::HasArgument("--kestrel-base1440")?4:
+            Engine::HasArgument("--kestrel-base1080")?0:Engine::HasArgument("--kestrel-base-native")?1:-1;
+        const bool base_test=probe_base>=0;
         if(((GameManifest::IsPackaged()&&!Engine::IsHeadless())||base_test)&&output_width>=320&&output_height>=180){
             static int last_w=0,last_h=0,last_base=-1;
             static double due=-1;
-            const int mode=base_test?4:recovery?3:current.base;
+            const int mode=base_test?probe_base:recovery?3:current.base;
             if(last_w!=output_width||last_h!=output_height||last_base!=mode){
                 last_w=output_width;last_h=output_height;last_base=mode;
                 due=Timer::GetTimeSec()+.3;

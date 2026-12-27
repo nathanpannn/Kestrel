@@ -123,8 +123,10 @@ void main_cs(uint3 thread_id : SV_DispatchThreadID)
     if (any(thread_id.xy >= uint2(resolution)))
         return;
 
-    float4 scene = tex[thread_id.xy];
-    float4 water = tex2.SampleLevel(samplers[sampler_bilinear_clamp], (float2(thread_id.xy) + 0.5f) / resolution, 0);
+    float4 water = tex.SampleLevel(samplers[sampler_bilinear_clamp], (float2(thread_id.xy) + 0.5f) / resolution, 0);
+    if (!any(water))
+        return;
+    float4 scene = tex_uav[thread_id.xy];
     tex_uav[thread_id.xy] = float4(scene.rgb * (1.0f - saturate(water.a)) + water.rgb, scene.a);
 }
 #else

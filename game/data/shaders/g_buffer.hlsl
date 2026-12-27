@@ -1861,6 +1861,7 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
             }
             roughness *= detail_sample.b;
             occlusion *= detail_sample.a;
+            kestrel_weathering(position_world.xz, albedo.rgb, roughness);
             roughness = saturate(roughness + (1.0f - distance_fade) * 0.052f * material.normal);
         }
         // BC5 only stores XY. Normalizing with an absent blue channel before
@@ -2271,7 +2272,7 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
             slope = GET_TEXTURE(material_texture_index_normal).SampleGrad(GET_SAMPLER(sampler_anisotropic_wrap),
                 uv0,dx * tiling,dy * tiling).xy * 2.0f - 1.0f;
             [branch]
-            if (detail > 0u)
+            if (detail > 0u && pixel_m * tiling * 2.43f < 0.25f)
             {
                 float scale = tiling * 2.43f;
                 float2 uv1 = float2(world_uv.y,-world_uv.x) * scale + frac(float2(-0.23f,0.67f) * t);
@@ -2291,6 +2292,7 @@ gbuffer main_ps(gbuffer_vertex vertex, bool is_front_face : SV_IsFrontFace)
         albedo.rgb = bed;
         float distant_blur = kind == 3u ? 0.204f : 0.133f;
         roughness = clamp(material.roughness + distant_blur*(1.0f-resolved) + 0.035f*(1.0f-offshore) + (kind==3u ? 0.075f*(1.0f-shore.y) : 0.0f),0.095f,0.39f);
+        roughness = min(0.39f,roughness + 0.047f * offshore * (1.0f-resolved));
         metalness = 0.0f;
         // PBR handles Fresnel with IOR 1.333 and the same visible scene
         // reflections as the car. Sky IBL is available on the raster path.

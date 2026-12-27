@@ -7,11 +7,14 @@ import { setTimeout as wait } from 'node:timers/promises';
 const arg=(key,defaultValue)=>process.argv.find(s=>s.startsWith('--'+key+'='))?.split('=')[1]??defaultValue;
 const size=arg('size','1920x1080');
 if(!['1920x1080','2560x1440','3840x2160'].includes(size)) throw Error('Unsupported output size');
-const trace=process.argv.includes('--trace');
+const smoke=process.argv.includes('--drive-check');
+const trace=!smoke&&process.argv.includes('--trace');
 const full=process.argv.includes('--full-lap');
 // Keep engine arguments explicit. These probes only run in the developer
 // checkout and do not change a saved profile or a packaged player's replay.
 const experiments=['--kestrel-base1440','--kestrel-half-input','--kestrel-60','--kestrel-water-low','--kestrel-terrain-low','--kestrel-simple','--kestrel-full-grass',
+  '--kestrel-base1080','--kestrel-base-native','--kestrel-input75','--kestrel-input100',
+  '--kestrel-cold-rain','--kestrel-full-lens-buffer',
   '--kestrel-fresh-grid','--kestrel-stock-workers','--kestrel-full-rain','--kestrel-half-rain',
   '--kestrel-no-spray','--kestrel-no-bloom','--kestrel-no-lens','--kestrel-no-reflections',
   '--kestrel-rain','--kestrel-approach','--kestrel-fast','--kestrel-slow'];
@@ -26,11 +29,15 @@ for(const [a,b] of [['--kestrel-fast','--kestrel-slow'],['--kestrel-full-rain','
                     ['--rain','--kestrel-rain'],['--full-lap','--kestrel-approach']]){
   if(process.argv.includes(a)&&process.argv.includes(b))throw Error('Choose either '+a+' or '+b);
 }
+for(const group of [['--kestrel-base1080','--kestrel-base1440','--kestrel-base-native'],
+                    ['--kestrel-half-input','--kestrel-input75','--kestrel-input100']]){
+  if(group.filter(arg=>flags.includes(arg)).length>1)throw Error('Conflicting resolution probes');
+}
 // Port Azure uses a static heavy storm. Ember's 600-frame approach starts at
 // 2370 m. Specifying --tracks overrides the matching default route.
 const defaultTracks=flags.includes('--kestrel-rain')?'harbour':
                     flags.includes('--kestrel-approach')?'ember':'marina,sakura';
-const tracks=arg('tracks',defaultTracks).split(',');
+const tracks=arg('tracks',smoke?'alpine,mesa,harbour,verde,sakura,marina,quay,cape,ember':defaultTracks).split(',');
 const repeats=Number(arg('repeat','1'));
 if(trace&&(!Number.isInteger(repeats)||repeats<1||repeats>10))throw Error('Use --repeat=1 through --repeat=10');
 
@@ -191,7 +198,8 @@ try{
     const scale=await call('cvar_get',{name:'r.resolution_scale'});
     if(!scale.ok)throw Error('Missing internal resolution');
     const balanced=['harbour','marina'].includes(courses[selected]) ? .75 : .83;
-    const wanted=flags.includes('--kestrel-half-input')?.50:{quality:1,balanced,performance:.67}[preset];
+    const wanted=flags.includes('--kestrel-half-input')?.50:flags.includes('--kestrel-input75')?.75:
+      flags.includes('--kestrel-input100')?1:{quality:1,balanced,performance:.67}[preset];
     for(let i=0;i<3;i++){
       const now=await call('cvar_get',{name:'r.resolution_scale'});
       if(flags.includes('--kestrel-half-input')||Math.abs(Number(now.value)-wanted)<.01)break;
@@ -201,7 +209,35 @@ try{
     if(!actual.ok || !Number.isFinite(Number(actual.value)) ||
        (!flags.includes('--kestrel-half-input')&&Math.abs(Number(actual.value)-wanted)>.01))throw Error('Unexpected resolution scale');
   };
-  if(process.argv.includes('--sweep')){
+  if(smoke){
+    // Exercise the real garage, world switch, input path and camera. This
+    // short test must not be used as a performance measurement.
+    const drives=[];
+    for(const id of tracks){
+      if(drives.length)await press(['F2'],.15,1500);
+      await choose(id);
+      await enter();
+      const start=await call('vehicle_get');
+      if(!start.ok)throw Error(start.error);
+      let moving=false;
+      for(let attempt=0;attempt<18;attempt++){
+        await press(['W'],2,1600);
+        const car=await call('vehicle_get');
+        if(!car.ok)throw Error(car.error);
+        const metres=Math.hypot(...car.position.map((v,i)=>v-start.position[i]));
+        if(car.speed_kmh>=9&&metres>1){
+          drives.push({id,metres,speed:car.speed_kmh});
+          console.log('Driven',id,metres,car.speed_kmh);
+          moving=true;
+          break;
+        }
+      }
+      if(!moving)throw Error('No acceleration on '+id);
+      if(!process.argv.includes('--no-stills'))await capture('drive-'+id);
+      metadata.drives=drives;
+      await write();
+    }
+  }else if(process.argv.includes('--sweep')){
     for(const id of ['marina','sakura']){
       if(id!=='marina')await press(['F2']);
       await choose(id);
@@ -289,6 +325,19 @@ try{
         const {raw,columns,times}=await readTrace(csv);
         const occurrence=(metadata.traces??[]).filter(t=>t.stats.id===id).length+1;
         const archive=name+'-'+id+'-'+occurrence+'.csv';
+        if(process.argv.includes('--equal-input')){
+          const base=flags.includes('--kestrel-base-native')?size:flags.includes('--kestrel-base1440')?'2560x1440':'1920x1080';
+          const expected=[size,base,'1920x1080'].join('/');
+          const rows=raw.toString('utf8').trim().split(/\r?\n/).slice(1);
+          const dimensions=new Set(rows.map(line=>{
+            const row=line.split(',');
+            return ['output','base','input'].map(part=>['w','h'].map(a=>row[columns.indexOf(part+'_'+a)]).join('x')).join('/');
+          }));
+          if(dimensions.size!==1||!dimensions.has(expected)){
+            await fs.writeFile(path.join(engine_root,'rejected-'+archive),raw,{flag:'wx'});
+            throw Error('Excluded from equal-input comparison. Expected '+expected+' measured '+[...dimensions].join(', '));
+          }
+        }
         await fs.writeFile(path.join(engine_root,archive),raw,{flag:'wx'});
         const sorted=times.slice().sort((a,b)=>a-b);
         const pct=p=>sorted[Math.ceil(p*times.length)-1];

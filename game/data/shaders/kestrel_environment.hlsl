@@ -14,6 +14,16 @@ bool kestrel_is_detail(float scale)
     return scale <= -8.0f && scale >= -12.0f;
 }
 
+// Weathering spans multiple tiles. Both ray hits and the visible geometry
+// use the same world coordinates, including along UV seams and camera cuts.
+void kestrel_weathering(float2 p, inout float3 albedo, inout float roughness)
+{
+    float stain = 0.5f * sin(dot(p,float2(0.178f,0.254f)))
+                + 0.5f * cos(dot(p,float2(-0.412f,0.153f)));
+    albedo *= 1.0f + float3(0.092f,0.084f,0.073f) * stain;
+    roughness = saturate(roughness + 0.032f * stain);
+}
+
 // X is normalised depth. Y is wind exposure baked around rock, piles and
 // moorings. Only the normals move. Bed tint and the contact band stay put.
 void kestrel_water_bed(uint kind, float2 shore, float2 pos, float3 base, out float3 bed)
@@ -31,18 +41,24 @@ void kestrel_water_bed(uint kind, float2 shore, float2 pos, float3 base, out flo
     {
         // Fixed lakebed, independent of the animated wave coordinates.
         float2 q = pos * float2(0.61f,0.85f) + 0.24f * sin(pos.yx * 1.73f);
-        float2 pebble = frac(q) - 0.5f;
-        float patches = 1.0f - smoothstep(0.047f,0.192f,dot(pebble,pebble));
+        float3 seed = frac(float3(floor(q).xyx)*float3(0.1031f,0.1030f,0.0973f));
+        seed += dot(seed,seed.yzx+33.33f);
+        float3 variation = frac((seed.xxy+seed.yzz)*seed.zyx);
+        float2 pebble = frac(q) - 0.5f + 0.16f*(variation.xy-0.5f);
+        float radius2 = lerp(0.019f,0.142f,variation.z);
+        float patches = 1.0f - smoothstep(radius2*0.45f,radius2,dot(pebble,pebble));
         bed *= 1.0f - 0.24f * patches * (1.0f-deep) * saturate(0.6f+mottling);
     }
-    if (kind == 3u)
-        bed *= lerp(0.43f,1.0f,smoothstep(0.01f,0.77f,shore.y));
+    if (kind == 2u || kind == 3u)
+        bed *= lerp(kind == 3u ? 0.28f : 0.65f,1.0f,smoothstep(0.01f,0.77f,shore.y));
     if (kind == 1u)
     {
         // Broken fringe just above submerged rocks. The foam fades to the
         // original edge colour between outcrops, with no moving geometry.
         float edge = 1.0f - smoothstep(0.018f,0.115f + 0.034f*mottling,shore.x);
-        float foam = edge * (1.0f-shore.y) * smoothstep(-1.1f,0.82f,mottling);
+        float broken = mottling + 0.42f*sin(dot(pos,float2(-0.71f,0.53f)));
+        float foam = edge * (1.0f-shore.y) * smoothstep(-0.55f,0.86f,broken);
+        bed *= 1.0f - 0.19f * edge * (1.0f-foam);
         bed = lerp(bed,float3(0.48f,0.67f,0.63f),0.63f*foam);
     }
 }
@@ -67,7 +83,8 @@ float2 kestrel_water_slope(uint kind, float2 pos, float2 shore, float2 ripple, f
     }
     if (kind == 2u) // Port Azure, sheltered quay, rain independent of wind
     {
-        return ripple * (0.012f + 0.099f*wind);
+        float shelter = smoothstep(0.08f,0.92f,wind);
+        return ripple * (0.009f + 0.106f*shelter);
     }
     // Marina Lights, short cross-chop around moorings interrupts light streaks.
     float chop = sin(dot(pos,float2(2.95f,-1.41f))+seconds*2.7f);

@@ -62,8 +62,16 @@ def match_display(source, pid, chain, presents):
 
 def report(frames, presents, first, last, capture=None, pid=None, address=None, offset=1):
     # Use the delayed measurement ID, not the frame when the query was read.
-    gpu = {int(f["sample_frame"]): float(f["gpu_sample_ms"]) for f in frames
-           if int(f["sample_frame"]) and float(f["gpu_sample_ms"]) > 0}
+    readings = {}
+    conflicts = set()
+    for f in frames:
+        sample, ms = int(f["sample_frame"]), float(f["gpu_sample_ms"])
+        if not first <= sample <= last or not sample or not math.isfinite(ms) or ms <= 0:
+            continue
+        if sample in readings and readings[sample] != ms:
+            conflicts.add(sample)
+        readings[sample] = ms
+    gpu = {k: v for k, v in readings.items() if k not in conflicts}
     scoped = [f for f in frames if first <= int(f["current_frame"]) <= last]
     # In the packaged loop a simulation update precedes the renderer tick.
     # Repeated IDs at startup are ambiguous. Exclude both, never pick a winner.
@@ -106,8 +114,18 @@ def report(frames, presents, first, last, capture=None, pid=None, address=None, 
                     for f in scoped})
     ids = [j["frame"] for j in joined]
     gaps = sum(b != a+1 for a, b in zip(ids, ids[1:]))
+    missing = last - first + 1 - len(set(ids))
+    # Report exact context for outliers. A long Present call or acquire wait
+    # is evidence of a wait, not proof of the driver or renderer responsible.
+    def context(row):
+        f = by_id[row["frame"]]
+        return {**row, **{k: f[k] for k in ("rain", "wetness", "shader_queue", "pipeline_queue",
+                "last_mount_ms", "saving", "particles_estimate", "exposure_backlog", "vram_sample_mb") if k in f}}
+    def longest(metric):
+        return [context(j) for j in sorted((j for j in joined if j[metric] is not None),
+                                          key=lambda j: j[metric], reverse=True)[:10]]
     complete = (bool(durations) and counts["displayed"]+counts["discarded"] == len(joined)
-                and len(set(ids)) == len(scoped) == len(joined) and not gaps and samples["n"] > 0
+                and len(set(ids)) == len(scoped) == len(joined) and not gaps and samples["n"] == len(joined)
                 and ids[0] == first and ids[-1] == last and not duplicates and not outside
                 and len(sizes) == 1 and all(f["warming"] == "0" and f["running"] == "1" for f in scoped))
     gate = "insufficient data"
@@ -122,6 +140,10 @@ def report(frames, presents, first, last, capture=None, pid=None, address=None, 
         gate = ("within numeric limits" if display["fps"] >= 59 and display["p95"] <= 17.5
                 and display["p99"] <= 25 and samples["p95"] <= 14 and not recurring else "outside numeric limits")
     return dict(frames=len(scoped), joined=len(joined), render_offset=offset, frame_discontinuities=gaps,
+                missing_or_ambiguous_frames=missing, repeated_update_ids=sum(n>1 for n in ids_seen.values()),
+                repeated_render_ids=sum(n>1 for i,n in presented_ids.items() if first<=i-offset<=last),
+                absent_gpu_samples=len(joined)-samples["n"], conflicting_gpu_ids=len(conflicts),
+                longest_updates=longest("update_ms"), longest_displays=longest("displayed_ms"),
                 display_observations=dict(counts), ambiguous_presents=duplicates, unmatched_capture_rows=outside,
                 dimensions_output_base_input=sizes, peak_commit_mib=max(int(p["commit_bytes"]) for p in presents)/2**20,
                 peak_vram_sample_mb=max(float(f["vram_sample_mb"]) for f in scoped),
@@ -136,13 +158,19 @@ def main():
     parser.add_argument("--pid", type=int)
     parser.add_argument("--chain", type=lambda x: int(x, 0), help="engine chain address, required for multiple chains")
     parser.add_argument("--capture-chain", type=lambda x: int(x, 0), help="PresentMon chain, defaults to engine address")
-    parser.add_argument("--first", type=int, default=0)
-    parser.add_argument("--last", type=int, default=2**64-1)
+    parser.add_argument("--first", type=int)
+    parser.add_argument("--last", type=int)
     parser.add_argument("--joined", type=Path)
     parser.add_argument("--render-offset", type=int, choices=(0, 1), default=1,
                         help="render_frame minus current_frame, verify with a timing trace")
     args = parser.parse_args()
     frames = list(rows(args.logs/"kestrel-frames.csv"))
+    if not frames:
+        parser.error("no logged update frames")
+    if args.first is None:
+        args.first = min(int(f["current_frame"]) for f in frames)
+    if args.last is None:
+        args.last = max(int(f["current_frame"]) for f in frames)
     presents = list(rows(args.logs/"kestrel-presents.csv"))
     chains = Counter(int(p["chain"]) for p in presents)
     if args.chain is None and len(chains) != 1:

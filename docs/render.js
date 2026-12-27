@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
-import {FrameBudget,renderProfile,ThermalBudget} from './budget.js?v=1.9.0';
-import {waters,fitGantry,titleWidth,shadeWater,shadeLand,rippleSlopes,surfaceBuffer} from './landscape.js?v=1.9.0';
+import {FrameBudget,renderProfile,ThermalBudget} from './budget.js?v=1.9.1';
+import {waters,fitGantry,titleWidth,shadeWater,shadeLand,rippleSlopes,surfaceBuffer} from './landscape.js?v=1.9.1';
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(49,1,.245,3400);
 const renderer=new T.WebGLRenderer({canvas:document.querySelector('#scene'),antialias:true,powerPreference:'high-performance',alpha:false});
@@ -108,7 +108,7 @@ const [grain,normals]=noiseMaps();
 // The atlas is shared across all venues and loaded only when needed.
 let foliage,loading;
 async function canopyTexture(){
- const res=await fetch('./assets/foliage.bin?v=1.9.0');
+ const res=await fetch('./assets/foliage.bin?v=1.9.1');
  if(!res.ok)throw Error('Missing foliage');
  const data=await inflate(res);
  if(data.byteLength!==5592404)throw Error('Incomplete foliage atlas');
@@ -124,7 +124,7 @@ async function canopyTexture(){
 }
 let decals,decalLoad;
 async function markings(){
- const res=await fetch('./assets/decals.bin?v=1.9.0');
+ const res=await fetch('./assets/decals.bin?v=1.9.1');
  if(!res.ok)throw Error('Missing decal atlas');
  const rgba=new Uint8Array(await inflate(res));
  if(rgba.length!==4194304)throw Error('Incomplete decal atlas');
@@ -143,7 +143,7 @@ const roadFinish=`
  float joined=smoothstep(.465,.495,abs(fract(p.y*.141+p.x*.034)-.5));
  diffuseColor.rgb*=vec3(1.136+patchiness*.44+streak*.21-joined*.031);
 `;
-const rain={value:0};
+const rain={value:0},film={value:0};
 // The road and its roughness share one UV and grain texture. Sample once.
 // Only Port Azure carries a crown-to-gutter coordinate. Pools widen near
 // the edges, where the existing environment probe catches the evening sky.
@@ -151,17 +151,19 @@ function shadeRoad(shader,port){
  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',roadFinish)
    .replace('#include <roughnessmap_fragment>','float roughnessFactor=roughness*sampledDiffuseColor.g;');
  if(!port)return;
- shader.uniforms.uRain=rain;
+ shader.uniforms.uFilm=film;
  shader.vertexShader='attribute float roadAcross; varying float vAcross;\n'+shader.vertexShader
    .replace('#include <uv_vertex>','#include <uv_vertex>\n vAcross=roadAcross;');
- shader.fragmentShader='uniform float uRain; varying float vAcross;\n'+shader.fragmentShader
+ shader.fragmentShader='uniform float uFilm; varying float vAcross;\n'+shader.fragmentShader
    .replace('#include <metalnessmap_fragment>',`
      #include <metalnessmap_fragment>
      float pool=0.;
-     if(uRain>0.){
+     if(uFilm>0.){
        float gutter=smoothstep(.07,.83,abs(2.*vAcross-1.));
        float drainage=texture2D(map,p*vec2(.0019,.0026)).r-.78;
-       pool=uRain*(.11+.82*gutter*smoothstep(-.112,.071,drainage+.27*patchiness));
+       // The open lane dries before low pockets at the edge.
+       float puddle=gutter*smoothstep(-.112,.071,drainage+.27*patchiness);
+       pool=.11*uFilm*uFilm+.82*puddle*smoothstep(.0,.62,uFilm);
        diffuseColor.rgb*=1.-.32*pool;
        roughnessFactor=mix(roughnessFactor,.145,pool);
      }
@@ -302,7 +304,7 @@ function material(kind,rough,metal,emit,flags,moving){
  if(kind==='brick')m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',masonry)};
  if(!moving&&terrainKinds.has(kind)){
    m.map=grain;
-   m.onBeforeCompile=s=>shadeLand(s,landDetail);
+   m.onBeforeCompile=s=>shadeLand(s,landDetail,film);
  }
  if(ice){m.normalMap=normals;m.normalScale.set(.115,.115)}
  if(moving&&emit>.03){
@@ -320,7 +322,7 @@ async function inflate(res){
  return buf;
 }
 async function loadModel(id){
- const res=await fetch('./assets/'+id+'.bin?v=1.9.0');
+ const res=await fetch('./assets/'+id+'.bin?v=1.9.1');
  if(!res.ok)throw Error('Missing '+id);
  const buf=await inflate(res);
  const data=new DataView(buf),h=data.getUint32(0,true);
@@ -768,8 +770,10 @@ export function setWeather(enabled,reduced){
 }
 function weather(speed,dt){
  // The weather is purely visual. Keep it out of race and replay inputs.
- const active=rainEnabled&&!garage&&stage.id==='harbour'&&profile.showers;
+ const allowed=!garage&&stage.id==='harbour'&&profile.showers;
+ const active=allowed&&rainEnabled;
  rain.value=active?Math.min(1,rain.value+dt*2.5):0;
+ film.value=allowed?Math.max(rain.value,film.value-dt*.16):0;
  showers.visible=rain.value>0;
  if(!showers.visible)return;
  const streaks=profile.load>=2?116:compact?225:392;
@@ -993,12 +997,15 @@ export async function select(track,model){
      scene.add(traffic);
    }else traffic=null;
    sun.position.copy(direction).multiplyScalar(90);sun.target.position.set(0,0,0);
-   rain.value=0;showers.visible=false;
+   rain.value=film.value=0;showers.visible=false;
    marks.visible=ghost.visible=sunHalo.visible=particle.visible=false;showCrashWall(false);
    resize();cull(0,0);capture();
    // The cube probe sees only the starting grid. Prime distant materials
    // while loading, including the single program for all water tiers.
    renderer.compile(world,cam,scene);
+   // One instanced shader serves full and reduced lens settings. Prepare
+   // this Port-only program before the first driving frame.
+   if(stage.id==='harbour')renderer.compile(showers,cam,scene);
  }
  applyFinish();prepareGhost();lightingMode();
  return true;
@@ -1138,7 +1145,7 @@ export function getStats(){
  const {calls,triangles}=renderer.info.render;
  return {calls,triangles,width:renderer.domElement.width,height:renderer.domElement.height,quality,level:profile.load,
    shadow:profile.shadowSize,shadowRate:profile.shadowRate,effects:profile.effects,waterDetail:profile.waterDetail,
-   rain:rain.value,lens:showers.visible&&drops.instanceCount>showerUniforms.uStreaks.value,
+   rain:rain.value,wetness:film.value,lens:showers.visible&&drops.instanceCount>showerUniforms.uStreaks.value,
    terrainDetail:profile.terrainDetail,thermal:thermal.current,target:profile.capped?30:60};
 }
 export function draw(s,dt,inGarage,camIndex){

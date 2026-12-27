@@ -1,5 +1,6 @@
 import {dressRoad} from './markings.mjs';
 import {nursery} from './plants.mjs';
+import {outcrops} from './terrain.mjs';
 import fs from 'node:fs';
 import {venues,buildVenue} from './circuit.mjs';
 import {routes,roadFrames,writeRoutes} from './routes.mjs';
@@ -129,6 +130,7 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
    buildVenue(mesas);
    const plants=nursery(mesas);
    const rust=m('clay wash',[.388,.178,.081,.96]),dune=m('sand drift',[.55,.35,.196,.913]);
+   outcrops(mesas);
    // Steep fins, broad tables and tapering stacks. Bedding planes cant
    // together, but only some resist erosion enough to form cap rocks.
    const profiles=[
@@ -317,7 +319,17 @@ export function bakeCourses({header,player,traffic,entity,physics,xyz,unit,yaw,g
      }
      if(clearance(x,z)<95){
        box(concrete,[x,3.01,z],[w+.85,6.05,d+1]);
+       const tide=m('damp base',[.135,.158,.152,.56]);
+       box(tide,[x,.178,z],[w+.96,.397,d+1.12]);
        for(const s of [-1,1]){
+         // Runoff gathers by the joints and flares at the wall toe. Keep
+         // these static stains separate from the live wet-road layer.
+         for(let j=-2;j<=2;j++){
+           const u=x+w*.222*j,h=.77+.39*cos(x*.76+j*4.57+z);
+           const q=(a,y,t=0)=>[u+a,y,z+s*(d*.5+.567+t)];
+           face(tide,q(-.31,.28),q(.36,.28),q(.13,h),q(-.11,h+.19),[0,0,s]);
+           face(tide,q(-.31,.021),q(.36,.021),q(.61,.021,.92+h),q(-.12,.021,.68+h),Y);
+         }
          box(black,[x,5.7,z+s*(d*.5+1)],[w+.9,.46,2.21]);
          box(amber,[x,5.43,z+s*(d*.5+1.76)],[w*.67,.125,.16]);
          for(let k=-1;k<=1;k++){
