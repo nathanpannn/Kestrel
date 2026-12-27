@@ -1,6 +1,15 @@
 # Kestrel Motorsport 1.9.0 review
 
-This draft starts from [v1.8.0 at 7563a1b](https://github.com/nathanpannn/Kestrel/commit/7563a1b47f2bc523b03a539a0da607ae8a6d879d). Android signing and hardware qualification are still open.
+Kestrel 1.9.0 updates [v1.8.0 at 7563a1b](https://github.com/nathanpannn/Kestrel/commit/7563a1b47f2bc523b03a539a0da607ae8a6d879d). The Windows ZIP, web ZIP and signed APK passed the package verifier. The Android signing certificate matches v1.8.0. **60 displayed FPS remains unverified.** The [Windows retests](#windows-retests) separate engine updates from display measurements.
+
+## Android upgrade and web layout
+
+[Four-car Cup on Android after the upgrade](android-cup.jpg)
+
+- Two Android API 36 emulator profiles upgraded offline from v1.8.0 without uninstalling. On the first, the Vela R time of 1:19.736 on Red Mesa survived as a historical Cup result under the shorter 1:05.600 target. An offline restart retained preferences.
+- That first run exposed a landscape layout issue. The car arrows overlapped the first leaderboard name when the screen had side insets. The rebuilt web and Android packages change only the garage stylesheet in the game payload. Chrome checked 16 screen and inset combinations from 568 to 2560 CSS pixels wide. The smallest gap between the controls and board was 12 CSS pixels.
+- On a separate profile the final APK upgraded from version code 10800 to 10900 with the original install time intact. Red Mesa, Cup, Arcade handling and stable camera stayed selected. All four names were visible. Each of the nine circuits loaded in Android WebView, accepted throttle and returned to the garage via pause. A short Battery Saver drive on Ember Pass paused on backgrounding and resumed after returning to the app.
+- The final web ZIP passed all nine drive checks and tests for default handling, settings migration, recovery from a damaged save slot and independent Cup records. Emulator runs establish functional behaviour only. Physical phone performance, installation and heat under sustained load remain untested.
 
 ## Racing and saves
 
@@ -29,13 +38,13 @@ The two phone views show Old Quay at 670 × 320 CSS pixels. The first Cup time i
 
 ## Windows checks
 
-The test laptop used a GeForce RTX 4070 Laptop GPU with 8,188 MiB video memory and driver 572.61. The Windows ZIP passed source verification, including 245 shader cache files after normal and safe baking. Both launches from a clean extraction reached the garage with the preparation flag clear, closed normally and produced frame logs. Safe mode ran first. The first ready update was at 19.44 s in safe mode and 26.01 s in normal mode on the engine clock. These are separate settings and do not measure a cold-to-warm improvement.
+The original test laptop used a GeForce RTX 4070 Laptop GPU with 8,188 MiB video memory and driver 572.61. The Windows ZIP passed source verification, including 245 shader cache files after normal and safe baking. Both launches from a clean extraction reached the garage with the preparation flag clear, closed normally and produced frame logs. Safe mode ran first. The first ready update was at 19.44 s in safe mode and 26.01 s in normal mode on the engine clock. These are separate settings and do not measure a cold-to-warm improvement.
 
 [Safe startup](safe-startup.json) and [normal startup](normal-startup.json) recorded peak process commit of 3,700 and 6,162 MiB respectively, with VRAM samples up to 1,723 and 2,298 MB. The default window settled at 2880 × 1755, using a 1772 × 1080 base and a 1470 × 896 input. The safe window settled at 1280 × 720 with an 857 × 482 input. These figures describe the initial garage only.
 
 ### Short developer replays
 
-Each row links to 600 successive engine updates on the developer build. All times are in milliseconds. GPU p95 uses the distinct delayed sample IDs in the run. The last column counts engine updates above 50 ms. None of these runs measured monitor refresh intervals.
+Each row below links to 600 successive engine updates on the developer build. All times are in milliseconds. GPU p95 uses the distinct delayed sample IDs in the run. The last column counts engine updates above 50 ms. None of these runs measured monitor refresh intervals.
 
 #### Initial runs
 
@@ -87,8 +96,39 @@ The safe-mode garage after preparation had 1,454 joined updates. PresentMon repo
 
 Each warm lap needs at least 59 displayed FPS, display p95 at most 17.50 ms, p99 at most 25 ms, GPU p95 at most 14 ms, at most one interval over 50 ms in five minutes and no recurring stalls. No resolution has been qualified against those limits yet.
 
-## Before publishing
+## Windows retests
+
+Two RTX 4070 laptops ran the same four Balanced workloads on AC power. The Core i9-13900H system used driver 572.61. The Core i7-13700HX system used 610.47 and a 2560 × 1600, 240 Hz panel. The latter ran the Windows release executable in a separate diagnostic configuration with the packaged launcher settings disabled. The driver numbers identify the systems. These comparisons cannot isolate the effect of changing drivers.
+
+Each workload started a fresh process and ran three 600-update replays with one camera cut per pass. Each update advances the camera by 0.75 m. Ember starts at 2,370 m and Port starts at 0 m. Rates and p95 times are medians of the three passes. The final column sums slow updates across all 1,800 samples. GPU measurements use distinct positive samples matched by frame ID within each pass.
+
+| Driver | Circuit | Output | Render base | DLSS input | Updates/s | Update p95 | GPU p95 | Over 50 ms |
+| --- | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
+| 572.61 | Ember Pass | 2560 × 1440 | 1920 × 1080 | 1593 × 896 | 71.0 | 16.81 ms | 16.24 ms | 0 |
+| 572.61 | Ember Pass | 3840 × 2160 | 2560 × 1440 | 2124 × 1195 | 40.9 | 28.04 ms | 28.65 ms | 1 |
+| 572.61 | Port Azure rain | 2560 × 1440 | 1920 × 1080 | 1440 × 810 | 73.9 | 15.10 ms | 14.66 ms | 10 |
+| 572.61 | Port Azure rain | 3840 × 2160 | 1920 × 1080 | 1920 × 1080 | 37.6 | 30.71 ms | 29.67 ms | 14 |
+| 610.47 | Ember Pass | 2560 × 1440 | 1920 × 1080 | 1593 × 896 | 80.0 | 12.50 ms | 12.77 ms | 0 |
+| 610.47 | Ember Pass | 3840 × 2160 | 2560 × 1440 | 2124 × 1195 | 45.0 | 24.36 ms | 24.18 ms | 0 |
+| 610.47 | Port Azure rain | 2560 × 1440 | 1920 × 1080 | 1440 × 810 | 80.0 | 12.50 ms | 11.89 ms | 3 |
+| 610.47 | Port Azure rain | 3840 × 2160 | 1920 × 1080 | 1920 × 1080 | 43.5 | 24.62 ms | 24.82 ms | 8 |
+
+- Both systems used reconstructed output. At 4K, Ember used a 1440p base and Port used a 1080p base. Neither system sustained 60 engine updates/s at 4K. No physical 4K display was tested on the release machine.
+- On the i9, Port accounted for 24 of 25 updates over 50 ms. On the i7, all 11 were in the first 9 m of the initial Port storm passes. The longest was 57.57 ms. The next two passes at each resolution had none. A steady average can hide a visible hitch on entry.
+- A separate 720p safe-mode garage retest on the i9 recorded 1,482 displayed frames, zero discards, 79.9 displayed FPS and a 15.75 ms p95 interval. That sample only covers the garage.
+
+### Packaged drive on the i7 laptop
+
+The unmodified Windows ZIP reached the garage in normal and safe modes. The first normal launch migrated an older test save. After updating the test reader to recognize the new save format, a second launch completed a 212.026 s Ember Pass Cup lap, recorded a time, pinned a replay and exited cleanly. Automated steering used the on-screen minimap in Arcade. This checks the drive and save path, with no claim about competitive pace.
+
+- Balanced ran with an 80 FPS cap and reflections enabled. Output was 2560 × 1440, the base was 1920 × 1080 and input was 1593 × 896. The lap covered 15,774 engine updates at **74.39 updates/s**. The 95th percentile was 16.69 ms, the 99th was 18.15 ms and the maximum was 42.05 ms. No update exceeded 50 ms. The 2,610–2,640 m bend peaked at 18.45 ms.
+- The [frame report](ember-lap.json) covers current frame IDs 2843–18616. It matched 15,558 updates with Present calls and flagged 135 frame ID discontinuities. Its percentiles cover that subset. GPU p95 was 16.42 ms, above the proposed 14 ms budget. The unmatched rows cannot be classified as display drops.
+- Outside the timed lap, four updates over 50 ms occurred in the garage shortly after startup, with a peak of 102.77 ms. Safe mode reopened at 1280 × 720, retained the Cup time and showed the starting grid in both chase and bonnet views. Its return to the garage included a 57.70 ms update.
+
+Windows denied non-admin access to the PresentMon trace session. Engine update and submission timings cannot establish what appeared on the panel. No high-resolution drive has qualified for a locked 60 FPS claim.
+
+## Remaining hardware checks
 
 - Repeat one cold and three paired warm runs at 1080p, 1440p and 4K on the laptop, a desktop GPU and a lower-end raster PC. Compare fixed 60 Hz, high refresh and VRR, and test input latency. Include native and reconstructed sizes. Track committed memory during repeated course changes. Check the Ember bend at 2,610–2,640 m, Port dry, rain and drying, Marina at night, Old Quay with a ghost and the remaining circuits at speed.
 - No new ray-density, temporal reflection, local probe or pacing policy was enabled. Test those experiments with matched captures. Dynamic branch movement also remains open. Check the lowest camera, foliage motion, shore stability and rain visibility. Compare Windows barrier speeds, steering recovery, long scrapes, seams, reset and replay with the previous build.
-- Sign with the original key, verify the final packages and upgrade a physical phone from v1.8.0 without uninstalling. Check saved settings, records, offline restart, portrait interruption, touch and thermal behaviour. Record temperatures and frame pacing for 20 minutes each in Auto and Battery Saver.
+- Upgrade a physical phone from v1.8.0 without uninstalling. Check saved settings, records, offline restart, portrait interruption, touch and thermal behaviour. Record temperatures and frame pacing for 20 minutes each in Auto and Battery Saver.
