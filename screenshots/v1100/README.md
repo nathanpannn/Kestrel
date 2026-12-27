@@ -47,9 +47,27 @@ Balanced, 80 update cap, fixed camera route with a camera switch, no frame gener
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | v1.10.0 final Ember | 2560×1440 | 1920×1080 | 1593×896 | 3 | 68.1 | 22.94 | 23.95 | 1 | 0 | 3 |
 | v1.10.0 final Port rain | 2560×1440 | 1920×1080 | 1440×810 | 3 | 51.4 | 26.72 | 26.73 | 0 | 0 | 6 |
+| v1.10.0 final Ember | 3840×2160 | 2560×1440 | 2124×1195 | 3 | 28.4 | 49.05 | 48.85 | 68 | 0 | 0 |
 | v1.10.0 final Port rain | 3840×2160 | 1920×1080 | 1920×1080 | 3 | 36.2 | 36.35 | 40.40 | 7 | 0 | 0 |
 
 The GPU timings and engine update rates do not measure displayed FPS. These sessions do not qualify a 60 FPS claim, an improvement at native 4K or a fix for every first-rain hitch. The shipped defaults keep the 1080p base cap. For slower systems try the 60 FPS setup. Higher bases and native 4K are optional.
+
+## Performance by route position
+
+![Offscreen update time by course position in two releases](timings.svg)
+
+[Download the ten longest updates from each run](slow-updates.csv). These 240 records include route distance, physics wait and delayed GPU sample IDs. The GPU sample is associated with its own frame ID. Tests used the same requested scene settings on one laptop at different times. Temperature, GPU clocks and background load varied. The chart shows what happened in these runs. It cannot isolate the cost of a specific change.
+
+## Optional settings and scenery
+
+The experimental Adaptive probe at Port Azure used a separate 600-update 4K rain replay without a camera cut. It recorded detail levels 0, 1, 2 (0 is full detail, 2 is the maximum saving). Measured input, base and output stayed at 1920 × 1080 → 1920 × 1080 → 3840 × 2160. This confirmed a detail change without a resize. The 60 FPS setup was tested separately at 1440p output on the same storm. Those two runs produced 50.4 and 44.3 engine updates/s. It uses a lower input scale and environment reflections. These runs are excluded from the Balanced comparison.
+
+
+- The bake inspected 1,088 groups across nine venues. Each received a material rule or an explicit exclusion. Native and web exports use the same source mesh hashes.
+- Software WebGL checks sampled Port Azure twice with dry Marina Lights between runs, plus moving and static crowns at Ember and Sakura. At 320 × 180, the two Port checks ended with 12 textures and 453 geometries each. Both Marina checks ended with 12 textures and 776 geometries. These are resource counts at sampled poses, not a long-session memory measurement.
+- Five landscape touch layouts were checked from 568 × 320 to 932 × 430. Small screens scroll to the explanatory text. The garage graphics choice survived a reload.
+- The Windows drive switched through all nine maps and revisited Port, Marina and Ember. The Android emulator drove in Battery Saver. Chrome and Android checks used the packaged assets.
+- The developer matrix runner checks accepted input dimensions and rejects mismatches. The complete four-path matrix, extended alternate-weather tests, full matched motion capture set and per-pass attribution are still open. The optional weather and reflection experiments remain off by default.
 
 ## Remaining checks
 
